@@ -137,6 +137,12 @@ class CurrentKeyGate @Inject constructor(
      * SOS this user raised there is still active. Reaching the circle in an emergency
      * matters more than who else may read it.
      */
+    /** Whether this account has an SOS active in [circleId]: its live location goes there exact (privacy zones). */
+    suspend fun ownSosActiveIn(circleId: String): Boolean {
+        val userId = sessionManager.getUserId() ?: return false
+        return runCatching { sosAlertDao.countActiveRaisedBy(userId, circleId) > 0 }.getOrDefault(false)
+    }
+
     suspend fun mayStreamLocationTo(circleId: String): Boolean {
         if (holdsCurrentKey(circleId)) return true
         val userId = sessionManager.getUserId() ?: return false

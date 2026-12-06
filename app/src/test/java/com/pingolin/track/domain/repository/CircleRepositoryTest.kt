@@ -137,6 +137,7 @@ class CircleRepositoryTest {
         sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
         pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
         approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+        avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
     )
 
     @Test
@@ -257,6 +258,45 @@ class CircleRepositoryTest {
         assertEquals(1, result.getOrNull())
         verify {
             cryptoManager.storeCircleKey(eq("c-1"), eq("noncehexcipherhex"), eq("epk-hex"), eq(3), any(), any(), anyNullable(), anyNullable())
+        }
+    }
+
+    /**
+     * Post-quantum: a bundle that carries the same key sealed to this account's X-Wing
+     * key goes to the SDK with the seal, which checks it; a bundle without one stays on
+     * storeCircleKey (the test above).
+     */
+    @Test
+    fun `importCircleKeys hands a seal beside the wrap to the SDK with it`() = runTest {
+        val bundle = CircleKeyBundleResponse(
+            circleId = "c-1",
+            encryptedCircleKey = EncryptedPayload(nonce = "noncehex", ciphertext = "cipherhex"),
+            ephemeralPublicKey = "epk-hex",
+            keyVersion = 3,
+            pqWrap = "sealhex",
+            pqWrapSignature = "sealsighex",
+        )
+        coEvery { tracksApi.getCircleKeys() } returns Response.success(
+            ApiResponse(success = true, data = listOf(bundle), error = null)
+        )
+        every {
+            cryptoManager.storeCircleKeyWithSeal(
+                eq("c-1"), eq("noncehexcipherhex"), eq("epk-hex"), eq(3), any(), any(), anyNullable(), anyNullable(),
+                eq("sealhex"), eq("sealsighex"),
+            )
+        } just Runs
+
+        val result = repository.importCircleKeys()
+        assertTrue(result.isSuccess)
+        assertEquals(1, result.getOrNull())
+        verify {
+            cryptoManager.storeCircleKeyWithSeal(
+                eq("c-1"), eq("noncehexcipherhex"), eq("epk-hex"), eq(3), any(), any(), anyNullable(), anyNullable(),
+                eq("sealhex"), eq("sealsighex"),
+            )
+        }
+        verify(exactly = 0) {
+            cryptoManager.storeCircleKey(any(), any(), any(), any(), any(), any(), anyNullable(), anyNullable())
         }
     }
 

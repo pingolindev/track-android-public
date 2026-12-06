@@ -37,6 +37,7 @@ import com.pingolin.track.domain.repository.SmartSearchScope
 import com.pingolin.track.domain.repository.searchAreaFromViewport
 import com.pingolin.track.domain.repository.smartSearch
 import com.pingolin.track.ui.places.AddressSearchAdapter
+import com.pingolin.track.ui.places.label
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -253,10 +254,8 @@ class MapAddressSearchSheet : BottomSheetDialogFragment() {
         val hasFocus = focusLat != null && focusLng != null
 
         if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
-            val scopeLabel = result.scopedTo?.let { scope ->
-                getString(R.string.places_search_in, scope.name + if (scope.admin1.isNotBlank()) ", ${scope.admin1}" else "")
-            }
-            adapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel)
+            val scopeLabel = result.scopedTo?.let { scope -> getString(R.string.places_search_in, scope.label()) }
+            adapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
             b.tvMapSearchHint.visibility = View.GONE
             // Local search only covers the cell under the cursor, so offer to broaden
             // to the whole city, which is pointless after an already city-wide run.
@@ -281,13 +280,7 @@ class MapAddressSearchSheet : BottomSheetDialogFragment() {
             b.tvMapSearchLoading.visibility = View.GONE
             return@withBinding
         }
-        val adminCountry = listOf(scope.admin1, scope.countryCode)
-            .filter { it.isNotBlank() }
-            .joinToString(", ")
-        b.tvMapSearchLoading.text = getString(
-            R.string.places_search_loading,
-            scope.name + if (adminCountry.isNotEmpty()) ", $adminCountry" else "",
-        )
+        b.tvMapSearchLoading.text = getString(R.string.places_search_loading, scope.label())
         b.tvMapSearchLoading.visibility = View.VISIBLE
     }
 
@@ -299,10 +292,7 @@ class MapAddressSearchSheet : BottomSheetDialogFragment() {
      */
     private fun emptyStateFor(q: String, scope: SmartSearchScope?, cityWide: Boolean): String =
         when {
-            scope != null -> {
-                val tail = if (scope.admin1.isNotBlank()) ", ${scope.admin1}" else ""
-                getString(R.string.places_search_no_match_in, scope.name + tail)
-            }
+            scope != null -> getString(R.string.places_search_no_match_in, scope.label())
             viewport != null && !cityWide -> getString(R.string.map_search_no_match_here, q)
             else -> getString(R.string.places_search_no_match)
         }
@@ -328,12 +318,7 @@ class MapAddressSearchSheet : BottomSheetDialogFragment() {
     }
 
     private fun deliverCity(city: CityResult) {
-        val label = listOfNotNull(
-            city.name,
-            city.admin1.takeIf { it.isNotBlank() },
-            city.countryCode.takeIf { it.isNotBlank() }
-        ).joinToString(", ")
-        listener?.onLocationPicked(label = label, lat = city.lat, lng = city.lng)
+        listener?.onLocationPicked(label = city.label(), lat = city.lat, lng = city.lng)
         hideKeyboard()
         dismiss()
     }

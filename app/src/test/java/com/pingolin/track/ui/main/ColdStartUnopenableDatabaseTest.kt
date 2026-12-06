@@ -163,6 +163,7 @@ class ColdStartUnopenableDatabaseTest {
             currentKeyGate = mockk(relaxed = true), keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = mockk(relaxed = true), sosRepository = dagger.Lazy { sos },
             pauseIntervals = mockk(relaxed = true), approximateIntervals = mockk(relaxed = true),
+            avatars = dagger.Lazy { mockk(relaxed = true) },
         )
         sos = SosRepository(
             tracksApi = api, sosAlertDao = dao(), sessionManager = session, cryptoManager = crypto,

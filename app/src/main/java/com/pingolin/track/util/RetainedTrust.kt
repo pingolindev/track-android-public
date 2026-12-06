@@ -68,6 +68,8 @@ class RetainedTrust @Inject constructor(
     fun onSignIn(userId: String, typedEmail: String?): (String) -> Boolean {
         val guard = emails.guard(typedEmail)
         MemberVerificationStore.keepOnly(context, userId)
+        // Not trust, kept the same way: whose picture this account hides.
+        HiddenPhotoStore.keepOnly(context, userId)
         approvalsFor(userId).keepOnly(userId, guard)
         restorePins(userId, guard)
         emails.keepOnly(userId, guard)
@@ -100,6 +102,7 @@ class RetainedTrust @Inject constructor(
     /** [userId]'s account was deleted: nothing of theirs is kept, and no account's approvals, pins or emails. */
     fun forget(userId: String) {
         MemberVerificationStore.forget(context, userId)
+        HiddenPhotoStore.forget(context, userId)
         approvalsFor(userId).wipeAll()
         AccountEntries.wipe(context, { pinBlobs }, PIN_BLOB_FILE)
         emails.wipeAll()

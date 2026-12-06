@@ -181,6 +181,29 @@ class LastKnownResealTest {
         assertEquals(record.timestampMs, kept.timestampMs)
     }
 
+    /**
+     * Privacy zones: a recorded point in one (or any, while this phone doesn't have the zones) is not put under
+     * a key that members who joined since could open, and not marked tried, so it can go once the zone is gone.
+     */
+    @Test
+    fun `a recorded point in a privacy zone is not sealed again`() = runTest {
+        given(served(frozenRow(user = ME)))
+        val asked = mutableListOf<Pair<Double, Double>>()
+        val inZone = LastKnownReseal(
+            store = store, api = api, crypto = crypto, privacyOf = { privacy }, me = { ME }, accessOpen = { access },
+            coarsenRadiusNow = { radiusNow }, now = { NOW },
+            mayResealAt = { lat, lng -> asked += lat to lng; false },
+        )
+
+        assertEquals(LastKnownReseal.Outcome.NOT_DUE, inZone.run(CIRCLE))
+
+        assertEquals(listOf(record.latitude to record.longitude), asked)
+        coVerify(exactly = 0) { api.resealLastKnown(any(), any()) }
+        assertTrue(sealedPoints.isEmpty())
+        assertNull("not tried", store.get(CIRCLE)!!.triedVersion)
+        assertEquals("and out of the zone, it goes", LastKnownReseal.Outcome.RESEALED, reseal().run(CIRCLE))
+    }
+
     @Test
     fun `a served row that isn't the record, a forgery among them, is never touched`() = runTest {
         val forged = CIPHERTEXT.copyOf().also { it[0] = (it[0] + 1).toByte() }

@@ -36,6 +36,19 @@ import com.pingolin.track.util.SessionManager
  */
 object NamedNotificationCopy {
 
+    /** The server's join notice for a newcomer shown the circle's past (track `JOIN_ROW_BODY_WITH_HISTORY`). */
+    const val JOINED_WITH_HISTORY = "They can see its location history."
+
+    /** ...and for one shown the circle from when they joined, the default since track migration 199. */
+    const val JOINED_FROM_NOW = "They can see its locations from now on."
+
+    /**
+     * The second sentence of the server's join notice, carried into a named one: what the newcomer
+     * is shown. A notice from before says the past, which they were shown then.
+     */
+    fun joinedSecondSentence(body: String?): String =
+        if (body?.contains(JOINED_FROM_NOW) == true) JOINED_FROM_NOW else JOINED_WITH_HISTORY
+
     /** What the setting lets a row name. */
     enum class Detail { GENERIC, NAMES, FULL }
 
@@ -129,7 +142,7 @@ object NamedNotificationCopy {
                 else -> title to body
             }
             "member_joined" -> if (names.person == null) title to body
-                else title to "$who joined ${circle ?: "a circle you are in"}. They can see its location history."
+                else title to "$who joined ${circle ?: "a circle you are in"}. ${joinedSecondSentence(body)}"
             "circle_ownership_transferred" -> when {
                 names.personIsMe ->
                     title to "You are now this circle's owner. The previous owner did not respond to a request to take it over."

@@ -1208,7 +1208,8 @@ class AlertHandler @Inject constructor(
     internal fun memberJoinedCopy(data: Map<String, String>): Pair<String, String> {
         val who = data["user_name"]?.takeIf { it.isNotBlank() } ?: "Someone"
         val circle = data["circle_name"]?.takeIf { it.isNotBlank() }
-        val history = "They can see its location history."
+        // What the newcomer is shown, as the server's notice says it (`data["body"]`, the row's).
+        val history = com.pingolin.track.domain.repository.NamedNotificationCopy.joinedSecondSentence(data["body"])
         return "$who joined ${circle ?: "a circle you are in"}. $history" to "$who joined a circle you are in. $history"
     }
 

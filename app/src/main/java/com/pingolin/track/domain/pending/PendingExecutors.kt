@@ -398,11 +398,12 @@ class PendingExecutors @Inject constructor(
                 circles.get().confirmInviteeAndInvite(
                     com.pingolin.track.domain.repository.InviteeChangedException(
                         change.circleId, i.email, confirmedUser, confirmedSharing, confirmedSigning, null,
+                        sharePast = i.sharePast,
                     ),
                     pendingRun = run.copy(tapVersion = i.tapVersion),
                 )
             } else {
-                circles.get().inviteToCircle(change.circleId, i.email, pendingRun = run.copy(tapVersion = i.tapVersion))
+                circles.get().inviteToCircle(change.circleId, i.email, pendingRun = run.copy(tapVersion = i.tapVersion), sharePast = i.sharePast)
             }
             return result.fold(onSuccess = { PendingOutcome.Done() }) { e ->
                 val code = (e as? com.pingolin.track.data.remote.dto.RefusedException)?.errorCode

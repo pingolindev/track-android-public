@@ -43,7 +43,7 @@ class MemberConfirmationTest {
                 atVersion = f[8].toInt(), expiresAt = f[9].toLong(),
             )
         }
-        override fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String) =
+        override fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String, signatureMldsaHex: String?) =
             parse(statementHex) != null && signatureHex == "$signerSigningKeyHex:$statementHex"
         override fun signInvitationToAccount(circleId: String, signerUserId: String, subjectUserId: String, subjectSharingKeyHex: String, subjectSigningKeyHex: String) = error("unused")
         override fun signInvitationToEmail(circleId: String, signerUserId: String, email: String) = error("unused")

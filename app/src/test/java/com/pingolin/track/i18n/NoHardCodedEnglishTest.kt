@@ -71,6 +71,12 @@ class NoHardCodedEnglishTest {
         "java/com/pingolin/track/ui/map/MapAddressSearchSheet.kt",
         "java/com/pingolin/track/ui/places/CityScopePickerSheet.kt",
         "java/com/pingolin/track/ui/places/AddressSearchAdapter.kt",
+        // Profile pictures: the crop screen, and what draws a picture
+        "res/layout/fragment_photo_crop.xml",
+        "java/com/pingolin/track/ui/photo/PhotoCropFragment.kt",
+        "java/com/pingolin/track/ui/photo/PhotoCropView.kt",
+        "java/com/pingolin/track/ui/photo/OwnPhotoViewModel.kt",
+        "java/com/pingolin/track/ui/photo/MemberPicture.kt",
     )
 
     private val neverShown = mapOf<String, List<String>>()

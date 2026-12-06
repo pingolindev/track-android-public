@@ -106,7 +106,7 @@ internal object RefreshRecords {
 
     /** The invitation and admissions the server serves with [row], as the SDK verifies them. */
     fun statements(row: MemberResponse): List<HeldStatement> =
-        (listOfNotNull(row.invitation) + row.vouches.orEmpty()).map { HeldStatement(it.statement, it.signature) }
+        (listOfNotNull(row.invitation) + row.vouches.orEmpty()).map { HeldStatement(it.statement, it.signature, it.signatureMldsa) }
 
     /**
      * The listed members of [listed] that the record a plan would be built on names, included or
@@ -127,7 +127,7 @@ internal object RefreshRecords {
     }
 
     fun signed(circle: CircleRefreshRecords): List<SignedRefreshRecord> =
-        circle.records.map { SignedRefreshRecord(it.record, it.signature) }
+        circle.records.map { SignedRefreshRecord(it.record, it.signature, it.signatureMldsa) }
 
     fun links(chain: List<KeyChainLinkResponse>): List<KeyChainLinkData> =
         chain.map { KeyChainLinkData(it.fromVersion, it.toVersion, it.encryptedKey, it.nonce) }
@@ -138,7 +138,7 @@ internal object RefreshRecords {
 
     /** This account's own head among [heads], for a fresh install. */
     fun ownHead(heads: List<ServedCircleHead>, self: String): SignedCircleHead? =
-        ownServedHead(heads, self)?.let { SignedCircleHead(it.head, it.signature) }
+        ownServedHead(heads, self)?.let { SignedCircleHead(it.head, it.signature, it.signatureMldsa) }
 
     /**
      * The heads of the members this device confirms, to see a fork. This account's own is one of
@@ -147,7 +147,7 @@ internal object RefreshRecords {
      */
     fun memberHeads(heads: List<ServedCircleHead>, confirmed: Set<String>): List<MemberHead> =
         heads.filter { head -> confirmed.any { it.equals(head.userId, ignoreCase = true) } }
-            .map { MemberHead(it.userId, SignedCircleHead(it.head, it.signature)) }
+            .map { MemberHead(it.userId, SignedCircleHead(it.head, it.signature, it.signatureMldsa)) }
 
     /**
      * After an import, whether this account's head is published. Only when this device accepted a

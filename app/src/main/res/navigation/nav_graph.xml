@@ -43,7 +43,33 @@
         <action
             android:id="@+id/action_settings_to_blocked_people"
             app:destination="@id/blockedPeopleFragment" />
+        <action
+            android:id="@+id/action_settings_to_photo_crop"
+            app:destination="@id/photoCropFragment" />
+        <action
+            android:id="@+id/action_settings_to_privacy_zones"
+            app:destination="@id/privacyZonesFragment" />
     </fragment>
+
+    <fragment
+        android:id="@+id/privacyZonesFragment"
+        android:name="com.pingolin.track.ui.privacyzones.PrivacyZonesFragment"
+        android:label="@string/privacy_zones_title">
+        <action
+            android:id="@+id/action_privacy_zones_to_editor"
+            app:destination="@id/privacyZoneEditorFragment" />
+    </fragment>
+
+    <!-- Also opened from a long press on the map, with "lat" and "lng". -->
+    <fragment
+        android:id="@+id/privacyZoneEditorFragment"
+        android:name="com.pingolin.track.ui.privacyzones.PrivacyZoneEditorFragment"
+        android:label="@string/privacy_zone_edit_title" />
+
+    <fragment
+        android:id="@+id/photoCropFragment"
+        android:name="com.pingolin.track.ui.photo.PhotoCropFragment"
+        android:label="@string/photo_crop_title" />
 
     <fragment
         android:id="@+id/blockedPeopleFragment"

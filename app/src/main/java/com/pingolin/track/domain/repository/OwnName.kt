@@ -37,14 +37,48 @@ internal object OwnName {
     /** This account's row's sealed name as it opened here, and whether under the version this device seals with. */
     data class Opened(val text: String, val current: Boolean)
 
+    /** What a roster pass does about this account's own row. */
+    enum class Step {
+        NOTHING,
+        SEAL,
+        /** The row shows another name, or one that doesn't open: the account's name is asked for first ([account]). */
+        ASK_FIRST,
+    }
+
     /**
-     * Whether this account owes a circle its sealed name: this device holds the circle's current key, there is
-     * a name, and the account's own row carries none that opens here under the current version as that name.
-     * [opened]: the row's sealed name as it opened here, null when it has none or it doesn't open.
+     * What a roster pass does about this account's own sealed name. [name]: the name this device holds ([of]);
+     * [opened]: the row's sealed name as it opened here, null when it has none or it doesn't open; [sealedPresent]: the
+     * row carries one. None: sealed at once. The same name under an older key: sealed again. Another name, or one that
+     * doesn't open: renamed elsewhere, or this device's name is the old one, so the account's name is asked for first,
+     * and never this device's over a newer one. Nothing without the current key or a name.
      */
-    fun owed(name: String?, opened: Opened?, holdsCurrentKey: Boolean): Boolean {
-        if (!holdsCurrentKey || name.isNullOrBlank()) return false
-        if (opened == null) return true
-        return !opened.current || opened.text != name.trim()
+    fun step(name: String?, opened: Opened?, sealedPresent: Boolean, holdsCurrentKey: Boolean): Step {
+        val own = name?.trim()?.takeIf { it.isNotEmpty() }
+        if (!holdsCurrentKey || own == null) return Step.NOTHING
+        if (!sealedPresent) return Step.SEAL
+        if (opened == null || opened.text != own) return Step.ASK_FIRST
+        return if (opened.current) Step.NOTHING else Step.SEAL
+    }
+
+    /** The account's own name, from a profile read: null name = the account has none. */
+    data class Account(val name: String?)
+
+    /** A profile read's name, only when it is the account's own (`name_source` "account"); null otherwise. */
+    fun account(profile: com.pingolin.track.data.remote.dto.ProfileResponse?): Account? =
+        profile?.takeIf { it.nameSource == "account" }?.let { Account(it.displayName?.trim()?.takeIf { n -> n.isNotEmpty() }) }
+}
+
+/** The account's name from a profile read, kept as this device's ([SessionManager.setDisplayName]). */
+internal object ProfileName {
+    /**
+     * Only the account's own name replaces this device's, and then a null one too: the account has none. A name of
+     * Track's own from before, or one read while auth didn't answer, is kept only when there is one, as before.
+     */
+    fun keep(sessionManager: com.pingolin.track.util.SessionManager, profile: com.pingolin.track.data.remote.dto.ProfileResponse?) {
+        val account = OwnName.account(profile)
+        when {
+            account != null -> sessionManager.setDisplayName(account.name)
+            profile?.displayName != null -> sessionManager.setDisplayName(profile.displayName)
+        }
     }
 }

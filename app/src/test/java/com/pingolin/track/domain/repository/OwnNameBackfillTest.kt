@@ -74,7 +74,15 @@ class OwnNameBackfillTest {
             Response.success(ApiResponse(success = true, data = Unit, error = null))
         }
         h.serverLists(listOf(h.rosterMember(me, role = "owner").copy(encryptedDisplayName = ownSealed), h.rosterMember(ann)))
+        every { h.sessionManager.setDisplayName(any()) } answers { every { h.sessionManager.getDisplayName() } returns firstArg() }
+        h.profileSays("Me Myself", "account")
         return h
+    }
+
+    /** What `GET /api/v1/profile` answers: the account's name, and where it comes from. */
+    private fun TrustHarness.profileSays(name: String?, source: String?) {
+        coEvery { tracksApi.getProfile() } returns
+            Response.success(ApiResponse(success = true, data = com.pingolin.track.data.remote.dto.ProfileResponse(name, nameSource = source), error = null))
     }
 
     private fun sealedOf(name: String, version: Int = 3) =
@@ -123,18 +131,64 @@ class OwnNameBackfillTest {
     }
 
     @Test
-    fun `a name changed since it was sealed is sealed again as the new one`() = runTest {
+    fun `another name than this phone's - the account's name is asked for, and sealed`() = runTest {
         val h = harness(ownSealed = EncryptedPayload(nonce = "n", ciphertext = "c"))
         h.opensAs("Old Name", version = 3)
+        h.profileSays("Me Again", "account")
 
         h.repository.refreshMembers(h.circleId)
         advanceUntilIdle()
 
-        assertEquals(listOf(sealedOf("Me Myself")), sent)
+        assertEquals(listOf(sealedOf("Me Again")), sent)
+        io.mockk.verify { h.sessionManager.setDisplayName("Me Again") }
     }
 
     @Test
-    fun `a sealed name that doesn't open here is sealed again`() = runTest {
+    fun `renamed on another device, which sealed it already - the name is taken here, nothing is sealed`() = runTest {
+        val h = harness(ownSealed = EncryptedPayload(nonce = "n", ciphertext = "c"))
+        h.opensAs("Olivia", version = 3)
+        h.profileSays("Olivia", "account")
+
+        h.repository.refreshMembers(h.circleId)
+        advanceUntilIdle()
+
+        assertEquals("never this phone's old name over the new one", emptyList<Map<String, Any>>(), sent)
+        io.mockk.verify { h.sessionManager.setDisplayName("Olivia") }
+    }
+
+    @Test
+    fun `a name from before, auth not answering, or no answer - nothing is sealed and this phone keeps its name`() = runTest {
+        for (answer in listOf("track", "unknown", null, "no answer")) {
+            sent.clear()
+            val h = harness(ownSealed = EncryptedPayload(nonce = "n", ciphertext = "c"))
+            h.opensAs("Track name", version = 3)
+            if (answer == "no answer") coEvery { h.tracksApi.getProfile() } throws java.io.IOException("offline")
+            else h.profileSays("Track name", answer)
+
+            h.repository.refreshMembers(h.circleId)
+            advanceUntilIdle()
+
+            assertEquals(answer.toString(), emptyList<Map<String, Any>>(), sent)
+            io.mockk.verify(exactly = 0) { h.sessionManager.setDisplayName(any()) }
+        }
+    }
+
+    @Test
+    fun `asked once in a while, not at every load`() = runTest {
+        val h = harness(ownSealed = EncryptedPayload(nonce = "n", ciphertext = "c"))
+        h.opensAs("Old Name", version = 3)
+        coEvery { h.tracksApi.getProfile() } throws java.io.IOException("offline")
+
+        h.repository.refreshMembers(h.circleId)
+        advanceUntilIdle()
+        h.repository.refreshMembers(h.circleId)
+        advanceUntilIdle()
+
+        io.mockk.coVerify(exactly = 1) { h.tracksApi.getProfile() }
+    }
+
+    @Test
+    fun `a sealed name that doesn't open here - asked for first, then sealed`() = runTest {
         val h = harness(ownSealed = EncryptedPayload(nonce = "n", ciphertext = "c"))
         every { h.cryptoManager.decryptDataV2Opened(h.circleId, any(), "display_name") } throws
             uniffi.pingolin_mobile.MobileException.DecryptionFailed("no key opens it")
@@ -143,6 +197,20 @@ class OwnNameBackfillTest {
         advanceUntilIdle()
 
         assertEquals(listOf(sealedOf("Me Myself")), sent)
+    }
+
+    @Test
+    fun `an account with no name - the address is sealed in place of the old name`() = runTest {
+        val h = harness(ownSealed = EncryptedPayload(nonce = "n", ciphertext = "c"))
+        h.opensAs("Me Myself", version = 3)
+        every { h.sessionManager.getDisplayName() } returns "Somebody"
+        h.profileSays(null, "account")
+
+        h.repository.refreshMembers(h.circleId)
+        advanceUntilIdle()
+
+        assertEquals(listOf(sealedOf("$me@x.test")), sent)
+        io.mockk.verify { h.sessionManager.setDisplayName(null) }
     }
 
     @Test

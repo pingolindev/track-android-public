@@ -88,8 +88,10 @@ internal class MapLayout(fontScale: Float) {
         placeBell(bell, bellLabel, topPx = base, marginPx = margin)
         val guardian = view<TextView>(R.id.tvGuardianManaged)
         val syncError = view<TextView>(R.id.tvSyncError)
+        val sign = view<View>(R.id.btnWhoCanSee)
         stack = TopLeftStack(
             selector = view(R.id.cardCircleSelector),
+            whoCanSee = sign,
             guardianLine = guardian,
             syncError = syncError,
             controls = view(R.id.mapControlsLeft),
@@ -98,7 +100,7 @@ internal class MapLayout(fontScale: Float) {
             baseTopPx = { base },
             // The location line, as MapFragment.placeLocationOff places it.
             onPlaced = {
-                val above = listOf(guardian, syncError)
+                val above = listOf(sign, guardian, syncError)
                     .filter { it.visibility == View.VISIBLE && it.height > 0 }
                     .map { (it.layoutParams as FrameLayout.LayoutParams).topMargin to it.height }
                 val top = locationOffTop(base + 56.dp + 64.dp, above, gapPx = 8.dp)

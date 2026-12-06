@@ -46,6 +46,7 @@ import com.pingolin.track.util.DateTimeFormatter
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.plainTextOrNull
 import com.pingolin.track.util.showDestructive
+import com.pingolin.track.ui.places.label
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -335,14 +336,7 @@ class DestinationsFragment : Fragment() {
                     }
                 }
             },
-            onCityClick = { city ->
-                val label = listOfNotNull(
-                    city.name,
-                    city.admin1.takeIf { it.isNotBlank() },
-                    city.countryCode.takeIf { it.isNotBlank() },
-                ).joinToString(", ")
-                showPickedAddress(label, city.lat, city.lng)
-            },
+            onCityClick = { city -> showPickedAddress(city.label(), city.lat, city.lng) },
         )
         dialogBinding.rvSearchResults.layoutManager = LinearLayoutManager(requireContext())
         dialogBinding.rvSearchResults.adapter = searchAdapter
@@ -370,13 +364,7 @@ class DestinationsFragment : Fragment() {
                         limit = 6,
                         onProgress = { scope ->
                             if (scope != null) {
-                                val adminCountry = listOf(scope.admin1, scope.countryCode)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(", ")
-                                dialogBinding.tvSearchLoading.text = getString(
-                                    R.string.places_search_loading,
-                                    scope.name + if (adminCountry.isNotEmpty()) ", $adminCountry" else "",
-                                )
+                                dialogBinding.tvSearchLoading.text = getString(R.string.places_search_loading, scope.label())
                                 dialogBinding.tvSearchLoading.visibility = View.VISIBLE
                             } else {
                                 dialogBinding.tvSearchLoading.visibility = View.GONE
@@ -386,23 +374,16 @@ class DestinationsFragment : Fragment() {
                     dialogBinding.tvSearchLoading.visibility = View.GONE
 
                     if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
-                        val scopeLabel = result.scopedTo?.let { scope ->
-                            getString(R.string.places_search_in, scope.name + if (scope.admin1.isNotBlank()) ", ${scope.admin1}" else "")
-                        }
-                        searchAdapter.submit(
-                            result.addresses,
-                            result.cities,
-                            cachedSectionTitle = scopeLabel,
-                        )
+                        val scopeLabel = result.scopedTo?.let { scope -> getString(R.string.places_search_in, scope.label()) }
+                        searchAdapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
                         dialogBinding.rvSearchResults.visibility = View.VISIBLE
                         dialogBinding.tvSearchEmpty.visibility = View.GONE
                     } else {
                         searchAdapter.clear()
                         dialogBinding.rvSearchResults.visibility = View.GONE
                         dialogBinding.tvSearchEmpty.text = result.scopedTo?.let { scope ->
-                            val tail = if (scope.admin1.isNotBlank()) ", ${scope.admin1}" else ""
                             // The dialog's own lines: no map here to pick a spot on.
-                            getString(R.string.destinations_search_no_match_in, scope.name + tail)
+                            getString(R.string.destinations_search_no_match_in, scope.label())
                         } ?: getString(R.string.destinations_search_no_match)
                         dialogBinding.tvSearchEmpty.visibility = View.VISIBLE
                     }

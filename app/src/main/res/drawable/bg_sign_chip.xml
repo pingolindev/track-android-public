@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mode chip in the sign's sheet: Exact, Approximate or Paused. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/sign_paused_bg" />
+    <corners android:radius="12dp" />
+</shape>

@@ -120,10 +120,14 @@ class MainActivity : AppCompatActivity() {
     lateinit var premiumStatusRefresher: com.pingolin.track.util.PremiumStatusRefresher
 
     @Inject
-    lateinit var geocodeTokenManager: dagger.Lazy<com.pingolin.track.data.remote.GeocodeTokenManager>
+    lateinit var sosDispatcher: dagger.Lazy<com.pingolin.track.domain.sos.SosDispatcher>
+
+    /** Profile pictures: read only while this is in front. */
+    @Inject
+    lateinit var avatarRepository: dagger.Lazy<com.pingolin.track.domain.repository.AvatarRepository>
 
     @Inject
-    lateinit var sosDispatcher: dagger.Lazy<com.pingolin.track.domain.sos.SosDispatcher>
+    lateinit var privacyZones: dagger.Lazy<com.pingolin.track.domain.privacyzones.PrivacyZoneRepository>
 
     /** The key store as the launch found it: a session whose store doesn't decode ends. */
     @Inject
@@ -466,6 +470,11 @@ class MainActivity : AppCompatActivity() {
             com.pingolin.track.ui.start.UnderReviewActivity.show(this)
             return
         }
+        // A child's account no parent has approved yet: its own screen, and nothing of Track's runs.
+        if (sessionManager.isAwaitingParent()) {
+            com.pingolin.track.ui.start.AwaitingParentActivity.show(this)
+            return
+        }
         binding.lockOverlay.visibility = android.view.View.GONE
         binding.mainContent.visibility = android.view.View.VISIBLE
 
@@ -479,6 +488,16 @@ class MainActivity : AppCompatActivity() {
         checkPermissions()
         observeViewModel()
         handleIntent(intent)
+
+        // Track access suspended after a report: its own screen in place of the map, as soon as
+        // any Track answer says so (TrackSuspension).
+        lifecycleScope.launch {
+            com.pingolin.track.util.TrackSuspension.suspended
+                .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
+                .collect { suspended ->
+                    if (suspended) com.pingolin.track.ui.start.TrackSuspendedActivity.show(this@MainActivity)
+                }
+        }
 
         // "Allow all the time" on app open, for someone who shares with a circle.
         // The circles arrive from the database a moment after launch, and every
@@ -696,8 +715,15 @@ class MainActivity : AppCompatActivity() {
                 com.pingolin.track.ui.start.UnderReviewActivity.show(this@MainActivity)
                 return@launch
             }
+            // Or a child's account whose parent's approval this sign-in couldn't see (withdrawn meanwhile, say).
+            if (sessionManager.isAwaitingParent()) {
+                com.pingolin.track.ui.start.AwaitingParentActivity.show(this@MainActivity)
+                return@launch
+            }
 
             viewModel.initialize()
+            // This account's own picture, read once.
+            runCatching { avatarRepository.get().start() }
 
             // Auto-start location tracking, only if location permission is already granted.
             // On first launch, the permission dialog will fire first (via checkPermissions),
@@ -1328,6 +1354,8 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         // Nothing of Track in front: a help request that reached nobody is told by notification.
         runCatching { sosDispatcher.get().deliveries.trackInFront = false }
+        // And no picture is fetched.
+        runCatching { avatarRepository.get().setInFront(this, false) }
         // Record background time when activity is truly not visible.
         // onStop fires when the user leaves the app (home, recents, another app).
         // It does NOT fire for dialogs (biometric, PIN, permission); those only
@@ -1341,20 +1369,10 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         applyScreenshotProtection()
 
-        // Stock the anonymous geocode credits before anyone searches. Minting is
-        // the expensive half of that flow: a round trip plus 40 VOPRF blinds,
-        // so it must not happen lazily inside the first search: that path is
-        // cancelled on every keystroke and the user pays for the mint while
-        // typing.
-        //
-        // It belongs on onResume, not Application.onCreate: at process start the
-        // session isn't usable yet and the mint comes back 401, burning a request
-        // on every cold start and warming nothing. Running it on each foreground
-        // is fine: a no-op with no network unless the pool has actually run low.
-        if (sessionManager.getUseServerGeocoder()) {
-            lifecycleScope.launch {
-                runCatching { geocodeTokenManager.get().prewarm() }
-            }
+        // The account's privacy zones, read on every foreground (at most every 15 minutes once known): a zone
+        // added on another device applies here from then on.
+        if (sessionManager.isLoggedIn()) {
+            lifecycleScope.launch { runCatching { privacyZones.get().syncIfDue() } }
         }
 
         // Re-sync active SOS alerts on every foreground. The FCM tickle path
@@ -1444,6 +1462,7 @@ class MainActivity : AppCompatActivity() {
         // notification tells it there. And a verdict dialog never sits above the lock: it comes
         // back once unlocked.
         runCatching { sosDispatcher.get().deliveries.trackInFront = !isAppLocked }
+        runCatching { avatarRepository.get().setInFront(this, !isAppLocked) }
         if (isAppLocked) deliveryVerdict.dismiss()
     }
 
@@ -1465,6 +1484,7 @@ class MainActivity : AppCompatActivity() {
             deliveries.trackInFront = true
             deliveryVerdict.render(this, deliveries.untold.value, locked = false)
         }
+        runCatching { avatarRepository.get().setInFront(this, true) }
         sessionManager.setForceAuthOnNextLaunch(false)
         sessionManager.clearBackgroundTime()
 

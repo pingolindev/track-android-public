@@ -96,7 +96,7 @@ class ExportFileKeyStoreTest {
         every { file.importPrivateKey("account-sharing-key") } just Runs
         every { file.storeCircleKey(any(), any(), any(), any(), any(), any(), any(), any()) } just Runs
         every { file.close() } just Runs
-        repo = ExportRepository(exportApi(), live, keyStorage).also {
+        repo = ExportRepository(exportApi(), live, keyStorage, mockk()).also {
             it.newFileKeyStore = { fileStoresMade++; file }
         }
     }

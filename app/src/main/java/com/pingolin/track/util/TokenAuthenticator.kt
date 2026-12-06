@@ -189,8 +189,8 @@ class TokenAuthenticator @Inject constructor(
             return null
         }
 
-        // Session-less anonymous requests (e.g. geocode token redemption via
-        // POST /geocode/reverse) are sent with NO Authorization on purpose. A
+        // Session-less anonymous requests (X-Pingolin-Anon) are sent with NO
+        // Authorization on purpose. A
         // 401 there is not a token expiry we can fix by refreshing, and
         // retrying with a Bearer would leak identity onto a deliberately
         // anonymous request. Nothing to refresh onto, so bail.

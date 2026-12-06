@@ -61,7 +61,7 @@ class ExportCirclelessCheckInTest {
 
     private val api: TrackApi = mockk()
     private val crypto: CryptoManager = mockk(relaxed = true)
-    private val repo = ExportRepository(api, crypto, mockk())
+    private val repo = ExportRepository(api, crypto, mockk(), mockk())
 
     /** This device's own keys only: no export file store. */
     private val liveOnly = ExportRepository.ExportKeys(crypto, null, emptySet())

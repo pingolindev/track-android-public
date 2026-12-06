@@ -366,6 +366,119 @@ class LocationRepositoryTest {
         assertNull("the circle doesn't get it", sealed.lastValue.batteryLevel)
     }
 
+    /** The privacy zones as a test sets them: known or not, and every fix locked to [locked] or left as it is. */
+    private class Zones(var known: Boolean = true, var locked: Location? = null) :
+        com.pingolin.track.domain.privacyzones.PrivacyZoneLock {
+        override fun known() = known
+        override suspend fun sync() = known
+        override suspend fun syncIfDue() = known
+        override fun lockedLive(location: Location) = locked ?: location
+        override fun lockedStateless(location: Location) = locked ?: location
+        override fun inZone(lat: Double, lng: Double) = locked != null
+    }
+
+    /** [locationRepository] as set up, with [zones]. */
+    private fun withZones(zones: com.pingolin.track.domain.privacyzones.PrivacyZoneLock) = LocationRepository(
+        locationProvider = locationProvider,
+        locationDao = locationDao,
+        pendingLocationDao = pendingLocationDao,
+        circleDao = circleDao,
+        privacySettingDao = privacySettingDao,
+        tracksApi = tracksApi,
+        authApi = authApi,
+        sessionManager = sessionManager,
+        tokenRefresher = com.pingolin.track.util.TokenRefresher(sessionManager) { io.mockk.mockk(relaxed = true) },
+        cryptoManager = cryptoManager,
+        uxEventBus = uxEventBus,
+        queueMonitor = queueMonitor,
+        circleRepository = circleRepositoryLazy,
+        boundaryRepository = boundaryRepositoryLazy,
+        placeAlertEvaluator = placeAlertEvaluator,
+        currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager),
+        queuedCircleLocationDao = queuedCircleLocationDao,
+        approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
+        newestOwnFix = newestOwnFix,
+        pauseIntervals = pauseIntervals,
+        approximateIntervals = approximateIntervals,
+        privacyZones = zones,
+    )
+
+    /** The center of a 500 m zone, as the lock hands it over: radius for accuracy, no motion. */
+    private fun zoneCenter(): Location = mock<Location> {
+        on { latitude } doReturn 52.52
+        on { longitude } doReturn 13.405
+        on { time } doReturn System.currentTimeMillis()
+        on { hasAltitude() } doReturn false
+        on { hasSpeed() } doReturn false
+        on { hasBearing() } doReturn false
+        on { hasAccuracy() } doReturn true
+        on { accuracy } doReturn 500f
+    }
+
+    /** Privacy zones: a circle is sent the zone's center while this phone is in one. */
+    @Test
+    fun `a circle is sent the privacy zone's center while this phone is in one`() = runTest {
+        val circleRepo = mock<CircleRepository>()
+        whenever(circleRepositoryLazy.get()).thenReturn(circleRepo)
+        whenever(circleRepo.ensurePrivacyPrimed("circle-123")).thenReturn(true)
+        behindOnCircle123(held = 4)
+        whenever(privacySettingDao.get("circle-123")).thenReturn(
+            com.pingolin.track.data.local.entity.PrivacySettingEntity(circleId = "circle-123", updatedAt = 0L)
+        )
+        val sealed = argumentCaptor<uniffi.pingolin_mobile.Location>()
+
+        withZones(Zones(locked = zoneCenter())).sendLocation("circle-123", fixAt(System.currentTimeMillis()), batteryLevel = 15)
+
+        verify(cryptoManager).encryptLocationWithSessionKey(eq("circle-123"), sealed.capture())
+        assertEquals(52.52, sealed.lastValue.latitude, 0.0)
+        assertEquals(13.405, sealed.lastValue.longitude, 0.0)
+        assertEquals(500.0, sealed.lastValue.accuracy!!, 0.0)
+        assertNull(sealed.lastValue.speed)
+        assertNull(sealed.lastValue.heading)
+        // Marked as moved to a zone's center (the SDK decides when the mark is written).
+        assertEquals(true, sealed.lastValue.zoneLocked)
+    }
+
+    /** A circle where this account's own SOS is active gets the live point exact, zone or not, as the SOS does. */
+    @Test
+    fun `a circle with this account's own SOS active gets the real point, not the zone's center`() = runTest {
+        val circleRepo = mock<CircleRepository>()
+        whenever(circleRepositoryLazy.get()).thenReturn(circleRepo)
+        whenever(circleRepo.ensurePrivacyPrimed("circle-123")).thenReturn(true)
+        behindOnCircle123(held = 4)
+        whenever(privacySettingDao.get("circle-123")).thenReturn(
+            com.pingolin.track.data.local.entity.PrivacySettingEntity(circleId = "circle-123", updatedAt = 0L)
+        )
+        whenever(sosAlertDao.countActiveRaisedBy("test-user-id", "circle-123")).thenReturn(1)
+        val sealed = argumentCaptor<uniffi.pingolin_mobile.Location>()
+
+        withZones(Zones(known = false, locked = zoneCenter())).sendLocation("circle-123", fixAt(System.currentTimeMillis()), batteryLevel = null)
+
+        verify(cryptoManager).encryptLocationWithSessionKey(eq("circle-123"), sealed.capture())
+        assertEquals(37.7749, sealed.lastValue.latitude, 0.0)
+        assertEquals(-122.4194, sealed.lastValue.longitude, 0.0)
+        assertNull("the real point carries no zone mark", sealed.lastValue.zoneLocked)
+    }
+
+    /** No answer is not "no zones": before this phone has them, a circle's point is kept, not sent. */
+    @Test
+    fun `before this phone has the privacy zones a circle's point is kept, never sent`() = runTest {
+        val circleRepo = mock<CircleRepository>()
+        whenever(circleRepositoryLazy.get()).thenReturn(circleRepo)
+        whenever(circleRepo.ensurePrivacyPrimed("circle-123")).thenReturn(true)
+        behindOnCircle123(held = 4)
+        whenever(privacySettingDao.get("circle-123")).thenReturn(
+            com.pingolin.track.data.local.entity.PrivacySettingEntity(circleId = "circle-123", updatedAt = 0L)
+        )
+
+        val outcome = withZones(Zones(known = false)).sendLocation("circle-123", fixAt(System.currentTimeMillis()), batteryLevel = null)
+
+        assertEquals(SendOutcome.QUEUED, outcome.getOrNull())
+        verify(queuedCircleLocationDao).insert(any())
+        verify(cryptoManager, never()).encryptLocationWithSessionKey(any(), any())
+        verify(cryptoManager, never()).encryptLocation(any(), any())
+    }
+
     @Test
     fun `a circle keeps at most 5,000 points, the oldest going first`() = runTest {
         // The same caps as on iPhone: 48 h by fix time, and 5,000 per circle.

@@ -57,6 +57,9 @@ class CheckInRepository @Inject constructor(
     private val pauseIntervals: com.pingolin.track.util.PauseIntervals,
     /** How wide a bubble each circle got when: a check-in's position goes no finer than the one then. */
     private val approximateIntervals: com.pingolin.track.util.ApproximateIntervals,
+    /** A check-in made in a privacy zone carries the zone's centre; none while the zones aren't known here. */
+    private val zonePoint: com.pingolin.track.domain.privacyzones.PrivacyZonePoint =
+        com.pingolin.track.domain.privacyzones.PrivacyZonePoint.NONE,
 ) {
     companion object {
         /** A check-in made longer ago than this is placed against the record of pauses. */
@@ -175,7 +178,9 @@ class CheckInRepository @Inject constructor(
         }
         val thenMeters = thenMiles?.coerceIn(1, LocationRepository.MAX_BUBBLE_RADIUS_MILES)
             ?.let { it * LocationRepository.METERS_PER_MILE } ?: 0.0
-        return LocationRepository.coarsenLocation(latitude, longitude, maxOf(radiusMeters, thenMeters))
+        // In a privacy zone: its centre. Before this phone has the zones: no position, as for an unknown setting.
+        val (lat, lng) = if (isSelf) latitude to longitude else zonePoint.forCircle(latitude, longitude) ?: return null
+        return LocationRepository.coarsenLocation(lat, lng, maxOf(radiusMeters, thenMeters))
     }
 
     /**

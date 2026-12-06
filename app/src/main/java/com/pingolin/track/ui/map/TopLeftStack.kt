@@ -40,8 +40,8 @@ internal fun topLeftStackTops(baseTop: Int, heights: List<Int?>, floors: List<In
 }
 
 /**
- * The map's top-left column, measured: the circle selector, the guardian line, the sync error and the
- * view controls, each [GAP_DP] under the one above it. At fixed offsets the controls' first button would
+ * The map's top-left column, measured: the circle selector, the sign (who can see you), the guardian line,
+ * the sync error and the view controls, each [GAP_DP] under the one above it. At fixed offsets the controls' first button would
  * draw over the guardian line's start and take its taps, the dot menu's labels would cover most of the
  * rest, and a wrapped circle name or a large font would run the selector over its top. Measured, a
  * wrapped name, a large font or a long translation moves what is under it down instead.
@@ -52,6 +52,8 @@ internal fun topLeftStackTops(baseTop: Int, heights: List<Int?>, floors: List<In
  */
 internal class TopLeftStack(
     private val selector: View,
+    /** The sign (WhoCanSeeYouPill): right under the selector, narrow, so it never reaches the bell. */
+    private val whoCanSee: View,
     private val guardianLine: View,
     private val syncError: View,
     private val controls: View,
@@ -68,7 +70,7 @@ internal class TopLeftStack(
 
     /** Placed again when one of them changes height: a new circle name, a wrap, the line's own text. */
     fun attach() {
-        for (view in listOf(selector, guardianLine, syncError, controls)) {
+        for (view in listOf(selector, whoCanSee, guardianLine, syncError, controls)) {
             view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
                 if (bottom - top != oldBottom - oldTop) place()
             }
@@ -79,21 +81,21 @@ internal class TopLeftStack(
     fun place() {
         val base = baseTopPx()
         val gap = GAP_DP.dp()
-        val column = listOf(selector, guardianLine, syncError, controls)
+        val column = listOf(selector, whoCanSee, guardianLine, syncError, controls)
         val shown = column.map { view -> view.height.takeIf { view.visibility == View.VISIBLE && it > 0 } }
         // The standing lines run as wide as the map, under the notification bell's column: they start [GAP_DP]
         // under the bell, whose top is the selector's (placeBell, MainActivity.kt), as well as under the selector.
         // The controls, at the start, never reach the bell.
         val slot = base + SELECTOR_SLOT_DP.dp()
         val underBell = base + BELL_DP.dp() + gap
-        val tops = topLeftStackTops(base, shown, floors = listOf(base, underBell, underBell, slot), gapPx = gap)
+        val tops = topLeftStackTops(base, shown, floors = listOf(base, slot, underBell, underBell, slot), gapPx = gap)
         column.zip(tops).forEach { (view, top) -> view.topMarginTo(top) }
 
-        val linesBottom = (1..2).mapNotNull { index -> shown[index]?.let { tops[index] + it } }.maxOrNull()
+        val linesBottom = (2..3).mapNotNull { index -> shown[index]?.let { tops[index] + it } }.maxOrNull()
         layersCard.topMarginTo(maxOf(base + LAYERS_SLOT_DP.dp(), linesBottom?.let { it + gap } ?: 0))
         // The second button's row, measured: the dot menu's labels make the rows taller at a large font.
         val firstTwo = (controls as? ViewGroup)?.getChildAt(1)?.bottom?.takeIf { it > 0 } ?: FIRST_TWO_BUTTONS_DP.dp()
-        refreshPill.topMarginTo(maxOf(base + REFRESH_SLOT_DP.dp(), tops[3] + firstTwo + REFRESH_CLEARANCE_DP.dp()))
+        refreshPill.topMarginTo(maxOf(base + REFRESH_SLOT_DP.dp(), tops[4] + firstTwo + REFRESH_CLEARANCE_DP.dp()))
         onPlaced()
     }
 

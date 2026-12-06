@@ -92,13 +92,13 @@ object LocationConsentDialog {
 
     /**
      * The notice as the server serves it, for when fetching it failed: a
-     * byte-for-byte copy of the server's current notice (`location_notice_v1_5.md`,
+     * byte-for-byte copy of the server's current notice (`location_notice_v1_7.md`,
      * in res/raw), so what is shown is exactly the text a consent given against it is
      * digested as. The server still stamps its own version and digest. A new notice
      * version means a new copy here (LocationNoticeBundledTest pins it).
      */
     private fun bundledNotice(context: Context): String =
-        context.resources.openRawResource(R.raw.location_notice_v1_5).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        context.resources.openRawResource(R.raw.location_notice_v1_7).bufferedReader(Charsets.UTF_8).use { it.readText() }
 
     /** The version the text itself declares (`version: 1.1`), as the server reads it. */
     internal fun versionOf(text: String): String? =

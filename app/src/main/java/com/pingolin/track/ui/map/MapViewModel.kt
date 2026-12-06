@@ -328,10 +328,15 @@ class MapViewModel @Inject constructor(
             locationRepository.observeLatestLocationsByCircle(effective).onStart { emit(emptyList()) }
         },
         freshLocations,
-        locationRepository.selfLocation,
+        // History leaves this phone out ([mergeSelfLocation]), so the list is worked out
+        // again when the map goes into history or back to live, not only when a location
+        // comes in. Otherwise, back on live with nothing new, it keeps the list history
+        // left: no marker of this phone's own to tap, and a "2" drawn for this phone and
+        // someone beside it that fans out one member, so opens nothing.
+        locationRepository.selfLocation.combine(_timeRangeMode) { pos, mode -> pos to (mode != TimeRangeMode.LIVE) },
         members,
         locationRepository.frozenLocations,
-    ) { roomLocations, fresh, selfPos, circleMembers, frozenByCircle ->
+    ) { roomLocations, fresh, (selfPos, inHistory), circleMembers, frozenByCircle ->
         // The Room observe-Flow is authoritative, but its first emission lags several
         // seconds on a cold launch, so fall back to the freshly-fetched
         // (already-decrypted) locations until it catches up so markers paint promptly.
@@ -354,7 +359,7 @@ class MapViewModel @Inject constructor(
                 circleMembers, frozenByCircle[circleId].orEmpty(), sessionManager.getUserId(), now
             )
         }.orEmpty()
-        mergeSelfLocation(roomLocations.ifEmpty { fresh }, selfPos)
+        mergeSelfLocation(roomLocations.ifEmpty { fresh }, selfPos, inHistory)
             .filterNot { (it.circleId to it.userId) in hidden } + frozen
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -368,18 +373,19 @@ class MapViewModel @Inject constructor(
      * marker would be missing meanwhile. We don't need the server to tell us
      * where we are: drive the self marker straight from the position we
      * publish on every send ([LocationRepository.selfLocation]). History mode
-     * is left untouched so the recorded path still renders.
+     * ([inHistory]) is left untouched so the recorded path still renders.
      */
     private fun mergeSelfLocation(
         base: List<LocationEntity>,
         selfPos: com.pingolin.track.domain.repository.LocationRepository.SelfPosition?,
+        inHistory: Boolean,
     ): List<LocationEntity> {
         val myUserId = sessionManager.getUserId() ?: return base
         // Only this phone's own position is "me": a server row naming this account never draws this
         // account's marker, before the first fix or in history either. The map's own location dot
         // shows until this phone has a fix.
         val others = base.filterNot { it.userId == myUserId || com.pingolin.track.util.AccountIds.same(it.userId, myUserId) }
-        if (selfPos == null || isShowingHistory()) return others
+        if (selfPos == null || inHistory) return others
         val circleId = _selectedCircleId.value
             ?: com.pingolin.track.domain.repository.LocationRepository.SELF_CIRCLE_ID
         val selfEntry = LocationEntity(

@@ -49,6 +49,8 @@ sealed interface PendingInputs {
         @SerializedName("address_check") val addressCheck: Boolean = false,
         /** The key version this device held when the person decided; null if unknown. */
         @SerializedName("tap_version") val tapVersion: Int? = null,
+        /** The person showed the newcomer the circle's past too. */
+        @SerializedName("share_past") val sharePast: Boolean = false,
     ) : PendingInputs
 
     data class MakeAdmin(

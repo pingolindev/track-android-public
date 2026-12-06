@@ -26,7 +26,6 @@ import com.pingolin.track.data.remote.dto.EncryptedKeysResponse
 import com.pingolin.track.data.remote.dto.KdfParamsResponse
 import com.pingolin.track.data.remote.dto.SrpUserResponse
 import com.pingolin.track.data.remote.dto.TwoFactorVerifyResponse
-import com.pingolin.track.data.remote.dto.UpdateTracksProfileRequest
 import com.pingolin.track.data.remote.dto.UserResponse
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.worker.LocationSyncWorker
@@ -53,7 +52,7 @@ import uniffi.pingolin_mobile.CryptoManager
  * An assisted-lane account an admin hasn't approved yet signs in, but the auth server's token carries
  * no Track audience until the approval, so Track refuses its every call. The sign-in and Track's start
  * both keep /auth/me's `registration_status`, for the start's under-review screen; the sign-in sends
- * Track nothing it would refuse, and the approval itself sends the display name the sign-in couldn't.
+ * Track nothing it would refuse. No display name is sent at a sign-in or an approval: Track reads the account's own.
  * These drive the real [AuthRepository] against a mocked server.
  */
 class RegistrationReviewTest {
@@ -135,11 +134,11 @@ class RegistrationReviewTest {
             boundaryRepository = mockk(relaxed = true),
             monitoringManager = mockk(relaxed = true),
             hiddenDestinations = mockk(relaxed = true),
-            geocodeTokenManager = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
             retainedTrust = mockk(relaxed = true),
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
+            avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
         )
     }
 
@@ -184,13 +183,13 @@ class RegistrationReviewTest {
     }
 
     @Test
-    fun `an approved account's sign-in sends its display name`() = runTest {
+    fun `an approved account's sign-in sends no name - Track reads the account's own`() = runTest {
         coEvery { authApi.getCurrentUser() } returns me("approved")
 
         signIn()
 
         verify { sessionManager.keepRegistrationReview(pending = false, rejected = false) }
-        coVerify(exactly = 1) { tracksApi.updateProfile(UpdateTracksProfileRequest(displayName = "Dana")) }
+        coVerify(exactly = 0) { tracksApi.updateProfile(any()) }
     }
 
     @Test
@@ -203,11 +202,11 @@ class RegistrationReviewTest {
         signIn()
 
         verify(exactly = 0) { sessionManager.keepRegistrationReview(any(), any()) }
-        coVerify(exactly = 1) { tracksApi.updateProfile(UpdateTracksProfileRequest(displayName = "Dana")) }
+        coVerify(exactly = 0) { tracksApi.updateProfile(any()) }
     }
 
     @Test
-    fun `the approval itself sends the display name the waiting sign-in couldn't`() = runTest {
+    fun `the approval sends no name either`() = runTest {
         every { sessionManager.isRegistrationPending() } returns true
         coEvery { authApi.getCurrentUser() } returns me("pending")
         assertEquals(AuthRepository.Review.WAITING, repository.lookAtReview())
@@ -217,7 +216,7 @@ class RegistrationReviewTest {
         coEvery { authApi.getCurrentUser() } returns me("approved", displayName = "Dana R")
         assertEquals(AuthRepository.Review.NOT_WAITING, repository.lookAtReview())
         verify { sessionManager.keepRegistrationReview(pending = false, rejected = false) }
-        coVerify(exactly = 1) { tracksApi.updateProfile(UpdateTracksProfileRequest(displayName = "Dana R")) }
+        coVerify(exactly = 0) { tracksApi.updateProfile(any()) }
     }
 
     @Test

@@ -116,13 +116,13 @@ class TrackingHealthNotifierTest {
             .contains("runCatching { NotificationManagerCompat.from(context).cancelAll() }"))
         org.junit.Assert.assertTrue(java.io.File(main + "TrackApplication.kt").readText()
             .contains("runCatching { NotificationManagerCompat.from(this@TrackApplication).cancelAll() }"))
-        // And a start for no session, or for an account still under review, is refused
-        // before tracking is switched on.
+        // And a start for no session, or for an account held back (still under review, or a
+        // child's no parent has approved), is refused before tracking is switched on.
         val service = java.io.File(main + "service/LocationTrackingService.kt").readText()
         val start = service.substring(service.indexOf("            ACTION_START -> {"))
         val refusal = start.indexOf(
-            "                if (!sessionManager.isLoggedIn() || sessionManager.isRegistrationUnapproved()) {\n" +
-                "                    Log.i(TAG, \"ACTION_START: not signed in, or still under review; ignoring start\")\n" +
+            "                if (!sessionManager.isLoggedIn() || sessionManager.isHeldBack()) {\n" +
+                "                    Log.i(TAG, \"ACTION_START: not signed in, or held back; ignoring start\")\n" +
                 "                    journalStop(TrackingStopReason.NOT_LOGGED_IN)\n" +
                 "                    stopSelf()\n" +
                 "                    return START_NOT_STICKY\n"

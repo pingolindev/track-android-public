@@ -126,6 +126,9 @@ internal class TrustHarness(
     /** This account's own SOS, resealed when a circle's key moves: a test verifies the calls. */
     val sosRepository: SosRepository = mockk(relaxed = true)
 
+    /** Profile pictures: a test verifies the calls. */
+    val avatars: AvatarRepository = mockk(relaxed = true)
+
     /** What the stored member rows were last replaced with. */
     var storedRows: List<CircleMemberEntity> = emptyList()
 
@@ -173,6 +176,14 @@ internal class TrustHarness(
         }
         every { cryptoManager.wrapCircleKeyForMemberFull(circleId, any(), self, any(), any()) } answers {
             MemberKeyBundle(EncryptedData("n-${arg<String>(3)}", "c-${arg<String>(1)}"), "e-${arg<String>(3)}", "sig-${arg<String>(3)}")
+        }
+        // Post-quantum seals as the SDK makes them: this account's own copy always (to its root's
+        // key), anyone else's only with their keys, listed X-Wing key and statement all given.
+        every { cryptoManager.sealCircleKeyForMember(any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            val sender = arg<String>(2)
+            val recipient = arg<String>(3)
+            val given = (5..8).all { !arg<String?>(it).isNullOrEmpty() }
+            if (sender == recipient || given) uniffi.pingolin_mobile.CircleKeySeal("seal-$recipient", "seal-sig-$recipient", "seal-mldsa-$recipient") else null
         }
         every { cryptoManager.createKeyChainLink(any()) } returns KeyChainLinkData(3, 4, "ek", "nk")
         every { cryptoManager.prepareKeyRotation(any(), any(), any(), any(), any(), any()) } answers {
@@ -226,6 +237,7 @@ internal class TrustHarness(
             sosRepository = dagger.Lazy { sosRepository },
             pauseIntervals = pauseIntervals,
             approximateIntervals = approximateIntervals,
+            avatars = dagger.Lazy { avatars },
         )
         repository.keyAccessApprovals = approvals
         // This account's own sealed name is sealed only where a test asks for it

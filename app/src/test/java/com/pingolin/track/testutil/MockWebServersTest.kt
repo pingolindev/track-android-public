@@ -42,10 +42,30 @@ class MockWebServersTest {
      */
     @Test
     fun `a listener on the same port over IPv6 cannot take the request`() {
-        val decoy = runCatching {
-            ServerSocket().apply { bind(InetSocketAddress(InetAddress.getByName("::1"), 0)) }
-        }.getOrNull()
-        assumeTrue("needs an IPv6 loopback to stand in for the emulators' listeners", decoy != null)
+        // The decoy takes a free port on ::1; the server then needs that same number on
+        // 127.0.0.1, which another process on a busy host can already hold (a BindException
+        // in the gate). A taken number is a retry with a fresh one, never a failure.
+        // A fresh server each try: MockWebServer counts itself started before it binds.
+        var server: MockWebServer? = null
+        var decoy: ServerSocket? = null
+        for (attempt in 1..20) {
+            val candidate = runCatching {
+                ServerSocket().apply { bind(InetSocketAddress(InetAddress.getByName("::1"), 0)) }
+            }.getOrNull()
+            assumeTrue("needs an IPv6 loopback to stand in for the emulators' listeners", candidate != null)
+            val tryServer = MockWebServer()
+            try {
+                tryServer.startOnIpv4Loopback(candidate!!.localPort)
+                server = tryServer
+                decoy = candidate
+                break
+            } catch (e: java.net.BindException) {
+                runCatching { tryServer.shutdown() }
+                candidate!!.close()
+            }
+        }
+        assumeTrue("no port free on both loopbacks after 20 tries", server != null && decoy != null)
+        server!!
         decoy!!
         thread(isDaemon = true) {
             while (!decoy.isClosed) runCatching {
@@ -55,9 +75,7 @@ class MockWebServersTest {
                 }
             }
         }
-        val server = MockWebServer()
         try {
-            server.startOnIpv4Loopback(decoy.localPort)
             server.enqueue(MockResponse().setResponseCode(200).setBody("OK"))
             val client = OkHttpClient.Builder().readTimeout(10, TimeUnit.SECONDS).build()
 

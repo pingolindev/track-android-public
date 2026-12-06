@@ -27,6 +27,7 @@ import com.pingolin.track.domain.repository.DecryptedCircleMembership
 import com.pingolin.track.domain.repository.DecryptedDataExport
 import com.pingolin.track.domain.repository.DecryptedDevice
 import com.pingolin.track.domain.repository.DecryptedLocation
+import com.pingolin.track.domain.repository.DecryptedOwnPhoto
 import com.pingolin.track.domain.repository.DecryptedPlace
 
 /**
@@ -165,6 +166,11 @@ object TrackBackupFile {
         raw.circleActivity?.let {
             root.add("circle_activity", it); sections.addProperty("circle_activity", it.size())
         }
+        // Format 1.10: this account's own photo, as opened here. Never `raw.avatar`, which is sealed, with the key
+        // that opens it.
+        decrypted.ownPhoto?.let {
+            root.add("avatar", ownPhoto(it)); sections.addProperty("avatar", 1)
+        }
 
         root.add("export", JsonObject().apply {
             addProperty("format_version", raw.metadata.formatVersion)
@@ -178,6 +184,12 @@ object TrackBackupFile {
         })
 
         return root
+    }
+
+    private fun ownPhoto(p: DecryptedOwnPhoto) = JsonObject().apply {
+        p.avatarId?.let { addProperty("avatar_id", it) }
+        p.updatedAt?.let { addProperty("updated_at", it) }
+        addProperty("photo", p.photo)
     }
 
     private fun device(d: DecryptedDevice) = JsonObject().apply {

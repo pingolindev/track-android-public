@@ -86,7 +86,7 @@ class DestinationsWordsTest {
     @Test
     fun `the share dialog's no-match lines give no map advice`() {
         // The dialog has no map to pick a spot on: its own lines, not the Places dialog's.
-        assertTrue(fragment.contains("getString(R.string.destinations_search_no_match_in, scope.name + tail)"))
+        assertTrue(fragment.contains("getString(R.string.destinations_search_no_match_in, scope.label())"))
         assertTrue(fragment.contains("} ?: getString(R.string.destinations_search_no_match)"))
         assertFalse(fragment.contains("R.string.places_search_no_match"))
     }

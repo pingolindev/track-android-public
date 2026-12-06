@@ -225,6 +225,35 @@ class PreviousIdentityRecheckTest {
         assertEquals(listOf(sealed("next-account")), imports.single())
     }
 
+    /**
+     * Post-quantum: each identity's sealed root goes to the SDK too, which opens the X-Wing
+     * seals made for it before the reset. A sign-out forgets them.
+     */
+    @Test
+    fun `the identities' roots go to the SDK too, and a sign-out forgets them`() = runTest {
+        val rootImports = mutableListOf<List<SealedPreviousIdentity>>()
+        every { cryptoManager.importPreviousIdentityRoots(any()) } answers {
+            rootImports += firstArg<List<SealedPreviousIdentity>>()
+            firstArg<List<SealedPreviousIdentity>>().size.toUInt()
+        }
+        val loader = loader()
+        var ids = listOf("a")
+        coEvery { authApi.getPreviousIdentities() } answers {
+            gets++
+            Response.success(ApiResponse(success = true, data = PreviousIdentitiesResponse(ids.map {
+                PreviousIdentityDto(1, SealedPreviousIdentityDto("n-$it", "c-$it"), appSealedPqRoot = SealedPreviousIdentityDto("rn-$it", "rc-$it"))
+            }), error = null))
+        }
+
+        assertEquals(1, loader.ensureLoaded())
+        assertEquals(listOf(SealedPreviousIdentity("rn-a", "rc-a")), rootImports.single())
+
+        loader.reset()
+        ids = listOf("b")
+        loader.ensureLoaded()
+        assertEquals("only the new session's root", listOf(SealedPreviousIdentity("rn-b", "rc-b")), rootImports.last())
+    }
+
     /** Per identity, v2 when the answer has it; only the v2 import is called. */
     @Test
     fun `v2 wins per identity on the wire, and only the v2 import is used`() = runTest {

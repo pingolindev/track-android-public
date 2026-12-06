@@ -45,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val premiumStatusRefresher: PremiumStatusRefresher,
     private val pendingChanges: com.pingolin.track.domain.pending.PendingChanges,
+    private val circleRepository: com.pingolin.track.domain.repository.CircleRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SettingsUiState>(SettingsUiState.Idle)
@@ -65,7 +66,10 @@ class SettingsViewModel @Inject constructor(
     /** What this build talks to, from BuildConfig, never a stored value. */
     val environment: SessionManager.Environment get() = sessionManager.getBuildEnvironment()
 
-    /** Goes to the Track profile API, not auth: display names are Track-specific. */
+    /**
+     * The account's name: Track's server takes it to the account first, so every app and the account page have it.
+     * Then sealed again in every circle at once: members see only the sealed name.
+     */
     fun updateDisplayName(newName: String) {
         viewModelScope.launch {
             _uiState.value = SettingsUiState.Loading
@@ -75,6 +79,7 @@ class SettingsViewModel @Inject constructor(
                 )
                 if (response.isSuccessful && response.body()?.success == true) {
                     sessionManager.setDisplayName(newName)
+                    circleRepository.uploadEncryptedDisplayNames()
                     _uiState.value = SettingsUiState.DisplayNameUpdated(newName)
                 } else {
                     // In this app's words, never the server's.
@@ -88,21 +93,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Sync the display name from the Track profile after login. A null from the
-     * server is ignored rather than written through, so a locally-set name isn't
-     * wiped before it has synced up.
-     */
+    /** The account's name, as the Track profile reads it ([ProfileName.keep]). */
     fun fetchDisplayName() {
         viewModelScope.launch {
             try {
                 val response = tracksApi.getProfile()
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val displayName = response.body()!!.data!!.displayName
-                    if (displayName != null) {
-                        sessionManager.setDisplayName(displayName)
-                    }
-                }
+                if (response.isSuccessful) com.pingolin.track.domain.repository.ProfileName.keep(sessionManager, response.body()?.data)
             } catch (e: Exception) {
                 // Non-critical: use existing display name
             }

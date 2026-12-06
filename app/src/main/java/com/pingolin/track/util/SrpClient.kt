@@ -251,8 +251,17 @@ data class SrpRegistrationData(
  *
  * SECURITY: Uses CharArray for password handling to minimize memory exposure.
  */
-class SrpClientSession {
+class SrpClientSession(
+    /**
+     * The login key from the bcrypt output, the SDK's derivation (the same as the account
+     * site's). Null when it can't be derived (a JVM unit test has no SDK library): this
+     * sign-in then sends no key, which is plain SRP.
+     */
+    private val loginKeyOf: (String) -> String? = { runCatching { uniffi.pingolin_mobile.loginKeyFromBcrypt(it) }.getOrNull() },
+) {
     private val random = SecureRandom()
+    // The login key from step 1's bcrypt output; step 2 hands it out beside the proof.
+    private var loginKey: String? = null
 
     // Client private ephemeral 'a' (random 32 bytes)
     private lateinit var privateKey: BigInteger
@@ -283,8 +292,11 @@ class SrpClientSession {
         // Preprocess password with bcrypt if salt is provided
         // Store as CharArray to allow secure clearing after use in step2
         this.passwordForSrp = if (bcryptSalt != null) {
-            SrpClient.bcryptPreprocess(password.copyOf(), bcryptSalt).toCharArray()
+            val preprocessed = SrpClient.bcryptPreprocess(password.copyOf(), bcryptSalt)
+            loginKey = loginKeyOf(preprocessed)
+            preprocessed.toCharArray()
         } else {
+            loginKey = null
             password.copyOf()
         }
 
@@ -359,7 +371,8 @@ class SrpClientSession {
 
         return SrpStep2Result(
             clientPublic = Base64.encodeToString(SrpClient.bigIntToBytes(publicKey), Base64.NO_WRAP),
-            clientProof = Base64.encodeToString(clientProofM1, Base64.NO_WRAP)
+            clientProof = Base64.encodeToString(clientProofM1, Base64.NO_WRAP),
+            loginKey = loginKey,
         )
     }
 
@@ -392,5 +405,7 @@ data class SrpStep2Result(
     /** Base64-encoded client public value A */
     val clientPublic: String,
     /** Base64-encoded client proof M1 */
-    val clientProof: String
+    val clientProof: String,
+    /** The login key to send beside the proof, if step 1 derived one. */
+    val loginKey: String? = null,
 )

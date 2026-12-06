@@ -267,8 +267,8 @@ class PersonalKeyAdoptionTest {
         check()
 
         assertEquals("mine", sent.captured.userPseudonym)
-        assertEquals("the copy as served", "n9", sent.captured.encryptedCircleKey.nonce)
-        assertEquals("c9", sent.captured.encryptedCircleKey.ciphertext)
+        assertEquals("the copy as served", "n9", sent.captured.encryptedCircleKey?.nonce)
+        assertEquals("c9", sent.captured.encryptedCircleKey?.ciphertext)
         assertEquals("eph9", sent.captured.ephemeralPublicKey)
         assertEquals(1, sent.captured.keyVersion)
         coVerify(exactly = 0) { tracksApi.reportSelfKeyUnreadable(any()) }

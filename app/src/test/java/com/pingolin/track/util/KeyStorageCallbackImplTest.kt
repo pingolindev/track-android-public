@@ -59,11 +59,18 @@ class KeyStorageCallbackImplTest {
         keyStorageCallback = KeyStorageCallbackImpl(sharedPreferences)
     }
 
-    private fun stored(privateKey: String?, circleKeys: String?, pins: String? = null, seed: String? = null) {
+    private fun stored(
+        privateKey: String?,
+        circleKeys: String?,
+        pins: String? = null,
+        seed: String? = null,
+        root: String? = null,
+    ) {
         every { sharedPreferences.getString("crypto_private_key", null) } returns privateKey
         every { sharedPreferences.getString("crypto_circle_keys_json", null) } returns circleKeys
         every { sharedPreferences.getString("crypto_pinned_keys_json", null) } returns pins
         every { sharedPreferences.getString("crypto_signing_private_key_b64", null) } returns seed
+        every { sharedPreferences.getString("crypto_pq_root_b64", null) } returns root
     }
 
     @Test
@@ -112,6 +119,26 @@ class KeyStorageCallbackImplTest {
     fun `loadKeys returns null only when none of the four entries is stored`() {
         stored(null, null)
         assertNull(keyStorageCallback.loadKeys())
+    }
+
+    // Post-quantum: the account's root is kept beside the keys and goes with them, but a root
+    // alone is no key store.
+    @Test
+    fun `the post-quantum root is stored, read back and removed with the keys`() {
+        keyStorageCallback.storeKeys(StoredKeyData("k", "{}", null, null, "cm9vdA=="))
+        verify { editor.putString("crypto_pq_root_b64", "cm9vdA==") }
+        keyStorageCallback.storeKeys(StoredKeyData("k", "{}", null, null, null))
+        verify { editor.remove("crypto_pq_root_b64") }
+
+        stored("k", "{}", root = "cm9vdA==")
+        assertEquals("cm9vdA==", keyStorageCallback.loadKeys()!!.pqRootB64)
+        stored("k", "{}", root = "")
+        assertNull("an empty entry is no root", keyStorageCallback.loadKeys()!!.pqRootB64)
+        stored(null, null, root = "cm9vdA==")
+        assertNull("a root alone is no key store", keyStorageCallback.loadKeys())
+
+        keyStorageCallback.deleteKeys()
+        verify { editor.remove("crypto_pq_root_b64") }
     }
 
     @Test

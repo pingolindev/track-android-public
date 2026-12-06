@@ -287,6 +287,38 @@ class SessionManagerTest {
     }
 
     @Test
+    fun `a child's account awaiting a parent is held back, approved isn't, and both go with the session`() {
+        assertFalse("an adult: no minor", sessionManager.isMinor())
+        assertFalse(sessionManager.isAwaitingParent())
+
+        sessionManager.keepMinor(state = "awaiting_parent", ageGroup = "13_15", approvedBy = null)
+        assertTrue(sessionManager.isMinor())
+        assertTrue(sessionManager.isAwaitingParent())
+        assertTrue("held back like an account an admin holds", sessionManager.isHeldBack())
+        assertEquals("13_15", sessionManager.getMinorAgeGroup())
+
+        sessionManager.saveTokens("access-xyz", "refresh-abc", expiresIn = 3600)
+        sessionManager.setTrackingEnabled(true)
+        assertFalse("nothing is tracked for it", sessionManager.shouldBeTracking())
+
+        sessionManager.keepMinor(state = "approved", ageGroup = "13_15", approvedBy = "Sam")
+        assertFalse(sessionManager.isAwaitingParent())
+        assertFalse(sessionManager.isHeldBack())
+        assertEquals("Sam", sessionManager.getMinorApprovedBy())
+
+        sessionManager.keepMinor(state = "a_later_state", ageGroup = "13_15", approvedBy = null)
+        assertTrue("a state this app doesn't know holds it back", sessionManager.isAwaitingParent())
+        assertNull("what isn't sent isn't kept", sessionManager.getMinorApprovedBy())
+
+        sessionManager.clearSession()
+        assertFalse("the next account isn't a child's", sessionManager.isMinor())
+        assertNull(sessionManager.getMinorAgeGroup())
+
+        sessionManager.keepMinor(state = null, ageGroup = null, approvedBy = null)
+        assertFalse("an adult", sessionManager.isHeldBack())
+    }
+
+    @Test
     fun `an account waiting for an admin's approval goes with its session`() {
         assertFalse("nothing kept is no waiting", sessionManager.isRegistrationPending())
         sessionManager.keepRegistrationReview(pending = true, rejected = false)

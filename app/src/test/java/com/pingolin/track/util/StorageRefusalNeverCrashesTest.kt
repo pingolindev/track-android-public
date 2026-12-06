@@ -22,7 +22,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.MasterKey
 import com.google.gson.Gson
-import com.pingolin.track.data.remote.GeocodeTokenManager
 import com.pingolin.track.di.AppModule
 import com.pingolin.track.testutil.InMemoryPrefs
 import io.mockk.every
@@ -86,7 +85,6 @@ class StorageRefusalNeverCrashesTest {
         val secure = AppModule.provideEncryptedSharedPreferences(context, key)
         val session = AppModule.provideSessionManager(context, key)
         val passphrase = AppModule.provideDatabasePassphraseManager(context, key)
-        GeocodeTokenManager(context, key, mockk(relaxed = true), Gson())
         assertEquals("made with no Keystore call", 0, key.asked)
 
         assertTrue(DatabaseUnavailable.isUnavailable(assertThrows(Exception::class.java) { secure.getBoolean("x", false) }))
@@ -197,6 +195,5 @@ class StorageRefusalNeverCrashesTest {
         assertEquals(3, Regex("""masterKey: dagger\.Lazy<MasterKey>""").findAll(module).count())
         assertFalse(module.contains("masterKey: MasterKey\n"))
         assertTrue(module.contains("): android.content.SharedPreferences = LazySecurePrefs {"))
-        assertTrue(src("$main/data/remote/GeocodeTokenManager.kt").contains("private val prefs by lazy { SecurePrefs.open(context, PREFS_FILE, masterKey.get()) }"))
     }
 }

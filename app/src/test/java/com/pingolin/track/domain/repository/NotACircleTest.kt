@@ -236,6 +236,8 @@ class NotACircleTest {
         coVerify(exactly = 1) { h.circleMemberDao.deleteByCircle(slots[0]) }
         coVerify(exactly = 1) { h.circleMemberDao.deleteByCircle("self") }
         coVerify(exactly = 0) { h.circleDao.deleteById(fam) }
+        // Asked only whether it holds the root (whether to ask for seals alone); no key is touched.
+        io.mockk.verify { h.cryptoManager.hasPqRoot() }
         io.mockk.confirmVerified(h.cryptoManager)
     }
 
@@ -258,6 +260,8 @@ class NotACircleTest {
         }
         coVerify(exactly = 0) { h.circleDao.deleteById(fam) }
         coVerify(exactly = 0) { h.circleDao.deleteById("c-local") }
+        // Asked only whether it holds the root (whether to ask for seals alone); no key is touched.
+        io.mockk.verify { h.cryptoManager.hasPqRoot() }
         io.mockk.confirmVerified(h.cryptoManager)
     }
 

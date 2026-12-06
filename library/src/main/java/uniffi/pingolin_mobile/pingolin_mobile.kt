@@ -965,9 +965,15 @@ external fun uniffi_pingolin_mobile_checksum_func_init_logging(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_func_is_sealed_backup_file(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_func_login_key_from_bcrypt(
+): Short
 external fun uniffi_pingolin_mobile_checksum_func_open_backup_file(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_func_open_sealed_push(
+): Short
 external fun uniffi_pingolin_mobile_checksum_func_provider_specs(
+): Short
+external fun uniffi_pingolin_mobile_checksum_func_push_kem_public_key(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_func_seal_backup_file(
 ): Short
@@ -1091,13 +1097,19 @@ external fun uniffi_pingolin_mobile_checksum_method_cityindex_clear_cache(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_ensure_country_tier(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cityindex_ensure_landmarks(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_ensure_tier1(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_ensure_tier2(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_ensure_tier3(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cityindex_follow_lists_version(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_is_country_tier_loaded(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cityindex_is_landmarks_loaded(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_is_tier1_loaded(
 ): Short
@@ -1105,7 +1117,17 @@ external fun uniffi_pingolin_mobile_checksum_method_cityindex_is_tier2_loaded(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_is_tier3_loaded(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cityindex_open_landmarks(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cityindex_search(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cityindex_search_landmarks(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cityindex_search_ranked(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_account_kem_key_publication(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_account_mldsa_key_publication(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_active_key_came_via_previous_identity(
 ): Short
@@ -1113,15 +1135,23 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_active_key_tak
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_adopt_personal_key(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_adopt_personal_key_from_seal(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_approve_member_key_change(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_begin_bulk_key_import(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_chain_role(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_check_note_share_seal(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption_from_seal(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_check_published_personal_copy(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_check_published_personal_copy_from_seal(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_circle_has_refresh_records(
 ): Short
@@ -1245,6 +1275,8 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_finalize_circl
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_forget_circle(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_generate_avatar_key(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_generate_keypair(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_generate_master_key(
@@ -1269,6 +1301,8 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_has_peer_sessi
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_has_peer_session_key_for(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_has_pq_root(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_holds_previous_identity(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_key_chain_link(
@@ -1277,9 +1311,15 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_member_
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_peer_session_key(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_pq_root(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_pq_root_from_master_key(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_previous_identities(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_previous_identities_v2(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_previous_identity_roots(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_import_private_key(
 ): Short
@@ -1301,19 +1341,37 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_newest_held_ve
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_note_circle_has_records(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_note_share_seal_mldsa_half(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_note_vault_key_v2_base64(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_open_avatar(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_open_note_share_seal(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_parse_membership_statement(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_persist_keys(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_copy_seal_alone_plan(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_copy_superseded_by_reset(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_copy_superseded_by_reset_from_seal(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_key_taken_on_trust(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_pin_member_keys(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_pin_member_mldsa_key(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_pinned_mldsa_key(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_pinned_sharing_key(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_pinned_signing_key(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_pq_root_base64(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_prepare_circle_creation(
 ): Short
@@ -1341,6 +1399,10 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_renew_invitati
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_retain_member_pins(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_avatar(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_circle_key_for_member(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_sign_circle_creation_wrap(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_sign_circle_head(
@@ -1361,7 +1423,11 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_signing_public
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_store_circle_key(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_store_circle_key_with_seal(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_store_first_circle_key(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_store_first_circle_key_from_seal(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_and_decrypt_location(
 ): Short
@@ -1375,9 +1441,15 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_and_dec
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_and_decrypt_place_opened(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_avatar_key_for_circle(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_avatar_key_for_self(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_place_key(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_place_key_opened(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_account_pq_keys(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_circle_head(
 ): Short
@@ -1386,6 +1458,10 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_members
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_own_membership_statement(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_wrap(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_wrap_avatar_key_for_circle(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_wrap_avatar_key_for_self(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_wrap_circle_key_for_member_full(
 ): Short
@@ -1533,13 +1609,21 @@ external fun uniffi_pingolin_mobile_checksum_method_sharingmanager_set_circle_se
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_cached_tile_count(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_cities_version(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_clear_cache(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_and_neighbors_loaded(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_for_coords_loaded(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_for_coords_loaded_within(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_loaded_by_id(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids_within(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_fetch_manifest(
 ): Short
@@ -1547,13 +1631,23 @@ external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward_near(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward_near_in(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_has_manifest(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_lookup_city_shard_tiles(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_name_index_cells(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_postcode_area(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_prewarm_tile_cache(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_reverse(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_set_compact_files(
+): Short
+external fun uniffi_pingolin_mobile_checksum_method_tilegeocoder_set_name_index(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_constructor_backgroundlocationservice_new(
 ): Short
@@ -1840,13 +1934,19 @@ external fun uniffi_pingolin_mobile_fn_method_cityindex_clear_cache(`ptr`: Long,
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_cityindex_ensure_country_tier(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_cityindex_ensure_landmarks(`ptr`: Long,`tier`: Byte,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 external fun uniffi_pingolin_mobile_fn_method_cityindex_ensure_tier1(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_cityindex_ensure_tier2(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_cityindex_ensure_tier3(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_pingolin_mobile_fn_method_cityindex_follow_lists_version(`ptr`: Long,`version`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 external fun uniffi_pingolin_mobile_fn_method_cityindex_is_country_tier_loaded(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+external fun uniffi_pingolin_mobile_fn_method_cityindex_is_landmarks_loaded(`ptr`: Long,`tier`: Byte,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cityindex_is_tier1_loaded(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -1854,7 +1954,13 @@ external fun uniffi_pingolin_mobile_fn_method_cityindex_is_tier2_loaded(`ptr`: L
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cityindex_is_tier3_loaded(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_cityindex_open_landmarks(`ptr`: Long,`tier`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 external fun uniffi_pingolin_mobile_fn_method_cityindex_search(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cityindex_search_landmarks(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cityindex_search_ranked(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_clone_cryptomanager(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
@@ -1862,11 +1968,17 @@ external fun uniffi_pingolin_mobile_fn_free_cryptomanager(`handle`: Long,uniffi_
 ): Unit
 external fun uniffi_pingolin_mobile_fn_constructor_cryptomanager_new(uniffi_out_err: UniffiRustCallStatus, 
 ): Long
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_account_kem_key_publication(`ptr`: Long,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_account_mldsa_key_publication(`ptr`: Long,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_active_key_came_via_previous_identity(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_active_key_taken_on_trust(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_adopt_personal_key(`ptr`: Long,`userId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`wrapSignatureHex`: RustBuffer.ByValue,`recordedPseudonym`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_adopt_personal_key_from_seal(`ptr`: Long,`userId`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`keyVersion`: Int,`recordedPseudonym`: RustBuffer.ByValue,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_approve_member_key_change(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,`newSharingPubkeyHex`: RustBuffer.ByValue,`newSigningPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
@@ -1874,9 +1986,15 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_begin_bulk_key_impor
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_chain_role(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_check_note_share_seal(`ptr`: Long,`contentKey`: RustBuffer.ByValue,`sealBase64`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signerHex`: RustBuffer.ByValue,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`itemId`: RustBuffer.ByValue,`generation`: Int,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,`signerMldsaPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_check_personal_key_adoption(`ptr`: Long,`userId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`wrapSignatureHex`: RustBuffer.ByValue,`recordedPseudonym`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_check_personal_key_adoption_from_seal(`ptr`: Long,`userId`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`keyVersion`: Int,`recordedPseudonym`: RustBuffer.ByValue,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_check_published_personal_copy(`ptr`: Long,`userId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`wrapSignatureHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_check_published_personal_copy_from_seal(`ptr`: Long,`userId`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`keyVersion`: Int,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_circle_has_refresh_records(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -2000,6 +2118,8 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_finalize_circle_crea
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_forget_circle(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_generate_avatar_key(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_generate_keypair(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_generate_master_key(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2024,6 +2144,8 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_has_peer_session_key
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_has_peer_session_key_for(`ptr`: Long,`circleId`: RustBuffer.ByValue,`sessionKeyId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_has_pq_root(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_holds_previous_identity(`ptr`: Long,`sharingPublicKeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_key_chain_link(`ptr`: Long,`circleId`: RustBuffer.ByValue,`fromVersion`: Int,`toVersion`: Int,`encryptedKeyHex`: RustBuffer.ByValue,`nonceHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2032,9 +2154,15 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_member_pins(`
 ): Int
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_peer_session_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`sessionKeyId`: RustBuffer.ByValue,`encryptedSessionKey`: RustBuffer.ByValue,`keyNonce`: RustBuffer.ByValue,`keyVersion`: Int,`expiresAtSecs`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_pq_root(`ptr`: Long,`rootBase64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_pq_root_from_master_key(`ptr`: Long,`masterKeyBase64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_previous_identities(`ptr`: Long,`sealed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_previous_identities_v2(`ptr`: Long,`sealed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_previous_identity_roots(`ptr`: Long,`sealed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_import_private_key(`ptr`: Long,`privateKeyBase64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
@@ -2056,19 +2184,37 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_newest_held_version(
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_note_circle_has_records(`ptr`: Long,`circleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_note_share_seal_mldsa_half(`ptr`: Long,`sealBase64`: RustBuffer.ByValue,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`itemId`: RustBuffer.ByValue,`generation`: Int,`recipientKemPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_note_vault_key_v2_base64(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_open_avatar(`ptr`: Long,`avatarKeyHex`: RustBuffer.ByValue,`ownerUserId`: RustBuffer.ByValue,`avatarId`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`ciphertext`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_open_note_share_seal(`ptr`: Long,`sealBase64`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signerHex`: RustBuffer.ByValue,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`itemId`: RustBuffer.ByValue,`generation`: Int,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,`signerMldsaPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_parse_membership_statement(`ptr`: Long,`statementHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_persist_keys(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_personal_copy_seal_alone_plan(`ptr`: Long,`userId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`wrapSignatureHex`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_personal_copy_superseded_by_reset(`ptr`: Long,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_personal_copy_superseded_by_reset_from_seal(`ptr`: Long,`pqWrapHex`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,`keyVersion`: Int,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_personal_key_taken_on_trust(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_pin_member_keys(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,`sharingPubkeyHex`: RustBuffer.ByValue,`signingPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_pin_member_mldsa_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,`sharingPubkeyHex`: RustBuffer.ByValue,`signingPubkeyHex`: RustBuffer.ByValue,`kemPubkeyHex`: RustBuffer.ByValue,`mldsaPubkeyHex`: RustBuffer.ByValue,`pqKeysSignatureHex`: RustBuffer.ByValue,`pqKeysMldsaSignatureHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_pinned_mldsa_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_pinned_sharing_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_pinned_signing_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_pq_root_base64(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_prepare_circle_creation(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -2092,10 +2238,14 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_refresh_head_version
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_register_secure_storage(`ptr`: Long,`storage`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
-external fun uniffi_pingolin_mobile_fn_method_cryptomanager_renew_invitation(`ptr`: Long,`circleId`: RustBuffer.ByValue,`renewerUserId`: RustBuffer.ByValue,`originalStatementHex`: RustBuffer.ByValue,`originalSignatureHex`: RustBuffer.ByValue,`newSubjectSharingPublicKeyHex`: RustBuffer.ByValue,`newSubjectSigningPublicKeyHex`: RustBuffer.ByValue,`facts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_renew_invitation(`ptr`: Long,`circleId`: RustBuffer.ByValue,`renewerUserId`: RustBuffer.ByValue,`originalStatementHex`: RustBuffer.ByValue,`originalSignatureHex`: RustBuffer.ByValue,`newSubjectSharingPublicKeyHex`: RustBuffer.ByValue,`newSubjectSigningPublicKeyHex`: RustBuffer.ByValue,`facts`: RustBuffer.ByValue,`originalSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_retain_member_pins(`ptr`: Long,`circleId`: RustBuffer.ByValue,`memberUserIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_seal_avatar(`ptr`: Long,`avatarKeyHex`: RustBuffer.ByValue,`ownerUserId`: RustBuffer.ByValue,`avatarId`: RustBuffer.ByValue,`image`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_seal_circle_key_for_member(`ptr`: Long,`circleId`: RustBuffer.ByValue,`keyVersion`: Int,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`domain`: RustBuffer.ByValue,`recipientSharingPubkeyHex`: RustBuffer.ByValue,`recipientSigningPubkeyHex`: RustBuffer.ByValue,`recipientKemPubkeyHex`: RustBuffer.ByValue,`kemStatementSignatureHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_sign_circle_creation_wrap(`ptr`: Long,`creation`: RustBuffer.ByValue,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_sign_circle_head(`ptr`: Long,`circleId`: RustBuffer.ByValue,`userId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2116,7 +2266,11 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_signing_public_key_h
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_store_circle_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`wrapSignatureHex`: RustBuffer.ByValue,`senderSigningPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_store_circle_key_with_seal(`ptr`: Long,`circleId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`wrapSignatureHex`: RustBuffer.ByValue,`senderSigningPubkeyHex`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_store_first_circle_key(`ptr`: Long,`circleId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`wrapSignatureHex`: RustBuffer.ByValue,`confirmedSenderSigningPubkeyHex`: RustBuffer.ByValue,`sealedCircleName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_store_first_circle_key_from_seal(`ptr`: Long,`circleId`: RustBuffer.ByValue,`keyVersion`: Int,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`confirmedSenderSigningPubkeyHex`: RustBuffer.ByValue,`sealedCircleName`: RustBuffer.ByValue,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_and_decrypt_location(`ptr`: Long,`targetId`: RustBuffer.ByValue,`wrappedKey`: RustBuffer.ByValue,`wrappedKeyNonce`: RustBuffer.ByValue,`ciphertext`: RustBuffer.ByValue,`ciphertextNonce`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -2130,18 +2284,28 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_and_decrypt_p
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_and_decrypt_place_opened(`ptr`: Long,`targetId`: RustBuffer.ByValue,`wrappedKey`: RustBuffer.ByValue,`wrappedKeyNonce`: RustBuffer.ByValue,`ciphertext`: RustBuffer.ByValue,`ciphertextNonce`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_avatar_key_for_circle(`ptr`: Long,`circleId`: RustBuffer.ByValue,`keyVersion`: Int,`ownerUserId`: RustBuffer.ByValue,`avatarId`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`wrapped`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_avatar_key_for_self(`ptr`: Long,`ownerUserId`: RustBuffer.ByValue,`avatarId`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`wrapped`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_place_key(`ptr`: Long,`targetId`: RustBuffer.ByValue,`wrappedKey`: RustBuffer.ByValue,`wrappedKeyNonce`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_place_key_opened(`ptr`: Long,`targetId`: RustBuffer.ByValue,`wrappedKey`: RustBuffer.ByValue,`wrappedKeyNonce`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
-external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_circle_head(`ptr`: Long,`headHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signerSigningPublicKeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
-external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_membership_statement(`ptr`: Long,`statementHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signerSigningPublicKeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_account_pq_keys(`ptr`: Long,`userId`: RustBuffer.ByValue,`sharingPubkeyHex`: RustBuffer.ByValue,`signingPubkeyHex`: RustBuffer.ByValue,`kemPubkeyHex`: RustBuffer.ByValue,`mldsaPubkeyHex`: RustBuffer.ByValue,`pqKeysSignatureHex`: RustBuffer.ByValue,`pqKeysMldsaSignatureHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
-external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_own_membership_statement(`ptr`: Long,`statementHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_circle_head(`ptr`: Long,`headHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signerSigningPublicKeyHex`: RustBuffer.ByValue,`signatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_membership_statement(`ptr`: Long,`statementHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signerSigningPublicKeyHex`: RustBuffer.ByValue,`signatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_own_membership_statement(`ptr`: Long,`statementHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`signatureMldsaHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_verify_wrap(`ptr`: Long,`signingPubkeyHex`: RustBuffer.ByValue,`signatureHex`: RustBuffer.ByValue,`params`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_wrap_avatar_key_for_circle(`ptr`: Long,`circleId`: RustBuffer.ByValue,`avatarKeyHex`: RustBuffer.ByValue,`ownerUserId`: RustBuffer.ByValue,`avatarId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_wrap_avatar_key_for_self(`ptr`: Long,`avatarKeyHex`: RustBuffer.ByValue,`ownerUserId`: RustBuffer.ByValue,`avatarId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_wrap_circle_key_for_member_full(`ptr`: Long,`circleId`: RustBuffer.ByValue,`memberPublicKeyHex`: RustBuffer.ByValue,`senderUserId`: RustBuffer.ByValue,`recipientUserId`: RustBuffer.ByValue,`recipientSigningPubkeyHex`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_wrap_place_key(`ptr`: Long,`targetId`: RustBuffer.ByValue,`placeKeyHex`: RustBuffer.ByValue,`senderUserId`: RustBuffer.ByValue,`placeId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2348,28 +2512,46 @@ external fun uniffi_pingolin_mobile_fn_constructor_tilegeocoder_with_base_url(`s
 ): Long
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_cached_tile_count(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_cities_version(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_clear_cache(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tile_and_neighbors_loaded(`ptr`: Long,`lat`: Double,`lng`: Double,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tile_for_coords_loaded(`ptr`: Long,`lat`: Double,`lng`: Double,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tile_for_coords_loaded_within(`ptr`: Long,`lat`: Double,`lng`: Double,`maxBytes`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tile_loaded_by_id(`ptr`: Long,`tileId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tiles_loaded_by_ids(`ptr`: Long,`tileIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tiles_loaded_by_ids_within(`ptr`: Long,`tileIds`: RustBuffer.ByValue,`maxBytes`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Int
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_fetch_manifest(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_forward(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_forward_near(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,`focusLat`: RustBuffer.ByValue,`focusLng`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_forward_near_in(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,`focusLat`: RustBuffer.ByValue,`focusLng`: RustBuffer.ByValue,`cells`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_has_manifest(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_lookup_city_shard_tiles(`ptr`: Long,`geonameId`: Long,`term`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_name_index_cells(`ptr`: Long,`query`: RustBuffer.ByValue,`focusLat`: RustBuffer.ByValue,`focusLng`: RustBuffer.ByValue,`homeCountry`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_postcode_area(`ptr`: Long,`postcode`: RustBuffer.ByValue,`cells`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_prewarm_tile_cache(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_reverse(`ptr`: Long,`lat`: Double,`lng`: Double,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_set_compact_files(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_pingolin_mobile_fn_method_tilegeocoder_set_name_index(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 external fun uniffi_pingolin_mobile_fn_init_callback_vtable_backgroundmonitorplatform(`vtable`: UniffiVTableCallbackInterfaceBackgroundMonitorPlatform,
 ): Unit
 external fun uniffi_pingolin_mobile_fn_init_callback_vtable_batteryalertcallback(`vtable`: UniffiVTableCallbackInterfaceBatteryAlertCallback,
@@ -2428,9 +2610,15 @@ external fun uniffi_pingolin_mobile_fn_func_init_logging(`level`: RustBuffer.ByV
 ): Unit
 external fun uniffi_pingolin_mobile_fn_func_is_sealed_backup_file(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_pingolin_mobile_fn_func_login_key_from_bcrypt(`bcryptOutput`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_func_open_backup_file(`text`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_func_open_sealed_push(`seedBase64`: RustBuffer.ByValue,`sealedBase64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_func_provider_specs(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_func_push_kem_public_key(`seedBase64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_func_seal_backup_file(`payload`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`product`: RustBuffer.ByValue,`createdAt`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -2579,10 +2767,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_func_is_sealed_backup_file() != 52972.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_func_login_key_from_bcrypt() != 4667.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_func_open_backup_file() != 25733.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_func_open_sealed_push() != 23435.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_func_provider_specs() != 32197.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_func_push_kem_public_key() != 16239.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_func_seal_backup_file() != 40637.toShort()) {
@@ -2768,6 +2965,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_ensure_country_tier() != 65059.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_ensure_landmarks() != 24227.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_ensure_tier1() != 55367.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2777,7 +2977,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_ensure_tier3() != 51675.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_follow_lists_version() != 21973.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_is_country_tier_loaded() != 44594.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_is_landmarks_loaded() != 55477.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_is_tier1_loaded() != 29670.toShort()) {
@@ -2789,7 +2995,22 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_is_tier3_loaded() != 36565.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_open_landmarks() != 49896.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_search() != 5474.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_search_landmarks() != 21853.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_search_ranked() != 52481.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_account_kem_key_publication() != 5132.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_account_mldsa_key_publication() != 36687.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_active_key_came_via_previous_identity() != 60507.toShort()) {
@@ -2801,7 +3022,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_adopt_personal_key() != 60469.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_approve_member_key_change() != 26723.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_adopt_personal_key_from_seal() != 14048.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_approve_member_key_change() != 18304.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_begin_bulk_key_import() != 61328.toShort()) {
@@ -2810,10 +3034,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_chain_role() != 64948.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_note_share_seal() != 29433.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption() != 24732.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption_from_seal() != 1503.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_published_personal_copy() != 5944.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_published_personal_copy_from_seal() != 62865.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_circle_has_refresh_records() != 31405.toShort()) {
@@ -2999,6 +3232,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_forget_circle() != 27673.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_generate_avatar_key() != 10112.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_generate_keypair() != 37462.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3035,6 +3271,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_has_peer_session_key_for() != 59870.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_has_pq_root() != 32595.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_holds_previous_identity() != 39058.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3047,16 +3286,25 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_peer_session_key() != 48027.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_pq_root() != 55021.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_pq_root_from_master_key() != 21583.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_previous_identities() != 10152.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_previous_identities_v2() != 41450.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_private_key() != 56355.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_previous_identity_roots() != 41427.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_refresh_records() != 21200.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_private_key() != 55410.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_refresh_records() != 59674.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_import_signing_private_key() != 19169.toShort()) {
@@ -3083,25 +3331,52 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_note_circle_has_records() != 25252.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_note_share_seal_mldsa_half() != 34464.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_note_vault_key_v2_base64() != 46817.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_open_avatar() != 23078.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_open_note_share_seal() != 26326.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_parse_membership_statement() != 22286.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_persist_keys() != 35294.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_copy_seal_alone_plan() != 49573.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_copy_superseded_by_reset() != 27799.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_key_taken_on_trust() != 743.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_copy_superseded_by_reset_from_seal() != 38698.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_personal_key_taken_on_trust() != 33969.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_pin_member_keys() != 23438.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_pin_member_mldsa_key() != 18571.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_pinned_mldsa_key() != 46399.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_pinned_sharing_key() != 60964.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_pinned_signing_key() != 40696.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_pq_root_base64() != 10539.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_prepare_circle_creation() != 51586.toShort()) {
@@ -3137,10 +3412,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_register_secure_storage() != 30055.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_renew_invitation() != 10455.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_renew_invitation() != 28141.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_retain_member_pins() != 44458.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_avatar() != 32025.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_circle_key_for_member() != 63015.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_sign_circle_creation_wrap() != 52835.toShort()) {
@@ -3173,7 +3454,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_store_circle_key() != 42094.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_store_circle_key_with_seal() != 51633.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_store_first_circle_key() != 47792.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_store_first_circle_key_from_seal() != 21942.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_and_decrypt_location() != 44250.toShort()) {
@@ -3194,22 +3481,37 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_and_decrypt_place_opened() != 36682.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_avatar_key_for_circle() != 5693.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_avatar_key_for_self() != 10578.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_place_key() != 5353.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_unwrap_place_key_opened() != 16377.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_circle_head() != 44572.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_account_pq_keys() != 22185.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_membership_statement() != 65172.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_circle_head() != 8338.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_own_membership_statement() != 37961.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_membership_statement() != 46658.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_own_membership_statement() != 18192.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_verify_wrap() != 23950.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_wrap_avatar_key_for_circle() != 19816.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_wrap_avatar_key_for_self() != 63157.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_wrap_circle_key_for_member_full() != 50657.toShort()) {
@@ -3431,6 +3733,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_cached_tile_count() != 21606.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_cities_version() != 41583.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_clear_cache() != 1209.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3440,7 +3745,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_for_coords_loaded() != 64167.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_for_coords_loaded_within() != 15640.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_loaded_by_id() != 55046.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids() != 12267.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids_within() != 8270.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_fetch_manifest() != 37568.toShort()) {
@@ -3449,19 +3763,34 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward() != 51496.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward_near() != 4031.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward_near() != 2189.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_forward_near_in() != 20385.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_has_manifest() != 33921.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_lookup_city_shard_tiles() != 42897.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_lookup_city_shard_tiles() != 45974.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_name_index_cells() != 65492.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_postcode_area() != 13704.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_prewarm_tile_cache() != 25764.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_reverse() != 3635.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_set_compact_files() != 57148.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_set_name_index() != 13448.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_constructor_backgroundlocationservice_new() != 43382.toShort()) {
@@ -4060,6 +4389,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
         val byteBuf = toUtf8(value)
         buf.putInt(byteBuf.limit())
         buf.put(byteBuf)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
     }
 }
 
@@ -7238,9 +7586,10 @@ public object FfiConverterTypeCircleManager: FfiConverter<CircleManager, Long> {
  * is this address?" hint before pulling a street-level tile.
  *
  * Privacy guarantee: the actual address query never touches the network.
- * The only network traffic is static, version-pinned file downloads from
- * the geocoding CDN, indistinguishable across users. Once the tiers are
- * cached, address search is fully offline.
+ * The only network traffic is static file downloads from the geocoding CDN,
+ * indistinguishable across users. Once the tiers are cached, address search
+ * works offline; about once a week a search also asks, in the background,
+ * whether the CDN has newer ones.
  */
 public interface CityIndexInterface {
     
@@ -7258,6 +7607,20 @@ public interface CityIndexInterface {
      * caller can fall through to the global tier cascade. Idempotent.
      */
     fun `ensureCountryTier`(`url`: kotlin.String): kotlin.Boolean
+    
+    /**
+     * The towns a search finds, best first: how well a name of the town matches
+     * against its size, its distance and the person's own country
+     * (town_search.rs).
+     *
+     * The rows are in the order to show. `search` gives them by size alone, for
+     * a caller that orders them itself.
+     * Ensure a list of well-known places is on disk and open, downloading it from
+     * `url` if not: `tier` 1 holds those of popularity 15,000 and up, 2 those of
+     * 10,000 to 14,999 (compact-v1/landmarks/landmarks-<tier>.sqlite.zst). Kept and
+     * rechecked like the town lists.
+     */
+    fun `ensureLandmarks`(`tier`: kotlin.UByte, `url`: kotlin.String)
     
     /**
      * Ensure tier 1 is on disk and loaded. Downloads from `url` if not.
@@ -7281,9 +7644,26 @@ public interface CityIndexInterface {
     fun `ensureTier3`(`url`: kotlin.String)
     
     /**
+     * The town lists the manifest names (`TileGeocoder::cities_version`). When
+     * it is not the version the lists here were last checked under, each one
+     * is asked about again at its next search instead of up to a week later
+     * (`CITY_LIST_RECHECK_MS`). Two days after a publish, a test phone still
+     * searched with the lists from before it (no region names), and took "roma"
+     * for Roma, TX, which the new lists put after Rome. The web fetches
+     * its lists again on the same field. The lists of well-known places are
+     * not in it.
+     */
+    fun `followListsVersion`(`version`: kotlin.String)
+    
+    /**
      * Whether the per-country fast-path tier is loaded.
      */
     fun `isCountryTierLoaded`(): kotlin.Boolean
+    
+    /**
+     * Whether a list of well-known places (1 or 2) is open.
+     */
+    fun `isLandmarksLoaded`(`tier`: kotlin.UByte): kotlin.Boolean
     
     /**
      * Whether tier 1 (cities5000) is currently available locally.
@@ -7299,6 +7679,14 @@ public interface CityIndexInterface {
      * Whether tier 3 (cities500-delta over tier 1+2) is loaded.
      */
     fun `isTier3Loaded`(): kotlin.Boolean
+    
+    /**
+     * Open a list of well-known places (1 or 2) that is already on disk, never
+     * downloading it: true when it is open. On a metered network the apps open
+     * a list fetched on an unmetered one this way, where `ensure_landmarks` would
+     * download a missing one.
+     */
+    fun `openLandmarks`(`tier`: kotlin.UByte): kotlin.Boolean
     
     /**
      * Search every loaded tier for cities matching `query`. Returns up
@@ -7318,6 +7706,18 @@ public interface CityIndexInterface {
      */
     fun `search`(`query`: kotlin.String, `limit`: kotlin.UInt): List<CityResult>
     
+    /**
+     * The well-known places a search finds ("eiffel tower", "tour eiffel"), best
+     * first, by the town search's rule with each place's popularity for a town's
+     * population; with `options.nearly`, those nearly called it when none is. Only
+     * the lists of well-known places are searched, never the towns. A result's
+     * `admin1_name` is where it is: its locality, else its region ("Paris"); its
+     * `tile_id` the area file it stands in.
+     */
+    fun `searchLandmarks`(`query`: kotlin.String, `limit`: kotlin.UInt, `options`: CitySearchOptions): List<CityResult>
+    
+    fun `searchRanked`(`query`: kotlin.String, `limit`: kotlin.UInt, `options`: CitySearchOptions): List<CityResult>
+    
     companion object
 }
 
@@ -7326,9 +7726,10 @@ public interface CityIndexInterface {
  * is this address?" hint before pulling a street-level tile.
  *
  * Privacy guarantee: the actual address query never touches the network.
- * The only network traffic is static, version-pinned file downloads from
- * the geocoding CDN, indistinguishable across users. Once the tiers are
- * cached, address search is fully offline.
+ * The only network traffic is static file downloads from the geocoding CDN,
+ * indistinguishable across users. Once the tiers are cached, address search
+ * works offline; about once a week a search also asks, in the background,
+ * whether the CDN has newer ones.
  */
 open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
 {
@@ -7478,6 +7879,31 @@ open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
 
     
     /**
+     * The towns a search finds, best first: how well a name of the town matches
+     * against its size, its distance and the person's own country
+     * (town_search.rs).
+     *
+     * The rows are in the order to show. `search` gives them by size alone, for
+     * a caller that orders them itself.
+     * Ensure a list of well-known places is on disk and open, downloading it from
+     * `url` if not: `tier` 1 holds those of popularity 15,000 and up, 2 those of
+     * 10,000 to 14,999 (compact-v1/landmarks/landmarks-<tier>.sqlite.zst). Kept and
+     * rechecked like the town lists.
+     */
+    @Throws(MobileException::class)override fun `ensureLandmarks`(`tier`: kotlin.UByte, `url`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_ensure_landmarks(
+        it,
+        FfiConverterUByte.lower(`tier`),FfiConverterString.lower(`url`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Ensure tier 1 is on disk and loaded. Downloads from `url` if not.
      * Call this lazily when the user first opens the address-search UI.
      */
@@ -7532,6 +7958,28 @@ open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
 
     
     /**
+     * The town lists the manifest names (`TileGeocoder::cities_version`). When
+     * it is not the version the lists here were last checked under, each one
+     * is asked about again at its next search instead of up to a week later
+     * (`CITY_LIST_RECHECK_MS`). Two days after a publish, a test phone still
+     * searched with the lists from before it (no region names), and took "roma"
+     * for Roma, TX, which the new lists put after Rome. The web fetches
+     * its lists again on the same field. The lists of well-known places are
+     * not in it.
+     */override fun `followListsVersion`(`version`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_follow_lists_version(
+        it,
+        FfiConverterString.lower(`version`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Whether the per-country fast-path tier is loaded.
      */override fun `isCountryTierLoaded`(): kotlin.Boolean {
             return FfiConverterBoolean.lift(
@@ -7540,6 +7988,22 @@ open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_is_country_tier_loaded(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether a list of well-known places (1 or 2) is open.
+     */override fun `isLandmarksLoaded`(`tier`: kotlin.UByte): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_is_landmarks_loaded(
+        it,
+        FfiConverterUByte.lower(`tier`),_status)
 }
     }
     )
@@ -7596,6 +8060,25 @@ open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
 
     
     /**
+     * Open a list of well-known places (1 or 2) that is already on disk, never
+     * downloading it: true when it is open. On a metered network the apps open
+     * a list fetched on an unmetered one this way, where `ensure_landmarks` would
+     * download a missing one.
+     */override fun `openLandmarks`(`tier`: kotlin.UByte): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_open_landmarks(
+        it,
+        FfiConverterUByte.lower(`tier`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Search every loaded tier for cities matching `query`. Returns up
      * to `limit` results, ranked by population ACROSS tiers. De-duped by
      * geoname_id (each global tier excludes higher tiers' IDs at build
@@ -7617,6 +8100,40 @@ open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_search(
         it,
         FfiConverterString.lower(`query`),FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The well-known places a search finds ("eiffel tower", "tour eiffel"), best
+     * first, by the town search's rule with each place's popularity for a town's
+     * population; with `options.nearly`, those nearly called it when none is. Only
+     * the lists of well-known places are searched, never the towns. A result's
+     * `admin1_name` is where it is: its locality, else its region ("Paris"); its
+     * `tile_id` the area file it stands in.
+     */override fun `searchLandmarks`(`query`: kotlin.String, `limit`: kotlin.UInt, `options`: CitySearchOptions): List<CityResult> {
+            return FfiConverterSequenceTypeCityResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_search_landmarks(
+        it,
+        FfiConverterString.lower(`query`),FfiConverterUInt.lower(`limit`),FfiConverterTypeCitySearchOptions.lower(`options`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `searchRanked`(`query`: kotlin.String, `limit`: kotlin.UInt, `options`: CitySearchOptions): List<CityResult> {
+            return FfiConverterSequenceTypeCityResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cityindex_search_ranked(
+        it,
+        FfiConverterString.lower(`query`),FfiConverterUInt.lower(`limit`),FfiConverterTypeCitySearchOptions.lower(`options`),_status)
 }
     }
     )
@@ -7764,6 +8281,26 @@ public object FfiConverterTypeCityIndex: FfiConverter<CityIndex, Long> {
 public interface CryptoManagerInterface {
     
     /**
+     * The signed publication of the account's X-Wing key, the body of
+     * `PUT /api/v1/auth/kem-key`. Needs the root, the sharing key and the
+     * signing key; the server keeps the first key and answers 200 for the
+     * same one, so every sign-in may send it.
+     */
+    fun `accountKemKeyPublication`(`userId`: kotlin.String): KemKeyPublication
+    
+    /**
+     * The signed publication of the account's ML-DSA-65 key, the body of
+     * `PUT /api/v1/auth/mldsa-key` (post-quantum signatures): the key,
+     * derived from the root, and the account statement (user id, sharing
+     * key, X-Wing key, ML-DSA key) signed by the signing key and by the
+     * ML-DSA key. Send it after the X-Wing key's publication: the
+     * statement names that key, and the server answers 409 without it.
+     * Otherwise as [`Self::account_kem_key_publication`]: the server
+     * keeps the first key, so every sign-in may send it.
+     */
+    fun `accountMldsaKeyPublication`(`userId`: kotlin.String): MlDsaKeyPublication
+    
+    /**
      * Whether the key in use for `circle_id` came only through an identity
      * from before a password reset: whoever holds that old identity knows it.
      * A device that may rotate the circle rotates it before it seals anything
@@ -7791,9 +8328,18 @@ public interface CryptoManagerInterface {
     fun `adoptPersonalKey`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?, `recordedPseudonym`: kotlin.String): PersonalKeyVerdict
     
     /**
+     * [`Self::adopt_personal_key`] for a published personal copy that is an X-Wing seal alone:
+     * stored only on `Adopt`, through the path every copy takes, retiring the key held.
+     * `pq_wrap_signature_mldsa_hex`: as in [`Self::check_personal_key_adoption_from_seal`].
+     */
+    fun `adoptPersonalKeyFromSeal`(`userId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String, `keyVersion`: kotlin.Int, `recordedPseudonym`: kotlin.String, `pqWrapSignatureMldsaHex`: kotlin.String? = null): PersonalKeyVerdict
+    
+    /**
      * Overwrite a TOFU pin after the user has confirmed via the safety-number
      * SAS UI. Stamps `user_approved_change_at = now()` so audit logs can
-     * distinguish a fresh pin from a rotation.
+     * distinguish a fresh pin from a rotation. The ML-DSA key pinned for the
+     * member goes with the old keys: the new identity's is pinned from its own
+     * statement (`pin_member_mldsa_key`).
      */
     fun `approveMemberKeyChange`(`circleId`: kotlin.String, `userId`: kotlin.String, `newSharingPubkeyHex`: kotlin.String, `newSigningPubkeyHex`: kotlin.String)
     
@@ -7827,6 +8373,24 @@ public interface CryptoManagerInterface {
     fun `chainRole`(`circleId`: kotlin.String, `userId`: kotlin.String): CircleRole?
     
     /**
+     * Post-quantum reader: what a Note share's X-Wing seal (`pq_wrapped_key` base64,
+     * `pq_wrap_signature` hex, served beside the classical sealed box) says about `content_key`,
+     * the key that box opened to. "same": it verifies under `signer_hex`, the sharer's PINNED
+     * signing key (the one the classical wrap verified under), and opens with this account's
+     * X-Wing key to the same key. "another": it verifies and opens to another key, a tampered
+     * row to refuse like a bad signature. "aside": anything missing, no root here, or it does
+     * not verify or open; the classical box stays the source of truth. Note web's
+     * checkNoteShareXWingSeal, for the iOS shell's key bridge and the phones' readers.
+     *
+     * `pq_wrap_signature_mldsa_hex` is the ML-DSA half of the seal's signature
+     * (`pq_wrap_signature_mldsa`, hex) and `signer_mldsa_pubkey_hex` the sharer's ML-DSA key as
+     * the app PINNED it beside their classical keys (never a served one). With both, the seal
+     * verifies only if both halves do over the same digest; with either missing, the Ed25519
+     * half decides, as before.
+     */
+    fun `checkNoteShareSeal`(`contentKey`: kotlin.ByteArray, `sealBase64`: kotlin.String, `signatureHex`: kotlin.String, `signerHex`: kotlin.String, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `itemId`: kotlin.String, `generation`: kotlin.UInt, `pqWrapSignatureMldsaHex`: kotlin.String? = null, `signerMldsaPubkeyHex`: kotlin.String? = null): kotlin.String
+    
+    /**
      * Should this device adopt the SERVER's copy of the account's personal
      * key? `Adopt` only when all of these hold:
      * (a) no personal key this device holds (either slot, any version,
@@ -7844,6 +8408,18 @@ public interface CryptoManagerInterface {
     fun `checkPersonalKeyAdoption`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?, `recordedPseudonym`: kotlin.String): PersonalKeyVerdict
     
     /**
+     * Whether the personal key in use here was taken on trust: such a key
+     * is never published or signed here, so skip republishing it.
+     * [`Self::check_personal_key_adoption`] for a published personal copy that is an X-Wing
+     * seal alone (post-quantum): the seal must be signed by this account's own signing key and
+     * open with the root; every other check as for a wrap.
+     *
+     * `pq_wrap_signature_mldsa_hex`: the seal signature's ML-DSA half, which must verify
+     * under this account's own ML-DSA key when present.
+     */
+    fun `checkPersonalKeyAdoptionFromSeal`(`userId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String, `keyVersion`: kotlin.Int, `recordedPseudonym`: kotlin.String, `pqWrapSignatureMldsaHex`: kotlin.String? = null): PersonalKeyVerdict
+    
+    /**
      * For the device whose personal key IS the recorded one (its adoption
      * check says `OwnCopyMatches`): does the server's PUBLISHED copy still
      * open, with this account's CURRENT keys, to the key in use here? Stores
@@ -7853,6 +8429,14 @@ public interface CryptoManagerInterface {
      * republishing.
      */
     fun `checkPublishedPersonalCopy`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?): PublishedCopyStatus
+    
+    /**
+     * [`Self::check_published_personal_copy`] for a published personal copy that is an X-Wing
+     * seal alone: does it open with the root to the key in use here, signed by this account?
+     * A seal signature's ML-DSA half that does not verify under this account's own
+     * ML-DSA key counts as no signature: the copy is republished.
+     */
+    fun `checkPublishedPersonalCopyFromSeal`(`userId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String?, `keyVersion`: kotlin.Int, `pqWrapSignatureMldsaHex`: kotlin.String? = null): PublishedCopyStatus
     
     /**
      * Whether `circle_id` has refresh records here (or a head latched it):
@@ -8493,6 +9077,12 @@ public interface CryptoManagerInterface {
     fun `forgetCircle`(`circleId`: kotlin.String): kotlin.Boolean
     
     /**
+     * Generate a fresh 256-bit key for one picture, as 64 lowercase hex
+     * characters. A new picture gets a new key. The caller never logs it.
+     */
+    fun `generateAvatarKey`(): kotlin.String
+    
+    /**
      * Generate a new X25519 keypair for the user
      */
     fun `generateKeypair`(): KeyPair
@@ -8586,6 +9176,11 @@ public interface CryptoManagerInterface {
     fun `hasPeerSessionKeyFor`(`circleId`: kotlin.String, `sessionKeyId`: kotlin.String): kotlin.Boolean
     
     /**
+     * Whether this device holds the account's post-quantum root.
+     */
+    fun `hasPqRoot`(): kotlin.Boolean
+    
+    /**
      * Whether this device holds the private key of a recovered identity whose
      * X25519 public key is `sharing_public_key_hex` (hex or base64): one that
      * `import_previous_identities` opened. A public key the server lists proves
@@ -8614,6 +9209,22 @@ public interface CryptoManagerInterface {
      * expires_at_secs is the Unix timestamp (seconds) when this session key expires.
      */
     fun `importPeerSessionKey`(`circleId`: kotlin.String, `sessionKeyId`: kotlin.String, `encryptedSessionKey`: kotlin.String, `keyNonce`: kotlin.String, `keyVersion`: kotlin.Int, `expiresAtSecs`: kotlin.Long)
+    
+    /**
+     * Take a root the app kept itself (base64, 32 bytes), as
+     * `import_pq_root_from_master_key` would have derived it.
+     */
+    fun `importPqRoot`(`rootBase64`: kotlin.String)
+    
+    /**
+     * Import a private key from base64
+     * Derive the account's post-quantum root from its master key (base64,
+     * 32 bytes), hold it and store it with the other keys.
+     * Call at sign-in, after the master key opened and after
+     * `import_private_key` (installing another identity
+     * drops the root).
+     */
+    fun `importPqRootFromMasterKey`(`masterKeyBase64`: kotlin.String)
     
     /**
      * Take in identities recovered from before a password reset.
@@ -8661,15 +9272,35 @@ public interface CryptoManagerInterface {
     fun `importPreviousIdentitiesV2`(`sealed`: List<SealedPreviousIdentity>): kotlin.UInt
     
     /**
-     * Import a private key from base64
+     * Take in the post-quantum roots of identities recovered
+     * from before a password reset. Pass, per identity, the
+     * blob from `GET /api/v1/auth/previous-identities`
+     * `app_sealed_pq_root` exactly as received. The account
+     * portal seals each one at the restore under
+     *
+     * ```text
+     * wrap = BLAKE3 derive_key("pingolin.account.previous_identity_wrap.v1", current root)
+     * ```
+     *
+     * (never under the X25519-derived wrap of `import_previous_identities`), so
+     * this needs the account's root: `KeyNotFound` without one, as
+     * `import_previous_identities` without a private key. Each root that opens
+     * adds its identity's Note vault key v2 to `previous_vault_keys`; a blob
+     * sealed under a root since replaced opens nothing and is skipped.
+     *
+     * Replaces the roots held before, so pass every identity's. Returns how
+     * many opened.
      */
+    fun `importPreviousIdentityRoots`(`sealed`: List<SealedPreviousIdentity>): kotlin.UInt
+    
     fun `importPrivateKey`(`privateKeyBase64`: kotlin.String)
     
     /**
      * Verify a circle's refresh records, right after every key import,
      * with the records call's reply for that circle (all of it, the first
      * time in a process: `refresh_head_versions`). `key_chain` is the
-     * circle's chain of links from the key import. `members`: everyone on
+     * circle's chain of links from the key import: those it couldn't check
+     * yet are taken here, with the records held. `members`: everyone on
      * this device's member list, with what it confirms about them (this
      * account included). `roster_complete`: the list is complete, so a
      * member a record includes that is still not allowed here makes it
@@ -8768,6 +9399,41 @@ public interface CryptoManagerInterface {
     fun `noteCircleHasRecords`(`circleId`: kotlin.String)
     
     /**
+     * The ML-DSA half (hex, 3309 bytes) of a Note share seal's signature, for the request's
+     * `pq_wrap_signature_mldsa`: this account's ML-DSA-65 signature, by the key its root gives,
+     * over the same digest the Ed25519 half signs (`note_share_xwing_signature_digest` of the
+     * seal, `seal_base64`, made for the recipient's X-Wing key `recipient_kem_pubkey_hex`). The
+     * seal itself comes from note-collab-sdk's `seal_note_share_content_key`. None without the
+     * root, or on any malformed input: the seal then goes with its Ed25519 half
+     * alone, as before.
+     */
+    fun `noteShareSealMldsaHalf`(`sealBase64`: kotlin.String, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `itemId`: kotlin.String, `generation`: kotlin.UInt, `recipientKemPubkeyHex`: kotlin.String): kotlin.String?
+    
+    /**
+     * Note's vault key v2 (base64): `BLAKE3 derive_key("pingolin.note.vault.v2",
+     * root)`, as Note web derives it. For the iOS key-bridge shell, which
+     * hands vault keys to its web view but keeps the root. None without a root.
+     */
+    fun `noteVaultKeyV2Base64`(): kotlin.String?
+    
+    /**
+     * Open a picture sealed by `seal_avatar`. It opens only as this owner's
+     * and under this id; a ciphertext over 131072 bytes is refused unopened.
+     */
+    fun `openAvatar`(`avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `nonce`: kotlin.ByteArray, `ciphertext`: kotlin.ByteArray): kotlin.ByteArray
+    
+    /**
+     * Seals alone: the content key a Note share's X-Wing seal holds when the share carries no
+     * classical box, if the seal verifies under `signer_hex` (the sharer's PINNED signing key, as
+     * a box's signature must) and opens with this account's root, or, for a share sealed before
+     * an email reset, with an earlier identity's root restored here
+     * (`import_previous_identity_roots`), current root first. None for anything else: the app
+     * treats the share as one it cannot open yet. The seal signature's ML-DSA half is checked
+     * as in [`Self::check_note_share_seal`].
+     */
+    fun `openNoteShareSeal`(`sealBase64`: kotlin.String, `signatureHex`: kotlin.String, `signerHex`: kotlin.String, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `itemId`: kotlin.String, `generation`: kotlin.UInt, `pqWrapSignatureMldsaHex`: kotlin.String? = null, `signerMldsaPubkeyHex`: kotlin.String? = null): kotlin.ByteArray?
+    
+    /**
      * Read a statement's fields without verifying it (e.g. to find which pin
      * to verify it under). Strict: malformed bytes are an error.
      */
@@ -8782,6 +9448,13 @@ public interface CryptoManagerInterface {
     fun `persistKeys`()
     
     /**
+     * [`PersonalCopySealAlonePlan`] for one of this account's personal copies as served: the
+     * wrap (`encrypted_key` = nonce ‖ ciphertext in hex, `sender_public_key` its ephemeral key,
+     * `wrap_signature_hex`) and the seal beside it, if any. Stores nothing.
+     */
+    fun `personalCopySealAlonePlan`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?, `pqWrapHex`: kotlin.String?, `pqWrapSignatureHex`: kotlin.String?, `pqWrapSignatureMldsaHex`: kotlin.String?): PersonalCopySealAlonePlan
+    
+    /**
      * Whether the server's published copy of the personal key was superseded by
      * a password reset: this device holds no personal key IN USE, the copy opens
      * ONLY with an identity from before the reset, and the key inside is held
@@ -8793,9 +9466,14 @@ public interface CryptoManagerInterface {
     fun `personalCopySupersededByReset`(`encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String): kotlin.Boolean
     
     /**
-     * Whether the personal key in use here was taken on trust: such a key
-     * is never published or signed here, so skip republishing it.
+     * [`Self::personal_copy_superseded_by_reset`] for a published personal copy that is an
+     * X-Wing seal alone (post-quantum): no personal key in use here, the seal does not open
+     * with this device's root, and an earlier identity's root restored here opens it to a key
+     * held here retired (as `store_circle_key_with_seal` stored it). The app then mints a new
+     * personal key over it, as for a classical copy.
      */
+    fun `personalCopySupersededByResetFromSeal`(`pqWrapHex`: kotlin.String, `userId`: kotlin.String, `keyVersion`: kotlin.Int): kotlin.Boolean
+    
     fun `personalKeyTakenOnTrust`(): kotlin.Boolean
     
     /**
@@ -8808,6 +9486,29 @@ public interface CryptoManagerInterface {
      * `approve_member_key_change` only after the user has confirmed via SAS.
      */
     fun `pinMemberKeys`(`circleId`: kotlin.String, `userId`: kotlin.String, `sharingPubkeyHex`: kotlin.String, `signingPubkeyHex`: kotlin.String): PinResult
+    
+    /**
+     * Pin a member's ML-DSA key beside their classical keys (post-quantum signatures), from
+     * their account statement as the server passed it through (`member-public-keys` or
+     * `public-key` with `include_mldsa=1`).
+     *
+     * Taken only beside this circle's pin for the member, which must hold exactly the sharing
+     * and signing keys served (call `pin_member_keys` first; a key change waiting for approval
+     * pins nothing beside it), and only when the statement verifies with that PINNED signing key
+     * and with the ML-DSA key it names. Then: no ML-DSA key pinned for the member (here, or for
+     * the person on the same classical keys) is `NewPinning`, the one pinned is `Matched`, and
+     * another is `Changed`: refused, the pinned key stays. The safety number does not cover the
+     * ML-DSA key and no legitimate change keeps the classical keys, so nothing approves it; an
+     * approved classical key change clears the ML-DSA pin (`approve_member_key_change`).
+     */
+    fun `pinMemberMldsaKey`(`circleId`: kotlin.String, `userId`: kotlin.String, `sharingPubkeyHex`: kotlin.String, `signingPubkeyHex`: kotlin.String, `kemPubkeyHex`: kotlin.String, `mldsaPubkeyHex`: kotlin.String, `pqKeysSignatureHex`: kotlin.String, `pqKeysMldsaSignatureHex`: kotlin.String): MlDsaPinState
+    
+    /**
+     * The ML-DSA key (hex) pinned for `(circle_id, user_id)`: the circle pin's, else the
+     * person's identity pin's when it holds the same classical keys; `None` when none is pinned.
+     * Readers verify a member's ML-DSA signatures under this key only, never a served one.
+     */
+    fun `pinnedMldsaKey`(`circleId`: kotlin.String, `userId`: kotlin.String): kotlin.String?
     
     /**
      * Return the pinned **sharing** public key (hex) for `(circle_id, user_id)`,
@@ -8834,6 +9535,13 @@ public interface CryptoManagerInterface {
      * wraps never use the identity pin.
      */
     fun `pinnedSigningKey`(`circleId`: kotlin.String, `userId`: kotlin.String): kotlin.String?
+    
+    /**
+     * The root this device holds (base64), for an app that hands it to its
+     * own web view the way it hands the vault key over (Note Android). None
+     * without one.
+     */
+    fun `pqRootBase64`(): kotlin.String?
     
     /**
      * Prepare circle creation by generating a circle key and encrypting it for the creator
@@ -8978,7 +9686,7 @@ public interface CryptoManagerInterface {
      * withdrawn, tombstoned or departed. The keys must change: a version-only
      * re-sign is refused. An address invitation is never renewed.
      */
-    fun `renewInvitation`(`circleId`: kotlin.String, `renewerUserId`: kotlin.String, `originalStatementHex`: kotlin.String, `originalSignatureHex`: kotlin.String, `newSubjectSharingPublicKeyHex`: kotlin.String, `newSubjectSigningPublicKeyHex`: kotlin.String, `facts`: InvitationRenewalFacts): SignedMembershipStatement
+    fun `renewInvitation`(`circleId`: kotlin.String, `renewerUserId`: kotlin.String, `originalStatementHex`: kotlin.String, `originalSignatureHex`: kotlin.String, `newSubjectSharingPublicKeyHex`: kotlin.String, `newSubjectSigningPublicKeyHex`: kotlin.String, `facts`: InvitationRenewalFacts, `originalSignatureMldsaHex`: kotlin.String? = null): SignedMembershipStatement
     
     /**
      * Retire the pins of `circle_id` members that are not in `member_user_ids`
@@ -8988,6 +9696,29 @@ public interface CryptoManagerInterface {
      * were retired. Call after every successful full roster fetch.
      */
     fun `retainMemberPins`(`circleId`: kotlin.String, `memberUserIds`: List<kotlin.String>): kotlin.UInt
+    
+    /**
+     * Seal a picture under its avatar key, bound to its owner and its id.
+     * `image` is 1 to 131056 bytes: the ciphertext is at most 131072.
+     */
+    fun `sealAvatar`(`avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `image`: kotlin.ByteArray): AvatarSealed
+    
+    /**
+     * Post-quantum writer: circle `circle_id`'s key at `key_version` (the active one for a
+     * delivery, a rotation's new one once prepared) sealed to a member's X-Wing key, with this
+     * account's signature over the seal under `domain` + ".xwing" (`domain` is the classical
+     * wrap's: the rotation or the member domain), to send beside the classical wrap as
+     * `pq_wrap`/`pq_wrap_signature`.
+     *
+     * Only to a key the member published: their account statement over it must verify under
+     * `recipient_signing_pubkey_hex`, the signing key this device CONFIRMED for them, and name
+     * `recipient_sharing_pubkey_hex`, the sharing key it confirmed. A key the server alone
+     * vouches for is never sealed to. This account's own copy (recipient = sender) is sealed
+     * to the key its root gives. Ok(None) when anything is missing or does not verify: the
+     * classical wrap then goes alone, as before. A personal key slot is refused (an error):
+     * the personal key is never sealed to anyone.
+     */
+    fun `sealCircleKeyForMember`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `domain`: kotlin.String, `recipientSharingPubkeyHex`: kotlin.String?, `recipientSigningPubkeyHex`: kotlin.String?, `recipientKemPubkeyHex`: kotlin.String?, `kemStatementSignatureHex`: kotlin.String?): CircleKeySeal?
     
     /**
      * Sign the creator wrap that `prepare_circle_creation` returned, as OUR
@@ -9075,6 +9806,24 @@ public interface CryptoManagerInterface {
     fun `storeCircleKey`(`circleId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `wrapSignatureHex`: kotlin.String?, `senderSigningPubkeyHex`: kotlin.String?)
     
     /**
+     * [`Self::store_circle_key`], with the same key sealed to this account's
+     * X-Wing key and the signer's signature over it, as GET /circles and GET
+     * /circles/keys serve them beside the classical wrap (`pq_wrap`,
+     * `pq_wrap_signature`; post-quantum). With the account root held,
+     * the seal is checked under the signer the classical wrap verified
+     * under and must hold the same key: another key is a tampered row,
+     * refused (`SignatureInvalid`). A seal that does not verify or open
+     * is set aside: the classical wrap stays the source of truth for
+     * now. Without a seal this is `store_circle_key`.
+     *
+     * `pq_wrap_signature_mldsa_hex` (post-quantum signatures): the ML-DSA half of the
+     * seal's signature, as served. When the signer's ML-DSA key is known here (ours for our
+     * own copy, else the one pinned for them, `pinned_mldsa_key`), the seal verifies only if
+     * both halves do; when none is known, the half is not checked.
+     */
+    fun `storeCircleKeyWithSeal`(`circleId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `wrapSignatureHex`: kotlin.String?, `senderSigningPubkeyHex`: kotlin.String?, `pqWrapHex`: kotlin.String?, `pqWrapSignatureHex`: kotlin.String?, `pqWrapSignatureMldsaHex`: kotlin.String? = null)
+    
+    /**
      * Store a circle's FIRST key only from a member this app has confirmed.
      * `store_circle_key` takes an unauthenticated first key on trust; this
      * refuses one unless
@@ -9089,6 +9838,17 @@ public interface CryptoManagerInterface {
      * a circle this device already holds a key for, use `store_circle_key`.
      */
     fun `storeFirstCircleKey`(`circleId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `wrapSignatureHex`: kotlin.String, `confirmedSenderSigningPubkeyHex`: kotlin.String, `sealedCircleName`: EncryptedData?)
+    
+    /**
+     * [`Self::store_first_circle_key`] for a first key that comes as an X-Wing seal alone
+     * (post-quantum): refused unless the seal's signature verifies under
+     * `confirmed_sender_signing_pubkey_hex`, the confirmed sender's PINNED signing
+     * key (ours for our own copy), it opens with this device's root, and, when
+     * `sealed_circle_name` is given, the key opens the circle's name. On any refusal nothing is
+     * stored and the app asks for a fresh copy. `pq_wrap_signature_mldsa_hex`: the seal
+     * signature's ML-DSA half, checked as in [`Self::store_circle_key_with_seal`].
+     */
+    fun `storeFirstCircleKeyFromSeal`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String, `confirmedSenderSigningPubkeyHex`: kotlin.String, `sealedCircleName`: EncryptedData?, `pqWrapSignatureMldsaHex`: kotlin.String? = null)
     
     /**
      * Unwrap a msg_key and decrypt a location from envelope encryption.
@@ -9173,6 +9933,21 @@ public interface CryptoManagerInterface {
     fun `unwrapAndDecryptPlaceOpened`(`targetId`: kotlin.String, `wrappedKey`: kotlin.String, `wrappedKeyNonce`: kotlin.String, `ciphertext`: kotlin.String, `ciphertextNonce`: kotlin.String): OpenedText
     
     /**
+     * Open a picture's key a member wrapped for the circle, with the circle
+     * key held at exactly `key_version`; no other version is tried, and one
+     * that isn't held is `KeyNotFound`. Refuses a personal key slot. Returns
+     * the avatar key as 64 hex characters.
+     */
+    fun `unwrapAvatarKeyForCircle`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `nonce`: kotlin.ByteArray, `wrapped`: kotlin.ByteArray): kotlin.String
+    
+    /**
+     * Open the owner's own wrap (`wrap_avatar_key_for_self`) with any personal
+     * key held, the one in use first, then the rest, retired ones included.
+     * Returns the avatar key as 64 hex characters.
+     */
+    fun `unwrapAvatarKeyForSelf`(`ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `nonce`: kotlin.ByteArray, `wrapped`: kotlin.ByteArray): kotlin.String
+    
+    /**
      * Unwrap a place key. Tries each known circle-key version newest-
      * first, the same way decrypt_data does: pre-rotation places
      * that were wrapped under an older key version still decrypt.
@@ -9188,11 +9963,27 @@ public interface CryptoManagerInterface {
     fun `unwrapPlaceKeyOpened`(`targetId`: kotlin.String, `wrappedKey`: kotlin.String, `wrappedKeyNonce`: kotlin.String): OpenedText
     
     /**
+     * Whether an account statement vouches for its ML-DSA key (post-quantum
+     * signatures): both signatures over pingolin-crypto's `account_pq_keys_statement`
+     * verify, the Ed25519 one under `signing_pubkey_hex` (the key the caller PINNED
+     * for the account, never one the server just served) and the ML-DSA one under the
+     * key the statement names. For the pin stores kept outside the SDK (Note's apps),
+     * which pin an ML-DSA key beside the classical keys only when this is true. Hex in;
+     * false for anything malformed.
+     */
+    fun `verifyAccountPqKeys`(`userId`: kotlin.String, `sharingPubkeyHex`: kotlin.String, `signingPubkeyHex`: kotlin.String, `kemPubkeyHex`: kotlin.String, `mldsaPubkeyHex`: kotlin.String, `pqKeysSignatureHex`: kotlin.String, `pqKeysMldsaSignatureHex`: kotlin.String): kotlin.Boolean
+    
+    /**
      * Read a head and check it under `signer_signing_public_key_hex` (pass
      * the key this device confirms for that account). None: the signature
      * does not verify. An error for malformed bytes.
+     *
+     * `signature_mldsa_hex`, the signature's ML-DSA half as served, is checked under this
+     * account's own ML-DSA key for its own head, else the one pinned for the head's account in
+     * the head's circle with that signing key (`pinned_mldsa_key_with`); none known, or no half,
+     * leaves the Ed25519 half deciding.
      */
-    fun `verifyCircleHead`(`headHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String): CircleHead?
+    fun `verifyCircleHead`(`headHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String, `signatureMldsaHex`: kotlin.String? = null): CircleHead?
     
     /**
      * Verify a statement's signature under `signer_signing_public_key_hex`:
@@ -9201,8 +9992,15 @@ public interface CryptoManagerInterface {
      * whose signature does not verify, `Err` a malformed statement, signature
      * or key. Expiry is not checked here: an accepted invitation stays the
      * member's proof after its 7 days; the server refuses expired accepts.
+     *
+     * `signature_mldsa_hex`, the signature's ML-DSA half as served, is checked under the
+     * ML-DSA key pinned on this device for the statement's signer in the statement's circle
+     * (`pinned_mldsa_key_with`: only while that pin's signing key is the one the Ed25519 signature
+     * verified under), or, for this account's own statement, its own; a half that does not
+     * verify there is `Ok(false)`. With no half, or no ML-DSA key known for the signer, the
+     * Ed25519 signature decides, as before.
      */
-    fun `verifyMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String): kotlin.Boolean
+    fun `verifyMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String, `signatureMldsaHex`: kotlin.String? = null): kotlin.Boolean
     
     /**
      * Verify a statement THIS account signed: under its current signing key,
@@ -9210,7 +10008,7 @@ public interface CryptoManagerInterface {
      * Says which; `Err` for a malformed statement or signature, like
      * `verify_membership_statement`.
      */
-    fun `verifyOwnMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String): OwnStatementSigner
+    fun `verifyOwnMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String, `signatureMldsaHex`: kotlin.String? = null): OwnStatementSigner
     
     /**
      * Verify a wrap-context signature against an Ed25519 public key.
@@ -9220,6 +10018,21 @@ public interface CryptoManagerInterface {
      * the inputs themselves can't be parsed (invalid hex, wrong lengths).
      */
     fun `verifyWrap`(`signingPubkeyHex`: kotlin.String, `signatureHex`: kotlin.String, `params`: SignWrapParams): kotlin.Boolean
+    
+    /**
+     * Wrap a picture's key for a circle's members, under the circle key IN USE
+     * (the version `get_active_version` names, returned in `key_version`),
+     * bound to the circle, that version, the owner and the picture. The app's
+     * write gates come first, as for a sealed display name. Refuses a personal
+     * key slot.
+     */
+    fun `wrapAvatarKeyForCircle`(`circleId`: kotlin.String, `avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String): AvatarKeyWrap
+    
+    /**
+     * Wrap a picture's key for its owner, this account, under the personal key
+     * in use and only that. `key_version` is 0.
+     */
+    fun `wrapAvatarKeyForSelf`(`avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String): AvatarKeyWrap
     
     /**
      * Wrap a circle key for a specific member's public key.
@@ -9383,6 +10196,50 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * The signed publication of the account's X-Wing key, the body of
+     * `PUT /api/v1/auth/kem-key`. Needs the root, the sharing key and the
+     * signing key; the server keeps the first key and answers 200 for the
+     * same one, so every sign-in may send it.
+     */
+    @Throws(MobileException::class)override fun `accountKemKeyPublication`(`userId`: kotlin.String): KemKeyPublication {
+            return FfiConverterTypeKemKeyPublication.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_account_kem_key_publication(
+        it,
+        FfiConverterString.lower(`userId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The signed publication of the account's ML-DSA-65 key, the body of
+     * `PUT /api/v1/auth/mldsa-key` (post-quantum signatures): the key,
+     * derived from the root, and the account statement (user id, sharing
+     * key, X-Wing key, ML-DSA key) signed by the signing key and by the
+     * ML-DSA key. Send it after the X-Wing key's publication: the
+     * statement names that key, and the server answers 409 without it.
+     * Otherwise as [`Self::account_kem_key_publication`]: the server
+     * keeps the first key, so every sign-in may send it.
+     */
+    @Throws(MobileException::class)override fun `accountMldsaKeyPublication`(`userId`: kotlin.String): MlDsaKeyPublication {
+            return FfiConverterTypeMlDsaKeyPublication.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_account_mldsa_key_publication(
+        it,
+        FfiConverterString.lower(`userId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Whether the key in use for `circle_id` came only through an identity
      * from before a password reset: whoever holds that old identity knows it.
      * A device that may rotate the circle rotates it before it seals anything
@@ -9444,9 +10301,30 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * [`Self::adopt_personal_key`] for a published personal copy that is an X-Wing seal alone:
+     * stored only on `Adopt`, through the path every copy takes, retiring the key held.
+     * `pq_wrap_signature_mldsa_hex`: as in [`Self::check_personal_key_adoption_from_seal`].
+     */
+    @Throws(MobileException::class)override fun `adoptPersonalKeyFromSeal`(`userId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String, `keyVersion`: kotlin.Int, `recordedPseudonym`: kotlin.String, `pqWrapSignatureMldsaHex`: kotlin.String?): PersonalKeyVerdict {
+            return FfiConverterTypePersonalKeyVerdict.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_adopt_personal_key_from_seal(
+        it,
+        FfiConverterString.lower(`userId`),FfiConverterString.lower(`pqWrapHex`),FfiConverterString.lower(`pqWrapSignatureHex`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`recordedPseudonym`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Overwrite a TOFU pin after the user has confirmed via the safety-number
      * SAS UI. Stamps `user_approved_change_at = now()` so audit logs can
-     * distinguish a fresh pin from a rotation.
+     * distinguish a fresh pin from a rotation. The ML-DSA key pinned for the
+     * member goes with the old keys: the new identity's is pinned from its own
+     * statement (`pin_member_mldsa_key`).
      */
     @Throws(MobileException::class)override fun `approveMemberKeyChange`(`circleId`: kotlin.String, `userId`: kotlin.String, `newSharingPubkeyHex`: kotlin.String, `newSigningPubkeyHex`: kotlin.String)
         = 
@@ -9512,6 +10390,35 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * Post-quantum reader: what a Note share's X-Wing seal (`pq_wrapped_key` base64,
+     * `pq_wrap_signature` hex, served beside the classical sealed box) says about `content_key`,
+     * the key that box opened to. "same": it verifies under `signer_hex`, the sharer's PINNED
+     * signing key (the one the classical wrap verified under), and opens with this account's
+     * X-Wing key to the same key. "another": it verifies and opens to another key, a tampered
+     * row to refuse like a bad signature. "aside": anything missing, no root here, or it does
+     * not verify or open; the classical box stays the source of truth. Note web's
+     * checkNoteShareXWingSeal, for the iOS shell's key bridge and the phones' readers.
+     *
+     * `pq_wrap_signature_mldsa_hex` is the ML-DSA half of the seal's signature
+     * (`pq_wrap_signature_mldsa`, hex) and `signer_mldsa_pubkey_hex` the sharer's ML-DSA key as
+     * the app PINNED it beside their classical keys (never a served one). With both, the seal
+     * verifies only if both halves do over the same digest; with either missing, the Ed25519
+     * half decides, as before.
+     */override fun `checkNoteShareSeal`(`contentKey`: kotlin.ByteArray, `sealBase64`: kotlin.String, `signatureHex`: kotlin.String, `signerHex`: kotlin.String, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `itemId`: kotlin.String, `generation`: kotlin.UInt, `pqWrapSignatureMldsaHex`: kotlin.String?, `signerMldsaPubkeyHex`: kotlin.String?): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_check_note_share_seal(
+        it,
+        FfiConverterByteArray.lower(`contentKey`),FfiConverterString.lower(`sealBase64`),FfiConverterString.lower(`signatureHex`),FfiConverterString.lower(`signerHex`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterString.lower(`itemId`),FfiConverterUInt.lower(`generation`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),FfiConverterOptionalString.lower(`signerMldsaPubkeyHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Should this device adopt the SERVER's copy of the account's personal
      * key? `Adopt` only when all of these hold:
      * (a) no personal key this device holds (either slot, any version,
@@ -9540,6 +10447,29 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * Whether the personal key in use here was taken on trust: such a key
+     * is never published or signed here, so skip republishing it.
+     * [`Self::check_personal_key_adoption`] for a published personal copy that is an X-Wing
+     * seal alone (post-quantum): the seal must be signed by this account's own signing key and
+     * open with the root; every other check as for a wrap.
+     *
+     * `pq_wrap_signature_mldsa_hex`: the seal signature's ML-DSA half, which must verify
+     * under this account's own ML-DSA key when present.
+     */override fun `checkPersonalKeyAdoptionFromSeal`(`userId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String, `keyVersion`: kotlin.Int, `recordedPseudonym`: kotlin.String, `pqWrapSignatureMldsaHex`: kotlin.String?): PersonalKeyVerdict {
+            return FfiConverterTypePersonalKeyVerdict.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_check_personal_key_adoption_from_seal(
+        it,
+        FfiConverterString.lower(`userId`),FfiConverterString.lower(`pqWrapHex`),FfiConverterString.lower(`pqWrapSignatureHex`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`recordedPseudonym`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * For the device whose personal key IS the recorded one (its adoption
      * check says `OwnCopyMatches`): does the server's PUBLISHED copy still
      * open, with this account's CURRENT keys, to the key in use here? Stores
@@ -9554,6 +10484,25 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_check_published_personal_copy(
         it,
         FfiConverterString.lower(`userId`),FfiConverterString.lower(`encryptedKey`),FfiConverterString.lower(`senderPublicKey`),FfiConverterInt.lower(`keyVersion`),FfiConverterOptionalString.lower(`wrapSignatureHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * [`Self::check_published_personal_copy`] for a published personal copy that is an X-Wing
+     * seal alone: does it open with the root to the key in use here, signed by this account?
+     * A seal signature's ML-DSA half that does not verify under this account's own
+     * ML-DSA key counts as no signature: the copy is republished.
+     */override fun `checkPublishedPersonalCopyFromSeal`(`userId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String?, `keyVersion`: kotlin.Int, `pqWrapSignatureMldsaHex`: kotlin.String?): PublishedCopyStatus {
+            return FfiConverterTypePublishedCopyStatus.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_check_published_personal_copy_from_seal(
+        it,
+        FfiConverterString.lower(`userId`),FfiConverterString.lower(`pqWrapHex`),FfiConverterOptionalString.lower(`pqWrapSignatureHex`),FfiConverterInt.lower(`keyVersion`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),_status)
 }
     }
     )
@@ -10920,6 +11869,23 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * Generate a fresh 256-bit key for one picture, as 64 lowercase hex
+     * characters. A new picture gets a new key. The caller never logs it.
+     */override fun `generateAvatarKey`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_generate_avatar_key(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Generate a new X25519 keypair for the user
      */override fun `generateKeypair`(): KeyPair {
             return FfiConverterTypeKeyPair.lift(
@@ -11147,6 +12113,22 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * Whether this device holds the account's post-quantum root.
+     */override fun `hasPqRoot`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_has_pq_root(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Whether this device holds the private key of a recovered identity whose
      * X25519 public key is `sharing_public_key_hex` (hex or base64): one that
      * `import_previous_identities` opened. A public key the server lists proves
@@ -11215,6 +12197,44 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_import_peer_session_key(
         it,
         FfiConverterString.lower(`circleId`),FfiConverterString.lower(`sessionKeyId`),FfiConverterString.lower(`encryptedSessionKey`),FfiConverterString.lower(`keyNonce`),FfiConverterInt.lower(`keyVersion`),FfiConverterLong.lower(`expiresAtSecs`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Take a root the app kept itself (base64, 32 bytes), as
+     * `import_pq_root_from_master_key` would have derived it.
+     */
+    @Throws(MobileException::class)override fun `importPqRoot`(`rootBase64`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_import_pq_root(
+        it,
+        FfiConverterString.lower(`rootBase64`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Import a private key from base64
+     * Derive the account's post-quantum root from its master key (base64,
+     * 32 bytes), hold it and store it with the other keys.
+     * Call at sign-in, after the master key opened and after
+     * `import_private_key` (installing another identity
+     * drops the root).
+     */
+    @Throws(MobileException::class)override fun `importPqRootFromMasterKey`(`masterKeyBase64`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_import_pq_root_from_master_key(
+        it,
+        FfiConverterString.lower(`masterKeyBase64`),_status)
 }
     }
     
@@ -11291,8 +12311,39 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
-     * Import a private key from base64
+     * Take in the post-quantum roots of identities recovered
+     * from before a password reset. Pass, per identity, the
+     * blob from `GET /api/v1/auth/previous-identities`
+     * `app_sealed_pq_root` exactly as received. The account
+     * portal seals each one at the restore under
+     *
+     * ```text
+     * wrap = BLAKE3 derive_key("pingolin.account.previous_identity_wrap.v1", current root)
+     * ```
+     *
+     * (never under the X25519-derived wrap of `import_previous_identities`), so
+     * this needs the account's root: `KeyNotFound` without one, as
+     * `import_previous_identities` without a private key. Each root that opens
+     * adds its identity's Note vault key v2 to `previous_vault_keys`; a blob
+     * sealed under a root since replaced opens nothing and is skipped.
+     *
+     * Replaces the roots held before, so pass every identity's. Returns how
+     * many opened.
      */
+    @Throws(MobileException::class)override fun `importPreviousIdentityRoots`(`sealed`: List<SealedPreviousIdentity>): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_import_previous_identity_roots(
+        it,
+        FfiConverterSequenceTypeSealedPreviousIdentity.lower(`sealed`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(MobileException::class)override fun `importPrivateKey`(`privateKeyBase64`: kotlin.String)
         = 
     callWithHandle {
@@ -11310,7 +12361,8 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * Verify a circle's refresh records, right after every key import,
      * with the records call's reply for that circle (all of it, the first
      * time in a process: `refresh_head_versions`). `key_chain` is the
-     * circle's chain of links from the key import. `members`: everyone on
+     * circle's chain of links from the key import: those it couldn't check
+     * yet are taken here, with the records held. `members`: everyone on
      * this device's member list, with what it confirms about them (this
      * account included). `roster_complete`: the list is complete, so a
      * member a record includes that is still not allowed here makes it
@@ -11508,6 +12560,86 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * The ML-DSA half (hex, 3309 bytes) of a Note share seal's signature, for the request's
+     * `pq_wrap_signature_mldsa`: this account's ML-DSA-65 signature, by the key its root gives,
+     * over the same digest the Ed25519 half signs (`note_share_xwing_signature_digest` of the
+     * seal, `seal_base64`, made for the recipient's X-Wing key `recipient_kem_pubkey_hex`). The
+     * seal itself comes from note-collab-sdk's `seal_note_share_content_key`. None without the
+     * root, or on any malformed input: the seal then goes with its Ed25519 half
+     * alone, as before.
+     */override fun `noteShareSealMldsaHalf`(`sealBase64`: kotlin.String, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `itemId`: kotlin.String, `generation`: kotlin.UInt, `recipientKemPubkeyHex`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_note_share_seal_mldsa_half(
+        it,
+        FfiConverterString.lower(`sealBase64`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterString.lower(`itemId`),FfiConverterUInt.lower(`generation`),FfiConverterString.lower(`recipientKemPubkeyHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Note's vault key v2 (base64): `BLAKE3 derive_key("pingolin.note.vault.v2",
+     * root)`, as Note web derives it. For the iOS key-bridge shell, which
+     * hands vault keys to its web view but keeps the root. None without a root.
+     */override fun `noteVaultKeyV2Base64`(): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_note_vault_key_v2_base64(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Open a picture sealed by `seal_avatar`. It opens only as this owner's
+     * and under this id; a ciphertext over 131072 bytes is refused unopened.
+     */
+    @Throws(MobileException::class)override fun `openAvatar`(`avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `nonce`: kotlin.ByteArray, `ciphertext`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_open_avatar(
+        it,
+        FfiConverterString.lower(`avatarKeyHex`),FfiConverterString.lower(`ownerUserId`),FfiConverterString.lower(`avatarId`),FfiConverterByteArray.lower(`nonce`),FfiConverterByteArray.lower(`ciphertext`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Seals alone: the content key a Note share's X-Wing seal holds when the share carries no
+     * classical box, if the seal verifies under `signer_hex` (the sharer's PINNED signing key, as
+     * a box's signature must) and opens with this account's root, or, for a share sealed before
+     * an email reset, with an earlier identity's root restored here
+     * (`import_previous_identity_roots`), current root first. None for anything else: the app
+     * treats the share as one it cannot open yet. The seal signature's ML-DSA half is checked
+     * as in [`Self::check_note_share_seal`].
+     */override fun `openNoteShareSeal`(`sealBase64`: kotlin.String, `signatureHex`: kotlin.String, `signerHex`: kotlin.String, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `itemId`: kotlin.String, `generation`: kotlin.UInt, `pqWrapSignatureMldsaHex`: kotlin.String?, `signerMldsaPubkeyHex`: kotlin.String?): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_open_note_share_seal(
+        it,
+        FfiConverterString.lower(`sealBase64`),FfiConverterString.lower(`signatureHex`),FfiConverterString.lower(`signerHex`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterString.lower(`itemId`),FfiConverterUInt.lower(`generation`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),FfiConverterOptionalString.lower(`signerMldsaPubkeyHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Read a statement's fields without verifying it (e.g. to find which pin
      * to verify it under). Strict: malformed bytes are an error.
      */
@@ -11545,6 +12677,24 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * [`PersonalCopySealAlonePlan`] for one of this account's personal copies as served: the
+     * wrap (`encrypted_key` = nonce ‖ ciphertext in hex, `sender_public_key` its ephemeral key,
+     * `wrap_signature_hex`) and the seal beside it, if any. Stores nothing.
+     */override fun `personalCopySealAlonePlan`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?, `pqWrapHex`: kotlin.String?, `pqWrapSignatureHex`: kotlin.String?, `pqWrapSignatureMldsaHex`: kotlin.String?): PersonalCopySealAlonePlan {
+            return FfiConverterTypePersonalCopySealAlonePlan.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_personal_copy_seal_alone_plan(
+        it,
+        FfiConverterString.lower(`userId`),FfiConverterString.lower(`encryptedKey`),FfiConverterString.lower(`senderPublicKey`),FfiConverterInt.lower(`keyVersion`),FfiConverterOptionalString.lower(`wrapSignatureHex`),FfiConverterOptionalString.lower(`pqWrapHex`),FfiConverterOptionalString.lower(`pqWrapSignatureHex`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Whether the server's published copy of the personal key was superseded by
      * a password reset: this device holds no personal key IN USE, the copy opens
      * ONLY with an identity from before the reset, and the key inside is held
@@ -11567,9 +12717,25 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
-     * Whether the personal key in use here was taken on trust: such a key
-     * is never published or signed here, so skip republishing it.
-     */override fun `personalKeyTakenOnTrust`(): kotlin.Boolean {
+     * [`Self::personal_copy_superseded_by_reset`] for a published personal copy that is an
+     * X-Wing seal alone (post-quantum): no personal key in use here, the seal does not open
+     * with this device's root, and an earlier identity's root restored here opens it to a key
+     * held here retired (as `store_circle_key_with_seal` stored it). The app then mints a new
+     * personal key over it, as for a classical copy.
+     */override fun `personalCopySupersededByResetFromSeal`(`pqWrapHex`: kotlin.String, `userId`: kotlin.String, `keyVersion`: kotlin.Int): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_personal_copy_superseded_by_reset_from_seal(
+        it,
+        FfiConverterString.lower(`pqWrapHex`),FfiConverterString.lower(`userId`),FfiConverterInt.lower(`keyVersion`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `personalKeyTakenOnTrust`(): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithHandle {
     uniffiRustCall() { _status ->
@@ -11599,6 +12765,52 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_pin_member_keys(
         it,
         FfiConverterString.lower(`circleId`),FfiConverterString.lower(`userId`),FfiConverterString.lower(`sharingPubkeyHex`),FfiConverterString.lower(`signingPubkeyHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Pin a member's ML-DSA key beside their classical keys (post-quantum signatures), from
+     * their account statement as the server passed it through (`member-public-keys` or
+     * `public-key` with `include_mldsa=1`).
+     *
+     * Taken only beside this circle's pin for the member, which must hold exactly the sharing
+     * and signing keys served (call `pin_member_keys` first; a key change waiting for approval
+     * pins nothing beside it), and only when the statement verifies with that PINNED signing key
+     * and with the ML-DSA key it names. Then: no ML-DSA key pinned for the member (here, or for
+     * the person on the same classical keys) is `NewPinning`, the one pinned is `Matched`, and
+     * another is `Changed`: refused, the pinned key stays. The safety number does not cover the
+     * ML-DSA key and no legitimate change keeps the classical keys, so nothing approves it; an
+     * approved classical key change clears the ML-DSA pin (`approve_member_key_change`).
+     */
+    @Throws(MobileException::class)override fun `pinMemberMldsaKey`(`circleId`: kotlin.String, `userId`: kotlin.String, `sharingPubkeyHex`: kotlin.String, `signingPubkeyHex`: kotlin.String, `kemPubkeyHex`: kotlin.String, `mldsaPubkeyHex`: kotlin.String, `pqKeysSignatureHex`: kotlin.String, `pqKeysMldsaSignatureHex`: kotlin.String): MlDsaPinState {
+            return FfiConverterTypeMlDsaPinState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_pin_member_mldsa_key(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterString.lower(`userId`),FfiConverterString.lower(`sharingPubkeyHex`),FfiConverterString.lower(`signingPubkeyHex`),FfiConverterString.lower(`kemPubkeyHex`),FfiConverterString.lower(`mldsaPubkeyHex`),FfiConverterString.lower(`pqKeysSignatureHex`),FfiConverterString.lower(`pqKeysMldsaSignatureHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The ML-DSA key (hex) pinned for `(circle_id, user_id)`: the circle pin's, else the
+     * person's identity pin's when it holds the same classical keys; `None` when none is pinned.
+     * Readers verify a member's ML-DSA signatures under this key only, never a served one.
+     */override fun `pinnedMldsaKey`(`circleId`: kotlin.String, `userId`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_pinned_mldsa_key(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterString.lower(`userId`),_status)
 }
     }
     )
@@ -11647,6 +12859,24 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_pinned_signing_key(
         it,
         FfiConverterString.lower(`circleId`),FfiConverterString.lower(`userId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The root this device holds (base64), for an app that hands it to its
+     * own web view the way it hands the vault key over (Note Android). None
+     * without one.
+     */override fun `pqRootBase64`(): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_pq_root_base64(
+        it,
+        _status)
 }
     }
     )
@@ -11923,13 +13153,13 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * withdrawn, tombstoned or departed. The keys must change: a version-only
      * re-sign is refused. An address invitation is never renewed.
      */
-    @Throws(MobileException::class)override fun `renewInvitation`(`circleId`: kotlin.String, `renewerUserId`: kotlin.String, `originalStatementHex`: kotlin.String, `originalSignatureHex`: kotlin.String, `newSubjectSharingPublicKeyHex`: kotlin.String, `newSubjectSigningPublicKeyHex`: kotlin.String, `facts`: InvitationRenewalFacts): SignedMembershipStatement {
+    @Throws(MobileException::class)override fun `renewInvitation`(`circleId`: kotlin.String, `renewerUserId`: kotlin.String, `originalStatementHex`: kotlin.String, `originalSignatureHex`: kotlin.String, `newSubjectSharingPublicKeyHex`: kotlin.String, `newSubjectSigningPublicKeyHex`: kotlin.String, `facts`: InvitationRenewalFacts, `originalSignatureMldsaHex`: kotlin.String?): SignedMembershipStatement {
             return FfiConverterTypeSignedMembershipStatement.lift(
     callWithHandle {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_renew_invitation(
         it,
-        FfiConverterString.lower(`circleId`),FfiConverterString.lower(`renewerUserId`),FfiConverterString.lower(`originalStatementHex`),FfiConverterString.lower(`originalSignatureHex`),FfiConverterString.lower(`newSubjectSharingPublicKeyHex`),FfiConverterString.lower(`newSubjectSigningPublicKeyHex`),FfiConverterTypeInvitationRenewalFacts.lower(`facts`),_status)
+        FfiConverterString.lower(`circleId`),FfiConverterString.lower(`renewerUserId`),FfiConverterString.lower(`originalStatementHex`),FfiConverterString.lower(`originalSignatureHex`),FfiConverterString.lower(`newSubjectSharingPublicKeyHex`),FfiConverterString.lower(`newSubjectSigningPublicKeyHex`),FfiConverterTypeInvitationRenewalFacts.lower(`facts`),FfiConverterOptionalString.lower(`originalSignatureMldsaHex`),_status)
 }
     }
     )
@@ -11951,6 +13181,53 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_retain_member_pins(
         it,
         FfiConverterString.lower(`circleId`),FfiConverterSequenceString.lower(`memberUserIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Seal a picture under its avatar key, bound to its owner and its id.
+     * `image` is 1 to 131056 bytes: the ciphertext is at most 131072.
+     */
+    @Throws(MobileException::class)override fun `sealAvatar`(`avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `image`: kotlin.ByteArray): AvatarSealed {
+            return FfiConverterTypeAvatarSealed.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_seal_avatar(
+        it,
+        FfiConverterString.lower(`avatarKeyHex`),FfiConverterString.lower(`ownerUserId`),FfiConverterString.lower(`avatarId`),FfiConverterByteArray.lower(`image`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Post-quantum writer: circle `circle_id`'s key at `key_version` (the active one for a
+     * delivery, a rotation's new one once prepared) sealed to a member's X-Wing key, with this
+     * account's signature over the seal under `domain` + ".xwing" (`domain` is the classical
+     * wrap's: the rotation or the member domain), to send beside the classical wrap as
+     * `pq_wrap`/`pq_wrap_signature`.
+     *
+     * Only to a key the member published: their account statement over it must verify under
+     * `recipient_signing_pubkey_hex`, the signing key this device CONFIRMED for them, and name
+     * `recipient_sharing_pubkey_hex`, the sharing key it confirmed. A key the server alone
+     * vouches for is never sealed to. This account's own copy (recipient = sender) is sealed
+     * to the key its root gives. Ok(None) when anything is missing or does not verify: the
+     * classical wrap then goes alone, as before. A personal key slot is refused (an error):
+     * the personal key is never sealed to anyone.
+     */
+    @Throws(MobileException::class)override fun `sealCircleKeyForMember`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `domain`: kotlin.String, `recipientSharingPubkeyHex`: kotlin.String?, `recipientSigningPubkeyHex`: kotlin.String?, `recipientKemPubkeyHex`: kotlin.String?, `kemStatementSignatureHex`: kotlin.String?): CircleKeySeal? {
+            return FfiConverterOptionalTypeCircleKeySeal.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_seal_circle_key_for_member(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterString.lower(`domain`),FfiConverterOptionalString.lower(`recipientSharingPubkeyHex`),FfiConverterOptionalString.lower(`recipientSigningPubkeyHex`),FfiConverterOptionalString.lower(`recipientKemPubkeyHex`),FfiConverterOptionalString.lower(`kemStatementSignatureHex`),_status)
 }
     }
     )
@@ -12163,6 +13440,35 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * [`Self::store_circle_key`], with the same key sealed to this account's
+     * X-Wing key and the signer's signature over it, as GET /circles and GET
+     * /circles/keys serve them beside the classical wrap (`pq_wrap`,
+     * `pq_wrap_signature`; post-quantum). With the account root held,
+     * the seal is checked under the signer the classical wrap verified
+     * under and must hold the same key: another key is a tampered row,
+     * refused (`SignatureInvalid`). A seal that does not verify or open
+     * is set aside: the classical wrap stays the source of truth for
+     * now. Without a seal this is `store_circle_key`.
+     *
+     * `pq_wrap_signature_mldsa_hex` (post-quantum signatures): the ML-DSA half of the
+     * seal's signature, as served. When the signer's ML-DSA key is known here (ours for our
+     * own copy, else the one pinned for them, `pinned_mldsa_key`), the seal verifies only if
+     * both halves do; when none is known, the half is not checked.
+     */
+    @Throws(MobileException::class)override fun `storeCircleKeyWithSeal`(`circleId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `wrapSignatureHex`: kotlin.String?, `senderSigningPubkeyHex`: kotlin.String?, `pqWrapHex`: kotlin.String?, `pqWrapSignatureHex`: kotlin.String?, `pqWrapSignatureMldsaHex`: kotlin.String?)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_store_circle_key_with_seal(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterString.lower(`encryptedKey`),FfiConverterString.lower(`senderPublicKey`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterOptionalString.lower(`wrapSignatureHex`),FfiConverterOptionalString.lower(`senderSigningPubkeyHex`),FfiConverterOptionalString.lower(`pqWrapHex`),FfiConverterOptionalString.lower(`pqWrapSignatureHex`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Store a circle's FIRST key only from a member this app has confirmed.
      * `store_circle_key` takes an unauthenticated first key on trust; this
      * refuses one unless
@@ -12183,6 +13489,28 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_store_first_circle_key(
         it,
         FfiConverterString.lower(`circleId`),FfiConverterString.lower(`encryptedKey`),FfiConverterString.lower(`senderPublicKey`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterString.lower(`wrapSignatureHex`),FfiConverterString.lower(`confirmedSenderSigningPubkeyHex`),FfiConverterOptionalTypeEncryptedData.lower(`sealedCircleName`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * [`Self::store_first_circle_key`] for a first key that comes as an X-Wing seal alone
+     * (post-quantum): refused unless the seal's signature verifies under
+     * `confirmed_sender_signing_pubkey_hex`, the confirmed sender's PINNED signing
+     * key (ours for our own copy), it opens with this device's root, and, when
+     * `sealed_circle_name` is given, the key opens the circle's name. On any refusal nothing is
+     * stored and the app asks for a fresh copy. `pq_wrap_signature_mldsa_hex`: the seal
+     * signature's ML-DSA half, checked as in [`Self::store_circle_key_with_seal`].
+     */
+    @Throws(MobileException::class)override fun `storeFirstCircleKeyFromSeal`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `pqWrapHex`: kotlin.String, `pqWrapSignatureHex`: kotlin.String, `confirmedSenderSigningPubkeyHex`: kotlin.String, `sealedCircleName`: EncryptedData?, `pqWrapSignatureMldsaHex`: kotlin.String?)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_store_first_circle_key_from_seal(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`senderUserId`),FfiConverterString.lower(`recipientUserId`),FfiConverterString.lower(`pqWrapHex`),FfiConverterString.lower(`pqWrapSignatureHex`),FfiConverterString.lower(`confirmedSenderSigningPubkeyHex`),FfiConverterOptionalTypeEncryptedData.lower(`sealedCircleName`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),_status)
 }
     }
     
@@ -12344,6 +13672,45 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * Open a picture's key a member wrapped for the circle, with the circle
+     * key held at exactly `key_version`; no other version is tried, and one
+     * that isn't held is `KeyNotFound`. Refuses a personal key slot. Returns
+     * the avatar key as 64 hex characters.
+     */
+    @Throws(MobileException::class)override fun `unwrapAvatarKeyForCircle`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `nonce`: kotlin.ByteArray, `wrapped`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_avatar_key_for_circle(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterInt.lower(`keyVersion`),FfiConverterString.lower(`ownerUserId`),FfiConverterString.lower(`avatarId`),FfiConverterByteArray.lower(`nonce`),FfiConverterByteArray.lower(`wrapped`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Open the owner's own wrap (`wrap_avatar_key_for_self`) with any personal
+     * key held, the one in use first, then the rest, retired ones included.
+     * Returns the avatar key as 64 hex characters.
+     */
+    @Throws(MobileException::class)override fun `unwrapAvatarKeyForSelf`(`ownerUserId`: kotlin.String, `avatarId`: kotlin.String, `nonce`: kotlin.ByteArray, `wrapped`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_unwrap_avatar_key_for_self(
+        it,
+        FfiConverterString.lower(`ownerUserId`),FfiConverterString.lower(`avatarId`),FfiConverterByteArray.lower(`nonce`),FfiConverterByteArray.lower(`wrapped`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Unwrap a place key. Tries each known circle-key version newest-
      * first, the same way decrypt_data does: pre-rotation places
      * that were wrapped under an older key version still decrypt.
@@ -12383,17 +13750,44 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
+     * Whether an account statement vouches for its ML-DSA key (post-quantum
+     * signatures): both signatures over pingolin-crypto's `account_pq_keys_statement`
+     * verify, the Ed25519 one under `signing_pubkey_hex` (the key the caller PINNED
+     * for the account, never one the server just served) and the ML-DSA one under the
+     * key the statement names. For the pin stores kept outside the SDK (Note's apps),
+     * which pin an ML-DSA key beside the classical keys only when this is true. Hex in;
+     * false for anything malformed.
+     */override fun `verifyAccountPqKeys`(`userId`: kotlin.String, `sharingPubkeyHex`: kotlin.String, `signingPubkeyHex`: kotlin.String, `kemPubkeyHex`: kotlin.String, `mldsaPubkeyHex`: kotlin.String, `pqKeysSignatureHex`: kotlin.String, `pqKeysMldsaSignatureHex`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_verify_account_pq_keys(
+        it,
+        FfiConverterString.lower(`userId`),FfiConverterString.lower(`sharingPubkeyHex`),FfiConverterString.lower(`signingPubkeyHex`),FfiConverterString.lower(`kemPubkeyHex`),FfiConverterString.lower(`mldsaPubkeyHex`),FfiConverterString.lower(`pqKeysSignatureHex`),FfiConverterString.lower(`pqKeysMldsaSignatureHex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Read a head and check it under `signer_signing_public_key_hex` (pass
      * the key this device confirms for that account). None: the signature
      * does not verify. An error for malformed bytes.
+     *
+     * `signature_mldsa_hex`, the signature's ML-DSA half as served, is checked under this
+     * account's own ML-DSA key for its own head, else the one pinned for the head's account in
+     * the head's circle with that signing key (`pinned_mldsa_key_with`); none known, or no half,
+     * leaves the Ed25519 half deciding.
      */
-    @Throws(MobileException::class)override fun `verifyCircleHead`(`headHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String): CircleHead? {
+    @Throws(MobileException::class)override fun `verifyCircleHead`(`headHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String, `signatureMldsaHex`: kotlin.String?): CircleHead? {
             return FfiConverterOptionalTypeCircleHead.lift(
     callWithHandle {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_verify_circle_head(
         it,
-        FfiConverterString.lower(`headHex`),FfiConverterString.lower(`signatureHex`),FfiConverterString.lower(`signerSigningPublicKeyHex`),_status)
+        FfiConverterString.lower(`headHex`),FfiConverterString.lower(`signatureHex`),FfiConverterString.lower(`signerSigningPublicKeyHex`),FfiConverterOptionalString.lower(`signatureMldsaHex`),_status)
 }
     }
     )
@@ -12408,14 +13802,21 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * whose signature does not verify, `Err` a malformed statement, signature
      * or key. Expiry is not checked here: an accepted invitation stays the
      * member's proof after its 7 days; the server refuses expired accepts.
+     *
+     * `signature_mldsa_hex`, the signature's ML-DSA half as served, is checked under the
+     * ML-DSA key pinned on this device for the statement's signer in the statement's circle
+     * (`pinned_mldsa_key_with`: only while that pin's signing key is the one the Ed25519 signature
+     * verified under), or, for this account's own statement, its own; a half that does not
+     * verify there is `Ok(false)`. With no half, or no ML-DSA key known for the signer, the
+     * Ed25519 signature decides, as before.
      */
-    @Throws(MobileException::class)override fun `verifyMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String): kotlin.Boolean {
+    @Throws(MobileException::class)override fun `verifyMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String, `signerSigningPublicKeyHex`: kotlin.String, `signatureMldsaHex`: kotlin.String?): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithHandle {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_verify_membership_statement(
         it,
-        FfiConverterString.lower(`statementHex`),FfiConverterString.lower(`signatureHex`),FfiConverterString.lower(`signerSigningPublicKeyHex`),_status)
+        FfiConverterString.lower(`statementHex`),FfiConverterString.lower(`signatureHex`),FfiConverterString.lower(`signerSigningPublicKeyHex`),FfiConverterOptionalString.lower(`signatureMldsaHex`),_status)
 }
     }
     )
@@ -12429,13 +13830,13 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * Says which; `Err` for a malformed statement or signature, like
      * `verify_membership_statement`.
      */
-    @Throws(MobileException::class)override fun `verifyOwnMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String): OwnStatementSigner {
+    @Throws(MobileException::class)override fun `verifyOwnMembershipStatement`(`statementHex`: kotlin.String, `signatureHex`: kotlin.String, `signatureMldsaHex`: kotlin.String?): OwnStatementSigner {
             return FfiConverterTypeOwnStatementSigner.lift(
     callWithHandle {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_verify_own_membership_statement(
         it,
-        FfiConverterString.lower(`statementHex`),FfiConverterString.lower(`signatureHex`),_status)
+        FfiConverterString.lower(`statementHex`),FfiConverterString.lower(`signatureHex`),FfiConverterOptionalString.lower(`signatureMldsaHex`),_status)
 }
     }
     )
@@ -12457,6 +13858,45 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_verify_wrap(
         it,
         FfiConverterString.lower(`signingPubkeyHex`),FfiConverterString.lower(`signatureHex`),FfiConverterTypeSignWrapParams.lower(`params`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Wrap a picture's key for a circle's members, under the circle key IN USE
+     * (the version `get_active_version` names, returned in `key_version`),
+     * bound to the circle, that version, the owner and the picture. The app's
+     * write gates come first, as for a sealed display name. Refuses a personal
+     * key slot.
+     */
+    @Throws(MobileException::class)override fun `wrapAvatarKeyForCircle`(`circleId`: kotlin.String, `avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String): AvatarKeyWrap {
+            return FfiConverterTypeAvatarKeyWrap.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_wrap_avatar_key_for_circle(
+        it,
+        FfiConverterString.lower(`circleId`),FfiConverterString.lower(`avatarKeyHex`),FfiConverterString.lower(`ownerUserId`),FfiConverterString.lower(`avatarId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Wrap a picture's key for its owner, this account, under the personal key
+     * in use and only that. `key_version` is 0.
+     */
+    @Throws(MobileException::class)override fun `wrapAvatarKeyForSelf`(`avatarKeyHex`: kotlin.String, `ownerUserId`: kotlin.String, `avatarId`: kotlin.String): AvatarKeyWrap {
+            return FfiConverterTypeAvatarKeyWrap.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_wrap_avatar_key_for_self(
+        it,
+        FfiConverterString.lower(`avatarKeyHex`),FfiConverterString.lower(`ownerUserId`),FfiConverterString.lower(`avatarId`),_status)
 }
     }
     )
@@ -16256,6 +17696,12 @@ public interface TileGeocoderInterface {
     fun `cachedTileCount`(): kotlin.UInt
     
     /**
+     * The town lists' version in the manifest, empty without one: what
+     * `CityIndex::follow_lists_version` takes.
+     */
+    fun `citiesVersion`(): kotlin.String
+    
+    /**
      * Clear every cached tile: the address tiles (`tile_*`), the enriched POI
      * tiles (`poi_*`) and the per-city addr+POI shards under `addr/`, from
      * both the in-memory maps and disk.
@@ -16284,6 +17730,15 @@ public interface TileGeocoderInterface {
     fun `ensureTileForCoordsLoaded`(`lat`: kotlin.Double, `lng`: kotlin.Double): kotlin.Boolean
     
     /**
+     * `ensure_tile_for_coords_loaded`, downloading no part larger than
+     * `max_bytes`: for a search on mobile data, which looks at the area on the
+     * map only when that costs little. A compact cell (`set_compact_files`) is
+     * far smaller than its file, so most fit. False, with nothing loaded, when
+     * the address part does not fit; the places part is loaded when it fits.
+     */
+    fun `ensureTileForCoordsLoadedWithin`(`lat`: kotlin.Double, `lng`: kotlin.Double, `maxBytes`: kotlin.UInt): kotlin.Boolean
+    
+    /**
      * Download + load a single tile by its manifest tile ID. Public
      * counterpart of the private `ensure_tile_loaded`, used by the
      * city-shard surgical path: the shard returns exact tile IDs that
@@ -16291,6 +17746,23 @@ public interface TileGeocoderInterface {
      * Returns true if the tile is loaded into memory after the call.
      */
     fun `ensureTileLoadedById`(`tileId`: kotlin.String): kotlin.Boolean
+    
+    /**
+     * Download and load several tiles by manifest id, each with its POI tile, up
+     * to four at a time: what a town's search needs at once (its index tiles, a
+     * shard's tiles). Ids the manifest doesn't hold are soft misses, as in
+     * `ensure_tile_loaded_by_id`, and an id given twice is loaded once. How many
+     * are loaded after the call.
+     */
+    fun `ensureTilesLoadedByIds`(`tileIds`: List<kotlin.String>): kotlin.UInt
+    
+    /**
+     * `ensure_tiles_loaded_by_ids`, downloading no part larger than `max_bytes`:
+     * the cells the name index names, for a search on mobile data (as
+     * `ensure_tile_for_coords_loaded_within` for the area on the map). How many
+     * address tiles are loaded after the call.
+     */
+    fun `ensureTilesLoadedByIdsWithin`(`tileIds`: List<kotlin.String>, `maxBytes`: kotlin.UInt): kotlin.UInt
     
     /**
      * Fetch the tile manifest from CDN. Call this once at startup.
@@ -16309,19 +17781,20 @@ public interface TileGeocoderInterface {
     fun `forward`(`query`: kotlin.String, `limit`: kotlin.UInt): List<GeocodingResult>
     
     /**
-     * Forward search that knows where the user is looking.
-     *
-     * The focus point is used to ORDER the per-tile SQL by distance.
-     * Without it the tile query returns rowid order, so `limit` takes an
-     * ARBITRARY slice of the matches and the caller's viewport clamp then
-     * discards whatever of that slice is off-screen: "starbucks" from
-     * Modesto can return a town in Minnesota because none of the fetched
-     * rows were the 36 branches nearby.
-     *
-     * With an ordering, the nearest rows arrive first, so `limit` keeps
-     * the nearest matches.
+     * Forward search that knows where the user is looking: every loaded tile,
+     * the nearest matches first when there is a focus point. What the words
+     * match is `tile_search`'s: each in one of its written forms ("n" for North,
+     * "st" for Street, "ss" for ß), a house number whole, a postcode as one.
      */
     fun `forwardNear`(`query`: kotlin.String, `limit`: kotlin.UInt, `focusLat`: kotlin.Double?, `focusLng`: kotlin.Double?): List<GeocodingResult>
+    
+    /**
+     * `forward_near` over the tiles of `cells` only (tile ids at any precision:
+     * a tile is searched when its id and a cell's begin alike): what a town's
+     * search needs, without the rest of what is loaded. A typo is looked for
+     * when nothing in those cells matches, whatever matches elsewhere.
+     */
+    fun `forwardNearIn`(`query`: kotlin.String, `limit`: kotlin.UInt, `focusLat`: kotlin.Double?, `focusLng`: kotlin.Double?, `cells`: List<kotlin.String>): List<GeocodingResult>
     
     /**
      * Check if the manifest is loaded
@@ -16331,9 +17804,9 @@ public interface TileGeocoderInterface {
     /**
      * Per-city addr+POI shard lookup, the same shape the web client uses:
      * fetches the shard (`<base_url>/addr/<geoname_id>.sqlite.zst`) on first
-     * use, disk-caches it, then queries token-AND'd LIKE against
-     * `addr_index(street_norm, tile_id)` and `poi_index(poi_norm,
-     * tile_id)`. Returns the deduplicated tile IDs that contain the
+     * use, disk-caches it, then asks it for the words
+     * (`tile_search::shard_tiles`: `addr_index(street_norm, tile_id)` and
+     * `poi_index(poi_norm, tile_id)`). Returns the deduplicated tile IDs that contain the
      * term, or empty vec on:
      * - empty term
      * - shard missing on CDN (404: small cities w/o OA coverage)
@@ -16343,6 +17816,27 @@ public interface TileGeocoderInterface {
      * neighbors-load path.
      */
     fun `lookupCityShardTiles`(`geonameId`: kotlin.Long, `term`: kotlin.String): List<kotlin.String>
+    
+    /**
+     * The cells to load and search for `query`, best first (at most `limit`): those the
+     * worldwide name index names for what was typed ("zuni cafe", "1 infinite loop",
+     * "94133"), the cells holding more of its keys first, then the nearer to the focus.
+     * `home_country`: the person's ISO alpha-2 country, for a postcode. Empty while the index
+     * is off, could not be read, was built from other files than this geocoder's manifest
+     * names, or holds none of it. Reads at most a pack header (8 KB, kept) and a chunk (a few
+     * KB) per key.
+     */
+    fun `nameIndexCells`(`query`: kotlin.String, `focusLat`: kotlin.Double?, `focusLng`: kotlin.Double?, `homeCountry`: kotlin.String?, `limit`: kotlin.UInt): List<kotlin.String>
+    
+    /**
+     * A postcode searched for alone ("94133", "sw1a 2aa"), placed from the open cells `cells`
+     * (the name index's, loaded): the middle of the addresses that carry it, in the town most
+     * of them are in. The typed and the written postcode are compared without spaces, dashes
+     * or capitals. None when no open cell holds it. The row's `text` and `name` are the
+     * postcode as written and its `postcode` is empty, so that a client's locality line
+     * ("San Francisco, CA") does not repeat it; its `result_type` is "postcode".
+     */
+    fun `postcodeArea`(`postcode`: kotlin.String, `cells`: List<kotlin.String>): GeocodingResult?
     
     /**
      * Open every disk-cached tile into memory so the very first forward
@@ -16356,6 +17850,18 @@ public interface TileGeocoderInterface {
      * Automatically downloads required tiles on demand.
      */
     fun `reverse`(`lat`: kotlin.Double, `lng`: kotlin.Double): GeocodingResult?
+    
+    /**
+     * Take area and place files as compact cells where they can be had (smaller
+     * downloads, the same files on disk), or not. Off by default.
+     */
+    fun `setCompactFiles`(`enabled`: kotlin.Boolean)
+    
+    /**
+     * Ask the worldwide name index for a search that names no town and finds nothing on the
+     * map, or not. Off by default.
+     */
+    fun `setNameIndex`(`enabled`: kotlin.Boolean)
     
     companion object
 }
@@ -16491,6 +17997,23 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
 
     
     /**
+     * The town lists' version in the manifest, empty without one: what
+     * `CityIndex::follow_lists_version` takes.
+     */override fun `citiesVersion`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_cities_version(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Clear every cached tile: the address tiles (`tile_*`), the enriched POI
      * tiles (`poi_*`) and the per-city addr+POI shards under `addr/`, from
      * both the in-memory maps and disk.
@@ -16554,6 +18077,27 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
 
     
     /**
+     * `ensure_tile_for_coords_loaded`, downloading no part larger than
+     * `max_bytes`: for a search on mobile data, which looks at the area on the
+     * map only when that costs little. A compact cell (`set_compact_files`) is
+     * far smaller than its file, so most fit. False, with nothing loaded, when
+     * the address part does not fit; the places part is loaded when it fits.
+     */
+    @Throws(MobileException::class)override fun `ensureTileForCoordsLoadedWithin`(`lat`: kotlin.Double, `lng`: kotlin.Double, `maxBytes`: kotlin.UInt): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tile_for_coords_loaded_within(
+        it,
+        FfiConverterDouble.lower(`lat`),FfiConverterDouble.lower(`lng`),FfiConverterUInt.lower(`maxBytes`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Download + load a single tile by its manifest tile ID. Public
      * counterpart of the private `ensure_tile_loaded`, used by the
      * city-shard surgical path: the shard returns exact tile IDs that
@@ -16567,6 +18111,47 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tile_loaded_by_id(
         it,
         FfiConverterString.lower(`tileId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Download and load several tiles by manifest id, each with its POI tile, up
+     * to four at a time: what a town's search needs at once (its index tiles, a
+     * shard's tiles). Ids the manifest doesn't hold are soft misses, as in
+     * `ensure_tile_loaded_by_id`, and an id given twice is loaded once. How many
+     * are loaded after the call.
+     */
+    @Throws(MobileException::class)override fun `ensureTilesLoadedByIds`(`tileIds`: List<kotlin.String>): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tiles_loaded_by_ids(
+        it,
+        FfiConverterSequenceString.lower(`tileIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `ensure_tiles_loaded_by_ids`, downloading no part larger than `max_bytes`:
+     * the cells the name index names, for a search on mobile data (as
+     * `ensure_tile_for_coords_loaded_within` for the area on the map). How many
+     * address tiles are loaded after the call.
+     */
+    @Throws(MobileException::class)override fun `ensureTilesLoadedByIdsWithin`(`tileIds`: List<kotlin.String>, `maxBytes`: kotlin.UInt): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_ensure_tiles_loaded_by_ids_within(
+        it,
+        FfiConverterSequenceString.lower(`tileIds`),FfiConverterUInt.lower(`maxBytes`),_status)
 }
     }
     )
@@ -16614,17 +18199,10 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
 
     
     /**
-     * Forward search that knows where the user is looking.
-     *
-     * The focus point is used to ORDER the per-tile SQL by distance.
-     * Without it the tile query returns rowid order, so `limit` takes an
-     * ARBITRARY slice of the matches and the caller's viewport clamp then
-     * discards whatever of that slice is off-screen: "starbucks" from
-     * Modesto can return a town in Minnesota because none of the fetched
-     * rows were the 36 branches nearby.
-     *
-     * With an ordering, the nearest rows arrive first, so `limit` keeps
-     * the nearest matches.
+     * Forward search that knows where the user is looking: every loaded tile,
+     * the nearest matches first when there is a focus point. What the words
+     * match is `tile_search`'s: each in one of its written forms ("n" for North,
+     * "st" for Street, "ss" for ß), a house number whole, a postcode as one.
      */override fun `forwardNear`(`query`: kotlin.String, `limit`: kotlin.UInt, `focusLat`: kotlin.Double?, `focusLng`: kotlin.Double?): List<GeocodingResult> {
             return FfiConverterSequenceTypeGeocodingResult.lift(
     callWithHandle {
@@ -16632,6 +18210,25 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_forward_near(
         it,
         FfiConverterString.lower(`query`),FfiConverterUInt.lower(`limit`),FfiConverterOptionalDouble.lower(`focusLat`),FfiConverterOptionalDouble.lower(`focusLng`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `forward_near` over the tiles of `cells` only (tile ids at any precision:
+     * a tile is searched when its id and a cell's begin alike): what a town's
+     * search needs, without the rest of what is loaded. A typo is looked for
+     * when nothing in those cells matches, whatever matches elsewhere.
+     */override fun `forwardNearIn`(`query`: kotlin.String, `limit`: kotlin.UInt, `focusLat`: kotlin.Double?, `focusLng`: kotlin.Double?, `cells`: List<kotlin.String>): List<GeocodingResult> {
+            return FfiConverterSequenceTypeGeocodingResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_forward_near_in(
+        it,
+        FfiConverterString.lower(`query`),FfiConverterUInt.lower(`limit`),FfiConverterOptionalDouble.lower(`focusLat`),FfiConverterOptionalDouble.lower(`focusLng`),FfiConverterSequenceString.lower(`cells`),_status)
 }
     }
     )
@@ -16658,9 +18255,9 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     /**
      * Per-city addr+POI shard lookup, the same shape the web client uses:
      * fetches the shard (`<base_url>/addr/<geoname_id>.sqlite.zst`) on first
-     * use, disk-caches it, then queries token-AND'd LIKE against
-     * `addr_index(street_norm, tile_id)` and `poi_index(poi_norm,
-     * tile_id)`. Returns the deduplicated tile IDs that contain the
+     * use, disk-caches it, then asks it for the words
+     * (`tile_search::shard_tiles`: `addr_index(street_norm, tile_id)` and
+     * `poi_index(poi_norm, tile_id)`). Returns the deduplicated tile IDs that contain the
      * term, or empty vec on:
      * - empty term
      * - shard missing on CDN (404: small cities w/o OA coverage)
@@ -16675,6 +18272,49 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_lookup_city_shard_tiles(
         it,
         FfiConverterLong.lower(`geonameId`),FfiConverterString.lower(`term`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The cells to load and search for `query`, best first (at most `limit`): those the
+     * worldwide name index names for what was typed ("zuni cafe", "1 infinite loop",
+     * "94133"), the cells holding more of its keys first, then the nearer to the focus.
+     * `home_country`: the person's ISO alpha-2 country, for a postcode. Empty while the index
+     * is off, could not be read, was built from other files than this geocoder's manifest
+     * names, or holds none of it. Reads at most a pack header (8 KB, kept) and a chunk (a few
+     * KB) per key.
+     */override fun `nameIndexCells`(`query`: kotlin.String, `focusLat`: kotlin.Double?, `focusLng`: kotlin.Double?, `homeCountry`: kotlin.String?, `limit`: kotlin.UInt): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_name_index_cells(
+        it,
+        FfiConverterString.lower(`query`),FfiConverterOptionalDouble.lower(`focusLat`),FfiConverterOptionalDouble.lower(`focusLng`),FfiConverterOptionalString.lower(`homeCountry`),FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * A postcode searched for alone ("94133", "sw1a 2aa"), placed from the open cells `cells`
+     * (the name index's, loaded): the middle of the addresses that carry it, in the town most
+     * of them are in. The typed and the written postcode are compared without spaces, dashes
+     * or capitals. None when no open cell holds it. The row's `text` and `name` are the
+     * postcode as written and its `postcode` is empty, so that a client's locality line
+     * ("San Francisco, CA") does not repeat it; its `result_type` is "postcode".
+     */override fun `postcodeArea`(`postcode`: kotlin.String, `cells`: List<kotlin.String>): GeocodingResult? {
+            return FfiConverterOptionalTypeGeocodingResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_postcode_area(
+        it,
+        FfiConverterString.lower(`postcode`),FfiConverterSequenceString.lower(`cells`),_status)
 }
     }
     )
@@ -16713,6 +18353,38 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Take area and place files as compact cells where they can be had (smaller
+     * downloads, the same files on disk), or not. Off by default.
+     */override fun `setCompactFiles`(`enabled`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_set_compact_files(
+        it,
+        FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Ask the worldwide name index for a search that names no town and finds nothing on the
+     * map, or not. Off by default.
+     */override fun `setNameIndex`(`enabled`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_tilegeocoder_set_name_index(
+        it,
+        FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+    
     
 
     
@@ -16962,6 +18634,106 @@ public object FfiConverterTypeApproximatedLocation: FfiConverterRustBuffer<Appro
             FfiConverterDouble.write(value.`longitude`, buf)
             FfiConverterBoolean.write(value.`isApproximate`, buf)
             FfiConverterOptionalUInt.write(value.`approximateRadiusMiles`, buf)
+    }
+}
+
+
+
+/**
+ * A profile picture's key, wrapped for a circle's members or for its owner.
+ * Every field is what the server stores; none is secret.
+ */
+data class AvatarKeyWrap (
+    /**
+     * The circle key version the wrap is under; 0 for the owner's wrap
+     */
+    var `keyVersion`: kotlin.Int
+    , 
+    /**
+     * 24 bytes, random
+     */
+    var `nonce`: kotlin.ByteArray
+    , 
+    /**
+     * The wrapped 32-byte key with its 16-byte tag: 48 bytes
+     */
+    var `wrapped`: kotlin.ByteArray
+    
+){
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAvatarKeyWrap: FfiConverterRustBuffer<AvatarKeyWrap> {
+    override fun read(buf: ByteBuffer): AvatarKeyWrap {
+        return AvatarKeyWrap(
+            FfiConverterInt.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AvatarKeyWrap) = (
+            FfiConverterInt.allocationSize(value.`keyVersion`) +
+            FfiConverterByteArray.allocationSize(value.`nonce`) +
+            FfiConverterByteArray.allocationSize(value.`wrapped`)
+    )
+
+    override fun write(value: AvatarKeyWrap, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`keyVersion`, buf)
+            FfiConverterByteArray.write(value.`nonce`, buf)
+            FfiConverterByteArray.write(value.`wrapped`, buf)
+    }
+}
+
+
+
+/**
+ * A profile picture sealed under its own key (`seal_avatar`). Both fields are
+ * what the server stores; neither is secret.
+ */
+data class AvatarSealed (
+    /**
+     * 24 bytes, random
+     */
+    var `nonce`: kotlin.ByteArray
+    , 
+    /**
+     * The picture's ciphertext with its 16-byte tag
+     */
+    var `ciphertext`: kotlin.ByteArray
+    
+){
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAvatarSealed: FfiConverterRustBuffer<AvatarSealed> {
+    override fun read(buf: ByteBuffer): AvatarSealed {
+        return AvatarSealed(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AvatarSealed) = (
+            FfiConverterByteArray.allocationSize(value.`nonce`) +
+            FfiConverterByteArray.allocationSize(value.`ciphertext`)
+    )
+
+    override fun write(value: AvatarSealed, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`nonce`, buf)
+            FfiConverterByteArray.write(value.`ciphertext`, buf)
     }
 }
 
@@ -17489,6 +19261,61 @@ public object FfiConverterTypeCircleHead: FfiConverterRustBuffer<CircleHead> {
 
 
 /**
+ * A recovered pre-reset private key, sealed for this app by the account portal.
+ *
+ * Both fields are base64 exactly as `GET /api/v1/auth/previous-identities`
+ * returns them in `app_sealed_private_key`.
+ * A circle key sealed to a member's X-Wing key and this account's signature over the seal
+ * (post-quantum writer, `seal_circle_key_for_member`), both hex, for a request's `pq_wrap`
+ * and `pq_wrap_signature` beside the classical wrap. Public values: nothing here is secret.
+ */
+data class CircleKeySeal (
+    var `pqWrapHex`: kotlin.String
+    , 
+    var `pqWrapSignatureHex`: kotlin.String
+    , 
+    /**
+     * The signature's ML-DSA half, by this account's ML-DSA key over
+     * the same digest, for the request's `pq_wrap_signature_mldsa`.
+     * None when the key could not be derived.
+     */
+    var `pqWrapSignatureMldsaHex`: kotlin.String? = null 
+    
+){
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCircleKeySeal: FfiConverterRustBuffer<CircleKeySeal> {
+    override fun read(buf: ByteBuffer): CircleKeySeal {
+        return CircleKeySeal(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CircleKeySeal) = (
+            FfiConverterString.allocationSize(value.`pqWrapHex`) +
+            FfiConverterString.allocationSize(value.`pqWrapSignatureHex`) +
+            FfiConverterOptionalString.allocationSize(value.`pqWrapSignatureMldsaHex`)
+    )
+
+    override fun write(value: CircleKeySeal, buf: ByteBuffer) {
+            FfiConverterString.write(value.`pqWrapHex`, buf)
+            FfiConverterString.write(value.`pqWrapSignatureHex`, buf)
+            FfiConverterOptionalString.write(value.`pqWrapSignatureMldsaHex`, buf)
+    }
+}
+
+
+
+/**
  * Per-circle sharing settings
  */
 data class CircleSharingSettings (
@@ -17597,6 +19424,54 @@ data class CityResult (
      * anyway and go straight to the tile_ids fallback.
      */
     var `hasShard`: kotlin.Boolean
+    , 
+    /**
+     * The town is called what was typed, in its own language, in English or in
+     * one of the person's ("München" for Munich). `CityIndex::search_ranked`
+     * sets it. The default is for constructors in app code only.
+     */
+    var `called`: kotlin.Boolean = false 
+    , 
+    /**
+     * Where the town stands in the order (`TownOrder::score`): its size against
+     * its distance and the person's own country, less what its match costs. For
+     * a town called what was typed, 1 is a town of as many people as it is
+     * kilometres away at home, or ten times as many abroad. Set by
+     * `CityIndex::search_ranked`, 0 elsewhere.
+     */
+    var `score`: kotlin.Double = 0.0 
+    , 
+    /**
+     * How its names match what was typed (`TownOrder::rank`): 0 it is called
+     * that, 1 it is called the first words of it, 2 a name of it begins with it
+     * or another of its names is it ("nyc"), 3 its own name holds the first word,
+     * 4 anything else. Set by `CityIndex::search_ranked`.
+     */
+    var `matchRank`: kotlin.UInt = 4u 
+    , 
+    /**
+     * Where the town stands without what its match costs: its size against its
+     * distance and the person's own country, `score` at rank 0. 1 is a town of as
+     * many people as it is kilometres away at home, or ten times as many abroad.
+     * Set by `CityIndex::search_ranked`, 0 elsewhere.
+     */
+    var `standing`: kotlin.Double = 0.0 
+    , 
+    /**
+     * The name of the region `admin1` stands for: "England" for ENG, "Leinster"
+     * for L, "Bavaria" for 02. From the list's `regions` table; empty where the
+     * list has none (lists made before 2026-11-26) or the region has no name.
+     * Set by `CityIndex::search` and `CityIndex::search_ranked`.
+     */
+    var `admin1Name`: kotlin.String = "" 
+    , 
+    /**
+     * What a well-known place is, as its list says ("transport,transport:public,
+     * transport:station,transport:rail", "entertainment,recreation"): a station is
+     * named after a place, and is not it. Set by `CityIndex::search_landmarks`;
+     * empty for a town, and in a list without the column.
+     */
+    var `category`: kotlin.String = "" 
     
 ){
     
@@ -17622,6 +19497,12 @@ public object FfiConverterTypeCityResult: FfiConverterRustBuffer<CityResult> {
             FfiConverterString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
@@ -17636,7 +19517,13 @@ public object FfiConverterTypeCityResult: FfiConverterRustBuffer<CityResult> {
             FfiConverterDouble.allocationSize(value.`lng`) +
             FfiConverterString.allocationSize(value.`tileId`) +
             FfiConverterSequenceString.allocationSize(value.`tileIds`) +
-            FfiConverterBoolean.allocationSize(value.`hasShard`)
+            FfiConverterBoolean.allocationSize(value.`hasShard`) +
+            FfiConverterBoolean.allocationSize(value.`called`) +
+            FfiConverterDouble.allocationSize(value.`score`) +
+            FfiConverterUInt.allocationSize(value.`matchRank`) +
+            FfiConverterDouble.allocationSize(value.`standing`) +
+            FfiConverterString.allocationSize(value.`admin1Name`) +
+            FfiConverterString.allocationSize(value.`category`)
     )
 
     override fun write(value: CityResult, buf: ByteBuffer) {
@@ -17651,6 +19538,90 @@ public object FfiConverterTypeCityResult: FfiConverterRustBuffer<CityResult> {
             FfiConverterString.write(value.`tileId`, buf)
             FfiConverterSequenceString.write(value.`tileIds`, buf)
             FfiConverterBoolean.write(value.`hasShard`, buf)
+            FfiConverterBoolean.write(value.`called`, buf)
+            FfiConverterDouble.write(value.`score`, buf)
+            FfiConverterUInt.write(value.`matchRank`, buf)
+            FfiConverterDouble.write(value.`standing`, buf)
+            FfiConverterString.write(value.`admin1Name`, buf)
+            FfiConverterString.write(value.`category`, buf)
+    }
+}
+
+
+
+/**
+ * What a town search knows of the person searching.
+ */
+data class CitySearchOptions (
+    /**
+     * What they look at (the map's centre), else where they are. Null: nowhere.
+     */
+    var `focusLat`: kotlin.Double?
+    , 
+    var `focusLng`: kotlin.Double?
+    , 
+    /**
+     * The device's region, as "DE".
+     */
+    var `homeCountry`: kotlin.String?
+    , 
+    /**
+     * The languages they use, as "de" or "pt-BR". A town's names in these are
+     * its names; English ones are for everyone.
+     */
+    var `languages`: List<kotlin.String>
+    , 
+    /**
+     * The text is being typed, so its last word may be unfinished. False for a
+     * town taken out of an address.
+     */
+    var `typing`: kotlin.Boolean
+    , 
+    /**
+     * Also the towns nearly called what was typed (a misspelling), when no town
+     * is called anything like it. False while a list still to be fetched may
+     * hold the town: the misspelling of another, found first, would hide it.
+     */
+    var `nearly`: kotlin.Boolean = true 
+    
+){
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCitySearchOptions: FfiConverterRustBuffer<CitySearchOptions> {
+    override fun read(buf: ByteBuffer): CitySearchOptions {
+        return CitySearchOptions(
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CitySearchOptions) = (
+            FfiConverterOptionalDouble.allocationSize(value.`focusLat`) +
+            FfiConverterOptionalDouble.allocationSize(value.`focusLng`) +
+            FfiConverterOptionalString.allocationSize(value.`homeCountry`) +
+            FfiConverterSequenceString.allocationSize(value.`languages`) +
+            FfiConverterBoolean.allocationSize(value.`typing`) +
+            FfiConverterBoolean.allocationSize(value.`nearly`)
+    )
+
+    override fun write(value: CitySearchOptions, buf: ByteBuffer) {
+            FfiConverterOptionalDouble.write(value.`focusLat`, buf)
+            FfiConverterOptionalDouble.write(value.`focusLng`, buf)
+            FfiConverterOptionalString.write(value.`homeCountry`, buf)
+            FfiConverterSequenceString.write(value.`languages`, buf)
+            FfiConverterBoolean.write(value.`typing`, buf)
+            FfiConverterBoolean.write(value.`nearly`, buf)
     }
 }
 
@@ -18259,6 +20230,11 @@ data class HeldStatement (
     var `statementHex`: kotlin.String
     , 
     var `signatureHex`: kotlin.String
+    , 
+    /**
+     * The signature's ML-DSA half, hex, as served; None from a signer that made none.
+     */
+    var `signatureMldsaHex`: kotlin.String? = null 
     
 ){
     
@@ -18275,17 +20251,20 @@ public object FfiConverterTypeHeldStatement: FfiConverterRustBuffer<HeldStatemen
         return HeldStatement(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: HeldStatement) = (
             FfiConverterString.allocationSize(value.`statementHex`) +
-            FfiConverterString.allocationSize(value.`signatureHex`)
+            FfiConverterString.allocationSize(value.`signatureHex`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureMldsaHex`)
     )
 
     override fun write(value: HeldStatement, buf: ByteBuffer) {
             FfiConverterString.write(value.`statementHex`, buf)
             FfiConverterString.write(value.`signatureHex`, buf)
+            FfiConverterOptionalString.write(value.`signatureMldsaHex`, buf)
     }
 }
 
@@ -18543,6 +20522,46 @@ public object FfiConverterTypeKdfParams: FfiConverterRustBuffer<KdfParams> {
             FfiConverterUInt.write(value.`memoryKib`, buf)
             FfiConverterUInt.write(value.`iterations`, buf)
             FfiConverterUInt.write(value.`parallelism`, buf)
+    }
+}
+
+
+
+/**
+ * The body of `PUT /api/v1/auth/kem-key`: the account's X-Wing public key and
+ * its signature by the account's signing key, base64 (STANDARD) both.
+ */
+data class KemKeyPublication (
+    var `kemPublicKey`: kotlin.String
+    , 
+    var `kemKeySignature`: kotlin.String
+    
+){
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKemKeyPublication: FfiConverterRustBuffer<KemKeyPublication> {
+    override fun read(buf: ByteBuffer): KemKeyPublication {
+        return KemKeyPublication(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: KemKeyPublication) = (
+            FfiConverterString.allocationSize(value.`kemPublicKey`) +
+            FfiConverterString.allocationSize(value.`kemKeySignature`)
+    )
+
+    override fun write(value: KemKeyPublication, buf: ByteBuffer) {
+            FfiConverterString.write(value.`kemPublicKey`, buf)
+            FfiConverterString.write(value.`kemKeySignature`, buf)
     }
 }
 
@@ -18853,6 +20872,14 @@ data class Location (
     var `batteryLevel`: kotlin.UByte?
     , 
     var `isCharging`: kotlin.Boolean?
+    , 
+    /**
+     * `Some(true)` on a fix its sender moved to the center of one of its privacy zones. A reader
+     * lets such a fix change no place state (no arrival, no departure), whatever the place's size.
+     * `None` on every other fix, on rows from older senders, and on places. It is written only
+     * once `ZONE_LOCKED_WRITE_ENABLED` (location_codec.rs) is on; until then encoding drops it.
+     */
+    var `zoneLocked`: kotlin.Boolean? = null 
     
 ){
     
@@ -18876,6 +20903,7 @@ public object FfiConverterTypeLocation: FfiConverterRustBuffer<Location> {
             FfiConverterLong.read(buf),
             FfiConverterOptionalUByte.read(buf),
             FfiConverterOptionalBoolean.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
         )
     }
 
@@ -18888,7 +20916,8 @@ public object FfiConverterTypeLocation: FfiConverterRustBuffer<Location> {
             FfiConverterOptionalDouble.allocationSize(value.`accuracy`) +
             FfiConverterLong.allocationSize(value.`timestamp`) +
             FfiConverterOptionalUByte.allocationSize(value.`batteryLevel`) +
-            FfiConverterOptionalBoolean.allocationSize(value.`isCharging`)
+            FfiConverterOptionalBoolean.allocationSize(value.`isCharging`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`zoneLocked`)
     )
 
     override fun write(value: Location, buf: ByteBuffer) {
@@ -18901,6 +20930,7 @@ public object FfiConverterTypeLocation: FfiConverterRustBuffer<Location> {
             FfiConverterLong.write(value.`timestamp`, buf)
             FfiConverterOptionalUByte.write(value.`batteryLevel`, buf)
             FfiConverterOptionalBoolean.write(value.`isCharging`, buf)
+            FfiConverterOptionalBoolean.write(value.`zoneLocked`, buf)
     }
 }
 
@@ -19299,6 +21329,53 @@ public object FfiConverterTypeMembershipStatement: FfiConverterRustBuffer<Member
 
 
 /**
+ * The body of `PUT /api/v1/auth/mldsa-key` (post-quantum signatures):
+ * the account's ML-DSA-65 public key and the account statement's two
+ * signatures, by the account's signing key (Ed25519) and by the ML-DSA key,
+ * base64 (STANDARD) all three.
+ */
+data class MlDsaKeyPublication (
+    var `mldsaPublicKey`: kotlin.String
+    , 
+    var `pqKeysSignature`: kotlin.String
+    , 
+    var `pqKeysMldsaSignature`: kotlin.String
+    
+){
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMlDsaKeyPublication: FfiConverterRustBuffer<MlDsaKeyPublication> {
+    override fun read(buf: ByteBuffer): MlDsaKeyPublication {
+        return MlDsaKeyPublication(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MlDsaKeyPublication) = (
+            FfiConverterString.allocationSize(value.`mldsaPublicKey`) +
+            FfiConverterString.allocationSize(value.`pqKeysSignature`) +
+            FfiConverterString.allocationSize(value.`pqKeysMldsaSignature`)
+    )
+
+    override fun write(value: MlDsaKeyPublication, buf: ByteBuffer) {
+            FfiConverterString.write(value.`mldsaPublicKey`, buf)
+            FfiConverterString.write(value.`pqKeysSignature`, buf)
+            FfiConverterString.write(value.`pqKeysMldsaSignature`, buf)
+    }
+}
+
+
+
+/**
  * Static OAuth 2.0 configuration for a provider. The client looks up
  * the actual `client_id` at runtime via `client_id_env_key` so it can
  * differ between dev / staging / prod builds without changing this
@@ -19480,6 +21557,23 @@ data class PinRecord (
      * Unix timestamp (seconds) of the last user-approved key change, if any.
      */
     var `userApprovedChangeAt`: kotlin.Long?
+    , 
+    /**
+     * Hex-encoded ML-DSA-65 public key (3904 chars / 1952 bytes), pinned beside the two
+     * classical keys once the member's account statement verified under the pinned signing key
+     * (post-quantum signatures). None until then, and again after an approved classical key
+     * change: the new identity's key is pinned from its own statement. Absent in stores written
+     * before it, and dropped by builds that predate it.
+     */
+    var `mldsaPubkeyHex`: kotlin.String? = null 
+    , 
+    /**
+     * Hex-encoded X-Wing public key (2432 chars / 1216 bytes) that the same account statement
+     * named, which both its halves vouch for (the account's key statements): pinned and
+     * cleared with `mldsa_pubkey_hex`. A seal goes only to this key once it is pinned; the
+     * member's KEM statement (Ed25519 alone) vouches for a key only while none is.
+     */
+    var `kemPubkeyHex`: kotlin.String? = null 
     
 ){
     
@@ -19499,6 +21593,8 @@ public object FfiConverterTypePinRecord: FfiConverterRustBuffer<PinRecord> {
             FfiConverterLong.read(buf),
             FfiConverterLong.read(buf),
             FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -19507,7 +21603,9 @@ public object FfiConverterTypePinRecord: FfiConverterRustBuffer<PinRecord> {
             FfiConverterString.allocationSize(value.`signingPubkeyHex`) +
             FfiConverterLong.allocationSize(value.`firstPinnedAt`) +
             FfiConverterLong.allocationSize(value.`lastVerifiedAt`) +
-            FfiConverterOptionalLong.allocationSize(value.`userApprovedChangeAt`)
+            FfiConverterOptionalLong.allocationSize(value.`userApprovedChangeAt`) +
+            FfiConverterOptionalString.allocationSize(value.`mldsaPubkeyHex`) +
+            FfiConverterOptionalString.allocationSize(value.`kemPubkeyHex`)
     )
 
     override fun write(value: PinRecord, buf: ByteBuffer) {
@@ -19516,6 +21614,8 @@ public object FfiConverterTypePinRecord: FfiConverterRustBuffer<PinRecord> {
             FfiConverterLong.write(value.`firstPinnedAt`, buf)
             FfiConverterLong.write(value.`lastVerifiedAt`, buf)
             FfiConverterOptionalLong.write(value.`userApprovedChangeAt`, buf)
+            FfiConverterOptionalString.write(value.`mldsaPubkeyHex`, buf)
+            FfiConverterOptionalString.write(value.`kemPubkeyHex`, buf)
     }
 }
 
@@ -19934,6 +22034,21 @@ data class PublishablePersonalKey (
      * The account's pseudonym under exactly this key.
      */
     var `userPseudonym`: kotlin.String
+    , 
+    /**
+     * Post-quantum: the same key sealed to this account's own X-Wing key under
+     * `pingolin.personal_key_copy.xwing.v1`, and the account's signature over the seal (hex),
+     * to publish beside the wrap as `pq_wrap` / `pq_wrap_signature`. None without the root.
+     */
+    var `pqWrapHex`: kotlin.String? = null 
+    , 
+    var `pqWrapSignatureHex`: kotlin.String? = null 
+    , 
+    /**
+     * That signature's ML-DSA half, by the account's ML-DSA key over the same digest, to
+     * publish as `pq_wrap_signature_mldsa`. None without one.
+     */
+    var `pqWrapSignatureMldsaHex`: kotlin.String? = null 
     
 ){
     
@@ -19953,6 +22068,9 @@ public object FfiConverterTypePublishablePersonalKey: FfiConverterRustBuffer<Pub
             FfiConverterInt.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -19961,7 +22079,10 @@ public object FfiConverterTypePublishablePersonalKey: FfiConverterRustBuffer<Pub
             FfiConverterString.allocationSize(value.`ephemeralPublicKey`) +
             FfiConverterInt.allocationSize(value.`keyVersion`) +
             FfiConverterString.allocationSize(value.`wrapSignature`) +
-            FfiConverterString.allocationSize(value.`userPseudonym`)
+            FfiConverterString.allocationSize(value.`userPseudonym`) +
+            FfiConverterOptionalString.allocationSize(value.`pqWrapHex`) +
+            FfiConverterOptionalString.allocationSize(value.`pqWrapSignatureHex`) +
+            FfiConverterOptionalString.allocationSize(value.`pqWrapSignatureMldsaHex`)
     )
 
     override fun write(value: PublishablePersonalKey, buf: ByteBuffer) {
@@ -19970,6 +22091,9 @@ public object FfiConverterTypePublishablePersonalKey: FfiConverterRustBuffer<Pub
             FfiConverterInt.write(value.`keyVersion`, buf)
             FfiConverterString.write(value.`wrapSignature`, buf)
             FfiConverterString.write(value.`userPseudonym`, buf)
+            FfiConverterOptionalString.write(value.`pqWrapHex`, buf)
+            FfiConverterOptionalString.write(value.`pqWrapSignatureHex`, buf)
+            FfiConverterOptionalString.write(value.`pqWrapSignatureMldsaHex`, buf)
     }
 }
 
@@ -20450,12 +22574,6 @@ public object FfiConverterTypeSdkConfig: FfiConverterRustBuffer<SdkConfig> {
 
 
 
-/**
- * A recovered pre-reset private key, sealed for this app by the account portal.
- *
- * Both fields are base64 exactly as `GET /api/v1/auth/previous-identities`
- * returns them in `app_sealed_private_key`.
- */
 data class SealedPreviousIdentity (
     var `nonce`: kotlin.String
     , 
@@ -20655,6 +22773,12 @@ data class SignedCircleHead (
     var `headHex`: kotlin.String
     , 
     var `signatureHex`: kotlin.String
+    , 
+    /**
+     * The signature's ML-DSA half, hex, as served or as this device signed it; None from a
+     * signer that made none.
+     */
+    var `signatureMldsaHex`: kotlin.String? = null 
     
 ){
     
@@ -20671,17 +22795,20 @@ public object FfiConverterTypeSignedCircleHead: FfiConverterRustBuffer<SignedCir
         return SignedCircleHead(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: SignedCircleHead) = (
             FfiConverterString.allocationSize(value.`headHex`) +
-            FfiConverterString.allocationSize(value.`signatureHex`)
+            FfiConverterString.allocationSize(value.`signatureHex`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureMldsaHex`)
     )
 
     override fun write(value: SignedCircleHead, buf: ByteBuffer) {
             FfiConverterString.write(value.`headHex`, buf)
             FfiConverterString.write(value.`signatureHex`, buf)
+            FfiConverterOptionalString.write(value.`signatureMldsaHex`, buf)
     }
 }
 
@@ -20703,6 +22830,13 @@ data class SignedMembershipStatement (
     var `signatureHex`: kotlin.String
     , 
     var `statement`: MembershipStatement
+    , 
+    /**
+     * The ML-DSA half of the signature (3309 bytes), hex, by this account's ML-DSA key over
+     * the same digest; None without the root. Sent as the request's
+     * `statement_signature_mldsa`.
+     */
+    var `signatureMldsaHex`: kotlin.String? = null 
     
 ){
     
@@ -20720,19 +22854,22 @@ public object FfiConverterTypeSignedMembershipStatement: FfiConverterRustBuffer<
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterTypeMembershipStatement.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: SignedMembershipStatement) = (
             FfiConverterString.allocationSize(value.`statementHex`) +
             FfiConverterString.allocationSize(value.`signatureHex`) +
-            FfiConverterTypeMembershipStatement.allocationSize(value.`statement`)
+            FfiConverterTypeMembershipStatement.allocationSize(value.`statement`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureMldsaHex`)
     )
 
     override fun write(value: SignedMembershipStatement, buf: ByteBuffer) {
             FfiConverterString.write(value.`statementHex`, buf)
             FfiConverterString.write(value.`signatureHex`, buf)
             FfiConverterTypeMembershipStatement.write(value.`statement`, buf)
+            FfiConverterOptionalString.write(value.`signatureMldsaHex`, buf)
     }
 }
 
@@ -20746,6 +22883,12 @@ data class SignedRefreshRecord (
     var `recordHex`: kotlin.String
     , 
     var `signatureHex`: kotlin.String
+    , 
+    /**
+     * The signature's ML-DSA half, hex, as served or as this device signed it; None from a
+     * signer that made none.
+     */
+    var `signatureMldsaHex`: kotlin.String? = null 
     
 ){
     
@@ -20762,17 +22905,20 @@ public object FfiConverterTypeSignedRefreshRecord: FfiConverterRustBuffer<Signed
         return SignedRefreshRecord(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: SignedRefreshRecord) = (
             FfiConverterString.allocationSize(value.`recordHex`) +
-            FfiConverterString.allocationSize(value.`signatureHex`)
+            FfiConverterString.allocationSize(value.`signatureHex`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureMldsaHex`)
     )
 
     override fun write(value: SignedRefreshRecord, buf: ByteBuffer) {
             FfiConverterString.write(value.`recordHex`, buf)
             FfiConverterString.write(value.`signatureHex`, buf)
+            FfiConverterOptionalString.write(value.`signatureMldsaHex`, buf)
     }
 }
 
@@ -20857,6 +23003,14 @@ data class SrpLoginProof (
      * don't need it can ignore this field.
      */
     var `sessionKey`: kotlin.String
+    , 
+    /**
+     * The login key, from the same bcrypt output as `x` (`login_key_from_bcrypt`),
+     * sent in step 2 as `login_key` beside `client_proof`. A step 2 answer without
+     * `server_proof` means the server took this key and ran no SRP; it stands only
+     * when this key was sent.
+     */
+    var `loginKey`: kotlin.String? = null 
     
 ){
     
@@ -20883,19 +23037,22 @@ public object FfiConverterTypeSrpLoginProof: FfiConverterRustBuffer<SrpLoginProo
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: SrpLoginProof) = (
             FfiConverterString.allocationSize(value.`clientPublic`) +
             FfiConverterString.allocationSize(value.`clientProof`) +
-            FfiConverterString.allocationSize(value.`sessionKey`)
+            FfiConverterString.allocationSize(value.`sessionKey`) +
+            FfiConverterOptionalString.allocationSize(value.`loginKey`)
     )
 
     override fun write(value: SrpLoginProof, buf: ByteBuffer) {
             FfiConverterString.write(value.`clientPublic`, buf)
             FfiConverterString.write(value.`clientProof`, buf)
             FfiConverterString.write(value.`sessionKey`, buf)
+            FfiConverterOptionalString.write(value.`loginKey`, buf)
     }
 }
 
@@ -20991,6 +23148,14 @@ data class StoredKeyData (
      * emit empty `wrap_signature` strings.
      */
     var `signingPrivateKeyB64`: kotlin.String?
+    , 
+    /**
+     * The account's post-quantum root (base64, 32 bytes),
+     * derived from the master key at sign-in. `None` on
+     * installs predating it and on an app that does not store
+     * it yet: that device gets it at its next sign-in.
+     */
+    var `pqRootB64`: kotlin.String? = null 
     
 ){
     
@@ -21018,6 +23183,7 @@ public object FfiConverterTypeStoredKeyData: FfiConverterRustBuffer<StoredKeyDat
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -21025,7 +23191,8 @@ public object FfiConverterTypeStoredKeyData: FfiConverterRustBuffer<StoredKeyDat
             FfiConverterString.allocationSize(value.`privateKey`) +
             FfiConverterString.allocationSize(value.`circleKeysJson`) +
             FfiConverterOptionalString.allocationSize(value.`pinnedKeysJson`) +
-            FfiConverterOptionalString.allocationSize(value.`signingPrivateKeyB64`)
+            FfiConverterOptionalString.allocationSize(value.`signingPrivateKeyB64`) +
+            FfiConverterOptionalString.allocationSize(value.`pqRootB64`)
     )
 
     override fun write(value: StoredKeyData, buf: ByteBuffer) {
@@ -21033,6 +23200,7 @@ public object FfiConverterTypeStoredKeyData: FfiConverterRustBuffer<StoredKeyDat
             FfiConverterString.write(value.`circleKeysJson`, buf)
             FfiConverterOptionalString.write(value.`pinnedKeysJson`, buf)
             FfiConverterOptionalString.write(value.`signingPrivateKeyB64`, buf)
+            FfiConverterOptionalString.write(value.`pqRootB64`, buf)
     }
 }
 
@@ -21664,6 +23832,51 @@ public object FfiConverterTypeMembershipStatementKind: FfiConverterRustBuffer<Me
 
 
 
+/**
+ * What `pin_member_mldsa_key` did with a member's ML-DSA key (post-quantum signatures).
+ */
+
+enum class MlDsaPinState {
+    
+    /**
+     * No ML-DSA key was pinned for the member: this one is, beside their classical keys.
+     */
+    NEW_PINNING,
+    /**
+     * The key pinned for the member: nothing changes.
+     */
+    MATCHED,
+    /**
+     * Another key than the one pinned, under the same signing key: refused, and the pinned key
+     * stays. It cannot be legitimate (the key derives from the account's root, which changes
+     * only with the identity, and so with the classical keys).
+     */
+    CHANGED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMlDsaPinState: FfiConverterRustBuffer<MlDsaPinState> {
+    override fun read(buf: ByteBuffer) = try {
+        MlDsaPinState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: MlDsaPinState) = 4UL
+
+    override fun write(value: MlDsaPinState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -21827,6 +24040,111 @@ public object FfiConverterTypeOwnStatementSigner: FfiConverterRustBuffer<OwnStat
 
 
 /**
+ * What the device whose personal key IS the recorded one finds in the
+ * server's PUBLISHED copy (see `check_published_personal_copy`). Only
+ * `CannotOpen` and `Unsigned` may lead to a republish or a signature,
+ * and never of a key taken on trust.
+ * Retiring classical wraps for the personal copy: what to send so that one of
+ * this account's own personal copies, the stored one or a retired one as served, loses its
+ * classical wrap (`POST /api/v1/users/me/self-key/seal-alone`, the copy named by its wrap's
+ * sha256). `Drop`: its seal opens to the key its wrap opens to and carries this account's own
+ * signature, so nothing goes with the request. `Seal`: it has no seal and its wrap carries this
+ * account's own signature, so the key was sealed here to this account's X-Wing key, opened again
+ * to check, and goes with the request. `Keep`: anything else (no root or signing key, a wrap
+ * that does not open with the current identity, a seal of another key or not ours, half a seal,
+ * a key this account never signed).
+ */
+sealed class PersonalCopySealAlonePlan {
+    
+    object Keep : PersonalCopySealAlonePlan()
+    
+    
+    object Drop : PersonalCopySealAlonePlan()
+    
+    
+    data class Seal(
+        val `pqWrapHex`: kotlin.String, 
+        val `pqWrapSignatureHex`: kotlin.String, 
+        val `pqWrapSignatureMldsaHex`: kotlin.String?) : PersonalCopySealAlonePlan()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePersonalCopySealAlonePlan : FfiConverterRustBuffer<PersonalCopySealAlonePlan>{
+    override fun read(buf: ByteBuffer): PersonalCopySealAlonePlan {
+        return when(buf.getInt()) {
+            1 -> PersonalCopySealAlonePlan.Keep
+            2 -> PersonalCopySealAlonePlan.Drop
+            3 -> PersonalCopySealAlonePlan.Seal(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PersonalCopySealAlonePlan) = when(value) {
+        is PersonalCopySealAlonePlan.Keep -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PersonalCopySealAlonePlan.Drop -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PersonalCopySealAlonePlan.Seal -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`pqWrapHex`)
+                + FfiConverterString.allocationSize(value.`pqWrapSignatureHex`)
+                + FfiConverterOptionalString.allocationSize(value.`pqWrapSignatureMldsaHex`)
+            )
+        }
+    }
+
+    override fun write(value: PersonalCopySealAlonePlan, buf: ByteBuffer) {
+        when(value) {
+            is PersonalCopySealAlonePlan.Keep -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PersonalCopySealAlonePlan.Drop -> {
+                buf.putInt(2)
+                Unit
+            }
+            is PersonalCopySealAlonePlan.Seal -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`pqWrapHex`, buf)
+                FfiConverterString.write(value.`pqWrapSignatureHex`, buf)
+                FfiConverterOptionalString.write(value.`pqWrapSignatureMldsaHex`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * Whether this device should adopt the server's copy of the account's
  * personal key and, if not, why not: the FIRST check that fails, in this
  * order: malformed input, nothing recorded, (a) a copy in use here
@@ -21972,12 +24290,6 @@ public object FfiConverterTypePinState: FfiConverterRustBuffer<PinState> {
 
 
 
-/**
- * What the device whose personal key IS the recorded one finds in the
- * server's PUBLISHED copy (see `check_published_personal_copy`). Only
- * `CannotOpen` and `Unsigned` may lead to a republish or a signature,
- * and never of a key taken on trust.
- */
 
 enum class PublishedCopyStatus {
     
@@ -23726,6 +26038,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeApproximatedLocation: FfiConverterRustBuffer<ApproximatedLocation?> {
     override fun read(buf: ByteBuffer): ApproximatedLocation? {
         if (buf.get().toInt() == 0) {
@@ -23812,6 +26156,38 @@ public object FfiConverterOptionalTypeCircleHead: FfiConverterRustBuffer<CircleH
         } else {
             buf.put(1)
             FfiConverterTypeCircleHead.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeCircleKeySeal: FfiConverterRustBuffer<CircleKeySeal?> {
+    override fun read(buf: ByteBuffer): CircleKeySeal? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCircleKeySeal.read(buf)
+    }
+
+    override fun allocationSize(value: CircleKeySeal?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCircleKeySeal.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CircleKeySeal?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCircleKeySeal.write(value, buf)
         }
     }
 }
@@ -25068,6 +27444,22 @@ public object FfiConverterMapStringSequenceString: FfiConverterRustBuffer<Map<ko
     
 
         /**
+         * The login key, standard base64 of BLAKE3 derive_key("pingolin.login_key.v1", the bcrypt
+         * output as UTF-8), for a client that runs bcrypt itself (both Android apps). The same
+         * bcrypt output its SRP `x` starts from; the account site derives the same
+         * (auth account/src/lib/srp.ts loginKeyFromBcrypt).
+         */ fun `loginKeyFromBcrypt`(`bcryptOutput`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_func_login_key_from_bcrypt(
+    
+        FfiConverterString.lower(`bcryptOutput`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Open a sealed backup, returning the payload JSON to hand to the ordinary
          * restore path.
          */
@@ -25077,6 +27469,22 @@ public object FfiConverterMapStringSequenceString: FfiConverterRustBuffer<Map<ko
     UniffiLib.uniffi_pingolin_mobile_fn_func_open_backup_file(
     
         FfiConverterString.lower(`text`),FfiConverterString.lower(`passphrase`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * A push sealed to this install's X-Wing push key (`sealed_xwing`, standard base64), opened
+         * with its seed: the sealed JSON object's text. `DecryptionFailed` when it does not open (a seal
+         * for another install, or a damaged one).
+         */
+    @Throws(MobileException::class) fun `openSealedPush`(`seedBase64`: kotlin.String, `sealedBase64`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_func_open_sealed_push(
+    
+        FfiConverterString.lower(`seedBase64`),FfiConverterString.lower(`sealedBase64`),_status)
 }
     )
     }
@@ -25096,6 +27504,21 @@ public object FfiConverterMapStringSequenceString: FfiConverterRustBuffer<Map<ko
     UniffiLib.uniffi_pingolin_mobile_fn_func_provider_specs(
     
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * The X-Wing public key (standard base64, 1216 bytes) of an install's push key, from its
+         * 32-byte seed (standard base64): the device registration's `device_kem_public_key`.
+         */
+    @Throws(MobileException::class) fun `pushKemPublicKey`(`seedBase64`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_func_push_kem_public_key(
+    
+        FfiConverterString.lower(`seedBase64`),_status)
 }
     )
     }

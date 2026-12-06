@@ -36,7 +36,7 @@ class ScreenReaderNamesTest {
         val settings = File(layouts, "fragment_settings.xml").readText()
         val switches = Regex("""<com\.google\.android\.material\.materialswitch\.MaterialSwitch\s+android:id="@\+id/(\w+)"""")
             .findAll(settings).map { it.groupValues[1] }.toList()
-        assertEquals(9, switches.size)
+        assertEquals(8, switches.size)
         assertEquals(emptyList<String>(), switches.filterNot { settings.contains("android:labelFor=\"@id/$it\"") })
     }
 

@@ -76,8 +76,9 @@ class SigningKeyUnlockTest {
     private fun step2(
         signing: EncryptedBlobResponse? = blob("signing"),
         sharingPublic: String? = identity,
+        serverProof: String? = "M2",
     ) = Response.success(ApiResponse(success = true, data = ReauthStep2Response(
-        reauthToken = "reauth", serverProof = "M2",
+        reauthToken = "reauth", serverProof = serverProof,
         kdfParams = KdfParamsResponse(salt = "kdf", memoryKib = 65536, iterations = 3, parallelism = 1),
         encryptedKeys = if (signing != null) EncryptedKeysResponse(blob("master"), blob("sharing"), signing) else withoutSigningBlob(),
         sharingPublicKey = sharingPublic, signingPublicKey = b64(3),
@@ -126,11 +127,11 @@ class SigningKeyUnlockTest {
             boundaryRepository = mockk(relaxed = true),
             monitoringManager = mockk(relaxed = true),
             hiddenDestinations = mockk(relaxed = true),
-            geocodeTokenManager = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
             retainedTrust = mockk(relaxed = true),
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
+            avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
         )
         repository.srpSessions = { srp }
     }
@@ -170,6 +171,40 @@ class SigningKeyUnlockTest {
         // The proof is made against the address step 1 names, not the one remembered.
         verify { srp.step1("current@x.test", any(), null) }
         assertTrue("the password is wiped", chars.all { it == '\u0000' })
+    }
+
+    @Test
+    fun `an unlock publishes the X-Wing key and then the ML-DSA key, which waits for the first`() = runTest {
+        val me = "0e000000-0000-4000-8000-0000000000e1"
+        every { sessionManager.getUserId() } returns me
+        every { cryptoManager.accountKemKeyPublication(me) } returns uniffi.pingolin_mobile.KemKeyPublication("kem", "kem-sig")
+        every { cryptoManager.accountMldsaKeyPublication(me) } returns
+            uniffi.pingolin_mobile.MlDsaKeyPublication("mldsa", "ed-sig", "mldsa-sig")
+        coEvery { authApi.publishKemKey(any()) } returns Response.success(Unit)
+        coEvery { authApi.publishMldsaKey(any()) } returns Response.success(Unit)
+
+        assertEquals(InPlaceUnlock.UNLOCKED, unlock().first)
+
+        coVerify(ordering = io.mockk.Ordering.ORDERED) {
+            authApi.publishKemKey(com.pingolin.track.data.remote.dto.KemKeyRequest("kem", "kem-sig"))
+            authApi.publishMldsaKey(com.pingolin.track.data.remote.dto.MldsaKeyRequest("mldsa", "ed-sig", "mldsa-sig"))
+        }
+    }
+
+    @Test
+    fun `a refused X-Wing key keeps the ML-DSA key back, and an SDK failure is not a failed unlock`() = runTest {
+        val me = "0e000000-0000-4000-8000-0000000000e1"
+        every { sessionManager.getUserId() } returns me
+        every { cryptoManager.accountKemKeyPublication(me) } returns uniffi.pingolin_mobile.KemKeyPublication("kem", "kem-sig")
+        coEvery { authApi.publishKemKey(any()) } returns Response.error(409, "{}".toResponseBody(null))
+
+        assertEquals(InPlaceUnlock.UNLOCKED, unlock().first)
+        coVerify(exactly = 0) { authApi.publishMldsaKey(any()) }
+
+        coEvery { authApi.publishKemKey(any()) } returns Response.success(Unit)
+        every { cryptoManager.accountMldsaKeyPublication(me) } throws MobileException.KeyNotFound("post-quantum root")
+        assertEquals(InPlaceUnlock.UNLOCKED, unlock().first)
+        coVerify(exactly = 0) { authApi.publishMldsaKey(any()) }
     }
 
     @Test
@@ -303,6 +338,74 @@ class SigningKeyUnlockTest {
         assertEquals("Couldn't sign in. Please try again.", (result as LoginResult.Error).message)
         verify(exactly = 0) { cryptoManager.decryptWithPassword(any(), any(), any()) }
         verify(exactly = 0) { sessionManager.saveTokenPair(any(), any()) }
+    }
+
+    private fun twoStepAnswer(serverProof: String?) = Response.success(ApiResponse(success = true, data =
+        com.pingolin.track.data.remote.dto.SrpStep2Response(
+            serverProof = serverProof, user = null, kdfParams = null, encryptedKeys = null,
+            sharingPublicKey = null, signingPublicKey = null, accessToken = null, refreshToken = null,
+            requires2fa = true, twoFactorToken = "tf", availableMethods = listOf("totp"), preferredMethod = null,
+        ), error = null))
+
+    /**
+     * The login key goes beside the proof, and an answer without a server proof (the server took
+     * the key and ran no SRP) stands only after a key was sent. The two-step answer shows the proof
+     * check was passed.
+     */
+    @Test
+    fun `a sign-in sends its login key, and an answer without a server proof stands only after one`() = runTest {
+        every { srp.step2(any(), any()) } returns SrpStep2Result(clientPublic = "A", clientProof = "M1", loginKey = "LK")
+        coEvery { authApi.srpStep1(any()) } returns step1()
+        val sent = io.mockk.slot<com.pingolin.track.data.remote.dto.SrpStep2Request>()
+        coEvery { authApi.srpStep2(capture(sent)) } returns twoStepAnswer(serverProof = null)
+        every { rateLimiter.checkAttempt(any()) } returns com.pingolin.track.util.RateLimitResult.Allowed
+
+        val result = repository.loginSrp("dana@x.test", "correct horse".toCharArray())
+
+        assertEquals("LK", sent.captured.loginKey)
+        assertTrue(result is LoginResult.Requires2FA)
+        verify(exactly = 0) { srp.step3(any()) }
+    }
+
+    @Test
+    fun `an answer without a server proof after no login key was sent is a failed proof`() = runTest {
+        coEvery { authApi.srpStep1(any()) } returns step1()
+        val sent = io.mockk.slot<com.pingolin.track.data.remote.dto.SrpStep2Request>()
+        coEvery { authApi.srpStep2(capture(sent)) } returns twoStepAnswer(serverProof = null)
+        every { rateLimiter.checkAttempt(any()) } returns com.pingolin.track.util.RateLimitResult.Allowed
+
+        val result = repository.loginSrp("dana@x.test", "correct horse".toCharArray())
+
+        assertEquals(null, sent.captured.loginKey)
+        assertEquals("Couldn't sign in. Please try again.", (result as LoginResult.Error).message)
+        verify(exactly = 0) { sessionManager.saveTokenPair(any(), any()) }
+    }
+
+    /**
+     * The in-place unlock sends its login key with re-auth step 2, and an answer
+     * without M2 (the key proved the password) stands only after a key was sent.
+     */
+    @Test
+    fun `the in-place unlock sends its login key, and an answer without M2 stands only after one`() = runTest {
+        every { srp.step2(any(), any()) } returns SrpStep2Result(clientPublic = "A", clientProof = "M1", loginKey = "LK")
+        val sent = io.mockk.slot<com.pingolin.track.data.remote.dto.SrpStep2Request>()
+        coEvery { authApi.reauthStep2(capture(sent)) } returns step2(serverProof = null)
+
+        val (outcome, _) = unlock()
+
+        assertEquals("LK", sent.captured.loginKey)
+        assertEquals(InPlaceUnlock.UNLOCKED, outcome)
+        verify(exactly = 0) { srp.step3(any()) }
+    }
+
+    @Test
+    fun `an unlock answered without M2 after no login key was sent opens nothing`() = runTest {
+        coEvery { authApi.reauthStep2(any()) } returns step2(serverProof = null)
+
+        val (outcome, _) = unlock()
+
+        assertEquals(InPlaceUnlock.FAILED, outcome)
+        verify(exactly = 0) { cryptoManager.importSigningPrivateKey(any()) }
     }
 
     /** The account-deletion re-auth checks the server's proof too. */

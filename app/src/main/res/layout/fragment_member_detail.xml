@@ -31,12 +31,74 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:id="@+id/tvDisplayName"
+            <!-- Their picture or initials, decoration beside the name. -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceHeadline5"
-                tools:text="Alice Smith" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvMemberPhoto"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:background="@drawable/bg_member_avatar"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:textColor="#1C1C1E"
+                    tools:text="AS" />
+
+                <TextView
+                    android:id="@+id/tvDisplayName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:textAppearance="?attr/textAppearanceHeadline5"
+                    tools:text="Alice Smith" />
+
+            </LinearLayout>
+
+            <!-- For another member only: this account's own choice, on this phone. -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchHidePhoto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="@string/photo_hide"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <!-- For another member only (ReportDialog): them, and their photo while they have one. -->
+            <LinearLayout
+                android:id="@+id/layoutReport"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnReportMember"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/report_title" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnReportPhoto"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/report_photo"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"

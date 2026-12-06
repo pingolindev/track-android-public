@@ -241,6 +241,51 @@ class MapViewModelTest {
         collecting.cancel()
     }
 
+    /**
+     * History leaves this phone out of the member list, and going live must put it
+     * back straight away, not at whatever next changes the list. The markers stay
+     * as they were while history is open, so a "2" drawn for this phone and someone
+     * beside it is still on screen when history closes; tapping it fans out the
+     * members this list holds there, and with only one of them it opened nothing
+     * until the map was left and opened again.
+     */
+    @Test
+    fun `going back to live puts this phone back in the member list at once`() = runTest {
+        val other = "b1b2c3d4-0000-4000-8000-00000000000b"
+        fun row(userId: String) = LocationEntity(
+            circleId = "self", userId = userId, deviceId = "d-$userId", latitude = 0.0, longitude = 0.0,
+            altitude = null, speed = null, heading = null, accuracy = null, batteryLevel = null, timestamp = 1, isSynced = true,
+        )
+        val self = kotlinx.coroutines.flow.MutableStateFlow<LocationRepository.SelfPosition?>(
+            LocationRepository.SelfPosition(0.0, 0.0, null, null, null, null, 5_000),
+        )
+        every { sessionManager.getUserId() } returns me
+        every { locationRepository.selfLocation } returns self
+        every { locationRepository.observeLatestLocationsByCircle(any()) } returns flowOf(listOf(row(other)))
+        stubHistoryFetch(truncated = false)
+        viewModel.viewModelScope.cancel()
+        viewModel = MapViewModel(
+            locationRepository, circleRepository, placeRepository, destinationRepository, geocodingRepository,
+            sessionManager, privacySettingDao, hiddenDestinations, battery,
+        )
+        viewModel.historyComputeDispatcher = testDispatcher
+
+        val collecting = backgroundScope.launch { viewModel.memberLocations.collect {} }
+        advanceUntilIdle()
+        assertEquals(listOf(other, me), viewModel.memberLocations.value.map { it.userId })
+
+        viewModel.setTimeRangeMode(TimeRangeMode.HOURS_24)
+        // This phone sends its next position while history is open.
+        self.value = LocationRepository.SelfPosition(0.0, 0.0, null, null, null, null, 6_000)
+        advanceUntilIdle()
+
+        viewModel.setTimeRangeMode(TimeRangeMode.LIVE)
+        runCurrent()
+
+        assertEquals(listOf(other, me), viewModel.memberLocations.value.map { it.userId })
+        collecting.cancel()
+    }
+
     @Test
     fun `a member who switched sharing off or paused it has no marker, until the pause ends`() = runTest {
         // The circle sees why, in the member list and card; a frozen marker would

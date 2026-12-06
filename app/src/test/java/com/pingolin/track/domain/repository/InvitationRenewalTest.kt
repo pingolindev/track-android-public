@@ -30,12 +30,14 @@ import io.mockk.clearAllMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -164,6 +166,64 @@ class InvitationRenewalTest {
         assertEquals("c-${sharing("dan-new")}", sent.captured.encryptedCircleKey?.ciphertext)
         assertTrue(h.repository.inviteRenewalQuestions.value.isEmpty())
         assertTrue(h.approvals.renewalAsked("c-1", "inv-dan"))
+    }
+
+    @Test
+    fun `a renewal's new wrap goes sealed to the X-Wing key the directory lists for the account asked about, under the keys shown`() = runTest {
+        val h = harness()
+        h.repository.pqSealWritersEnabled = { true }
+        h.madeHereAndReported()
+        h.directorySays()
+        h.repository.askAboutRenewals("c-1")
+        val question = h.repository.inviteRenewalQuestions.value.single()
+        // The directory lists dan's X-Wing key and its statement too.
+        coEvery { h.tracksApi.lookupPublicKey("dan@x.test") } returns Response.success(ApiResponse(success = true, data =
+            UserPublicKeyResponse("dan@x.test", sharing("dan-new"), dan, signing("dan-new"), kemPublicKey = "kem-dan", kemKeySignature = "kem-sig-dan"), error = null))
+        val sent = h.renewalTaken()
+
+        assertTrue(h.repository.renewInvitation(question).isSuccess)
+
+        assertEquals("c-${sharing("dan-new")}", sent.captured.encryptedCircleKey?.ciphertext)
+        assertEquals("seal-$dan", sent.captured.pqWrap)
+        assertEquals("seal-sig-$dan", sent.captured.pqWrapSignature)
+        verify {
+            h.cryptoManager.sealCircleKeyForMember(
+                "c-1", h.heldKeyVersion, "me", dan, "pingolin.sig.v1.circle_member_wrap", sharing("dan-new"), signing("dan-new"), "kem-dan", "kem-sig-dan",
+            )
+        }
+    }
+
+    @Test
+    fun `a renewal goes without a seal when the directory lists no X-Wing key`() = runTest {
+        val h = harness()
+        h.repository.pqSealWritersEnabled = { true }
+        h.madeHereAndReported()
+        h.directorySays()
+        h.repository.askAboutRenewals("c-1")
+        val question = h.repository.inviteRenewalQuestions.value.single()
+        val sent = h.renewalTaken()
+
+        assertTrue(h.repository.renewInvitation(question).isSuccess)
+
+        assertEquals("c-${sharing("dan-new")}", sent.captured.encryptedCircleKey?.ciphertext)
+        assertNull(sent.captured.pqWrap)
+        assertNull(sent.captured.pqWrapSignature)
+    }
+
+    @Test
+    fun `with writers off a renewal asks for no X-Wing key and carries no seal`() = runTest {
+        val h = harness()
+        h.repository.pqSealWritersEnabled = { false }
+        h.madeHereAndReported()
+        h.directorySays()
+        h.repository.askAboutRenewals("c-1")
+        val question = h.repository.inviteRenewalQuestions.value.single()
+        val sent = h.renewalTaken()
+
+        assertTrue(h.repository.renewInvitation(question).isSuccess)
+
+        assertNull(sent.captured.pqWrap)
+        verify(exactly = 0) { h.cryptoManager.sealCircleKeyForMember(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

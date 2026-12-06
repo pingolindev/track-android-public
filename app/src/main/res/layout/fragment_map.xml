@@ -77,6 +77,31 @@
 
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- The sign: who can see this account's location now, and a tap shows who
+             and what they see (WhoCanSeeYouSheet). Lit while anyone gets it, grey while paused, amber while
+             the phone can't send, outlined with nobody else. Placed by TopLeftStack, right under the circle
+             selector. 48dp to touch, 36dp drawn (the button's insets). Hidden until the first read. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnWhoCanSee"
+            style="@style/Widget.Material3.Button.UnelevatedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="72dp"
+            android:minHeight="48dp"
+            android:insetTop="6dp"
+            android:insetBottom="6dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="14dp"
+            android:textAllCaps="false"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:cornerRadius="18dp"
+            app:iconPadding="8dp"
+            app:iconSize="16dp" />
+
         <!-- Standing disclosure for an account somebody else set up and still
              holds the password to. Sits with the map chrome rather than in
              settings, because the person who needs it is the one who does not

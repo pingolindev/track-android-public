@@ -19,7 +19,6 @@
     <string name="auth_sign_in_to_continue">続行するにはサインインしてください</string>
     <string name="auth_password_to_carry_on">続けるにはパスワードを入力してください</string>
     <string name="auth_no_account_sign_up">アカウントをお持ちでないですか？新規登録</string>
-    <string name="auth_invalid_verification_link">確認リンクが無効です</string>
     <string name="auth_verify_email_cd">メールアドレスの確認</string>
     <string name="auth_verify_email_title">メールアドレスを確認してください</string>
     <string name="auth_verify_email_body">確認用のリンクをメールでお送りしました。受信トレイを確認し、リンクをタップしてアカウントを確認してください。</string>
@@ -155,16 +154,9 @@
     <string name="safety_rules_title">アラートルール</string>
     <string name="safety_rules_tab_alerts">アラート</string>
     <string name="safety_rules_tab_history">履歴</string>
-    <string name="geocoding_title">ジオコーディング</string>
     <string name="geocoding_download">ダウンロード</string>
     <string name="geocoding_delete">削除</string>
     <string name="geocoding_downloaded">ダウンロード済み</string>
-    <string name="geocoding_privacy_note">住所の検索はすべてお使いのデバイス上で行われます</string>
-    <string name="geocoding_privacy_note_server">住所の検索内容は当社のサーバーに送信されます</string>
-    <string name="geocoding_server_title">サーバー側のジオコーダー</string>
-    <string name="geocoding_server_description">検索内容と調べる座標を、アカウント情報を付けずに当社のサーバーへ送信します。オフの場合、検索にはこのスマートフォンにダウンロードした地図データを使います。</string>
-    <string name="geocoding_server_info_content_description">サーバー側のジオコーダーについて</string>
-    <string name="premium_badge">プレミアム</string>
     <string name="map_refresh_status_updating">更新中…</string>
     <string name="map_refresh_status_offline">Pingolinに接続できません。最後に確認された位置を表示しています</string>
     <string name="map_fab_label_quick_checkin">クイックチェックイン</string>
@@ -401,6 +393,7 @@
     <string name="settings_logout">サインアウト</string>
     <string name="settings_about">このアプリについて</string>
     <string name="settings_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_us_privacy_notice">米国向けプライバシー通知</string>
     <string name="settings_terms">利用規約</string>
     <string name="settings_opens_in_browser">ブラウザで開きます</string>
     <string name="settings_contact_support">サポートに問い合わせ</string>
@@ -658,6 +651,18 @@
     <string name="under_review_title">アカウントを審査中です</string>
     <string name="under_review_body">アカウント申請は管理者が一つずつ確認します。承認されたらメールでお知らせします。</string>
     <string name="under_review_signed_in_as">%1$sでサインイン中</string>
+    <string name="parent_needed_title">このアカウントには保護者の承認が必要です</string>
+    <string name="parent_ask">保護者に頼む</string>
+    <string name="parent_email_hint">保護者のメールアドレス</string>
+    <string name="parent_sent">送信しました。</string>
+    <string name="parent_have_code">コードを持っています</string>
+    <string name="parent_code_hint">コード</string>
+    <string name="parent_code_invalid">このコードは使えませんでした。</string>
+    <string name="parent_what_happens">あなたの位置情報はどうなるか</string>
+    <string name="parent_try_again">しばらくしてからもう一度お試しください。</string>
+    <string name="parent_approved_by">承認者: %1$s</string>
+    <string name="parent_grown_up">18歳になりました</string>
+    <string name="parent_grown_up_confirm">利用規約にはご自身で同意していただきます。</string>
     <string name="not_approved_title">申請は承認されませんでした</string>
     <string name="not_approved_body">このアカウントはTrackでは使用できません。決定の30日後に、アカウントと申請を削除します。</string>
     <string name="not_approved_need_help">お困りですか？</string>
@@ -677,6 +682,8 @@
         <item quantity="other">%d件の招待があります</item>
     </plurals>
     <string name="invite_history_warning">相手は、このサークルのこれまでの位置履歴も見ることができます。無料のサークルでは2日分、プレミアムでは最長1年分です。</string>
+    <string name="invite_share_past">このサークルのこれまでの位置も見せる</string>
+    <string name="invite_history_from_join">相手は、参加した時点からこのサークルの位置を見ることができます。</string>
     <string name="guardian_map_line">保護者が位置情報と履歴を閲覧できます</string>
     <string name="sync_error_sign_in_again">同期エラーです。もう一度サインインしてください。</string>
     <string name="guardian_detail_title">このアカウントは保護者が作成しました</string>
@@ -689,7 +696,7 @@
     <string name="privacy_share_realtime_title">リアルタイムの位置情報を共有</string>
     <string name="privacy_share_realtime_body">オフにすると、Trackはこのサークルにあなたの位置情報を送らなくなります。位置履歴もオフにしていない限り、メンバーには最後に共有した位置が表示されたままになることがあります。</string>
     <string name="privacy_share_history_title">位置履歴を共有</string>
-    <string name="privacy_share_history_body">オフにすると、メンバーにはあなたの現在地だけが表示されます。Trackは引き続き履歴を保存しており、再びオンにすると、オフにしていた期間も含めて履歴がすべて表示されます。</string>
+    <string name="privacy_share_history_body">オフにすると、メンバーにはあなたの現在地だけが表示されます。Trackは引き続き履歴を保存しており、オンにすると、オフにしていた期間も含めて履歴がすべて表示されます。</string>
     <string name="privacy_low_battery_alerts_title">自分のバッテリー残量低下のアラートを許可</string>
     <string name="privacy_low_battery_alerts_body">バッテリー残量をこのサークルに送信し、残量が少なくなったときにメンバーがアラートを受け取れるようにします</string>
     <string name="privacy_low_battery_needs_alerts">これを使うには「自分に関するアラートを許可」をオンにしてください</string>
@@ -868,4 +875,122 @@
     <string name="push_needed_install">ntfy をインストール</string>
     <string name="push_needed_settings">プッシュ設定</string>
     <string name="push_needed_later">後で</string>
+    <string name="photo_title">写真</string>
+    <string name="photo_choose">写真を選択</string>
+    <string name="photo_remove">写真を削除</string>
+    <string name="photo_hint">サークルのメンバーに表示されます。</string>
+    <string name="photo_remove_title">写真を削除しますか？</string>
+    <string name="photo_remove_body">ほかの人にはイニシャルが表示されます。</string>
+    <string name="photo_crop_title">写真を切り抜く</string>
+    <string name="photo_crop_hint">ドラッグで移動、ピンチで拡大・縮小できます。</string>
+    <string name="photo_unusable">この写真は使用できません。</string>
+    <string name="photo_too_large">50MB未満の写真を選んでください。</string>
+    <string name="photo_not_saved">写真を保存できませんでした。</string>
+    <string name="photo_not_removed">写真を削除できませんでした。</string>
+    <string name="photo_hide">写真を非表示</string>
+    <string name="save">保存</string>
+
+    <!-- Privacy zones: while the person is in one, every circle sees them at its center. -->
+    <string name="privacy_zones_title">プライバシーゾーン</string>
+    <string name="privacy_zones_summary">ゾーンの中にいる間、サークルにはゾーンの中心にいるように表示されます。</string>
+    <string name="privacy_zones_empty">プライバシーゾーンはまだありません。</string>
+    <string name="privacy_zones_add">ゾーンを追加</string>
+    <string name="privacy_zones_full">プライバシーゾーンは20個まで作れます。</string>
+    <string name="privacy_zones_not_loaded">ゾーンをまだ読み込めていません。もう一度お試しください。</string>
+    <string name="privacy_zone_unnamed">プライバシーゾーン</string>
+    <string name="privacy_zone_new_title">新しいプライバシーゾーン</string>
+    <string name="privacy_zone_edit_title">プライバシーゾーンを編集</string>
+    <string name="privacy_zone_hint">このゾーンの中にいる間、サークルにはゾーンの中心にいるように表示されます。</string>
+    <string name="privacy_zone_name_hint">名前（あなただけに表示）</string>
+    <string name="privacy_zone_size">大きさ: %1$s</string>
+    <string name="privacy_zone_size_label">大きさ</string>
+    <string name="privacy_zone_use_current_location">現在地を使う</string>
+    <string name="privacy_zone_location_unavailable">現在地を取得できません。</string>
+    <string name="privacy_zone_save">保存</string>
+    <string name="privacy_zone_delete">ゾーンを削除</string>
+    <string name="privacy_zone_delete_confirm">このプライバシーゾーンを削除しますか？</string>
+    <string name="privacy_zone_delete_action">削除</string>
+    <string name="privacy_zone_save_failed">ゾーンを保存できませんでした。もう一度お試しください。</string>
+    <string name="map_make_privacy_zone">ここにプライバシーゾーンを作る</string>
+    <!-- The map's sign (who can see you) -->
+    <string name="sign_paused">一時停止中</string>
+    <string name="sign_not_sending">送信できません</string>
+    <string name="sign_only_you">自分だけ</string>
+    <string name="sign_cd_paused">すべてのサークルで共有を一時停止中です。見られる人を表示します。</string>
+    <string name="sign_cd_not_sending">Trackが位置情報を送信できません。見られる人を表示します。</string>
+    <string name="sign_cd_only_you">位置情報を見られるのは自分だけです。詳しく表示します。</string>
+    <string name="sign_sheet_title">あなたを見られる人</string>
+    <string name="sign_sheet_paused">すべてのサークルで共有を一時停止中です。</string>
+    <string name="sign_sheet_not_sending">Trackは今、位置情報を送信できません。サークルには最後の位置が表示されます。</string>
+    <string name="sign_sheet_only_you">ほかの人にはあなたの位置情報は表示されません。</string>
+    <string name="sign_sheet_zone_named">%1$sの中にいます。サークルにはその中心が表示されます。</string>
+    <string name="sign_sheet_zone_unnamed">プライバシーゾーンの中にいます。サークルにはその中心が表示されます。</string>
+    <string name="sign_chip_exact">正確</string>
+    <string name="sign_chip_approximate">おおよそ</string>
+    <string name="sign_chip_paused">一時停止中</string>
+    <string name="sign_row_now">今いる場所</string>
+    <string name="sign_row_paused">一時停止中は新しい位置情報なし</string>
+    <string name="sign_row_history">これまでにいた場所</string>
+    <string name="sign_row_no_history">これまでにいた場所は表示されません</string>
+    <string name="sign_row_alerts">あなたについてのアラートを設定できます</string>
+    <string name="sign_row_no_alerts">あなたについてのアラートは設定できません</string>
+    <string name="sign_privacy_settings">プライバシー設定</string>
+    <plurals name="sign_count">
+        <item quantity="other">%d人に表示中</item>
+    </plurals>
+    <plurals name="sign_cd_sharing">
+        <item quantity="other">%d人があなたの位置情報を見られます。相手を表示します。</item>
+    </plurals>
+    <plurals name="sign_cd_zone">
+        <item quantity="other">%d人にプライバシーゾーンの中心が表示されています。相手を表示します。</item>
+    </plurals>
+    <plurals name="sign_sheet_sharing">
+        <item quantity="other">%d人に今いる場所が表示されています。</item>
+    </plurals>
+    <plurals name="sign_row_roughly">
+        <item quantity="other">おおよその場所（半径%dマイル以内）</item>
+    </plurals>
+
+    <!-- Reports and the invitation's Block (UK Online Safety Act) -->
+    <string name="report_title">報告</string>
+    <string name="report_photo">プロフィール写真を報告</string>
+    <string name="report_whats_wrong">どのような問題ですか？</string>
+    <string name="report_category_bullying">いじめや嫌がらせ</string>
+    <string name="report_category_threat">脅迫や暴力</string>
+    <string name="report_category_sexual">性的なコンテンツ</string>
+    <string name="report_category_hate">ヘイト</string>
+    <string name="report_category_self_harm">自傷行為や自殺</string>
+    <string name="report_category_eating_disorder">摂食障害</string>
+    <string name="report_category_stranger">この人を知りません</string>
+    <string name="report_category_other">その他</string>
+    <string name="report_support_line">信頼できる人に相談してください。英国では、Childline（0800 1111、無料）に電話するか、childline.org.uk をご覧ください。</string>
+    <string name="report_details_hint">ほかに伝えたいことはありますか？（任意）</string>
+    <string name="report_copy_name">この名前のコピーを送信</string>
+    <string name="report_copy_message">このメッセージのコピーを送信</string>
+    <string name="report_copy_place">この場所の名前のコピーを送信</string>
+    <string name="report_copy_picture">この写真のコピーを送信</string>
+    <string name="report_copy_invitation">この招待のコピーを送信</string>
+    <string name="report_copy_hint">報告の確認のため、Pingolin がこれを見ます。</string>
+    <string name="report_send">送信</string>
+    <string name="report_sent">送信しました。参照番号は %1$s です。5 営業日以内の判断を目指しています。</string>
+    <string name="report_too_many">現在、報告が多すぎます。しばらくしてからもう一度お試しください。</string>
+    <string name="report_failed">報告を送信できませんでした。もう一度お試しください。</string>
+    <string name="invite_join_means">このサークルの全員にあなたの居場所が表示されます。履歴は、オンにした場合にのみ共有されます。</string>
+    <string name="invite_block_title">%1$s さんをブロックしますか？</string>
+    <string name="invite_block_title_unknown">この人をブロックしますか？</string>
+    <string name="invite_block_body">この人はあなたをサークルに招待できなくなります。相手には通知されません。</string>
+    <string name="invite_block_failed">今はブロックできませんでした。もう一度お試しください。</string>
+    <string name="suspended_title">Track の利用が停止されています</string>
+    <string name="suspended_body">あなたの Track の利用は停止されています。異議申し立ては abuse@mail.pingolin.com までご連絡ください。</string>
+    <string name="circle_erase_mine">このサークルの自分の位置情報を削除</string>
+    <string name="circle_erase_title">位置情報を削除しますか？</string>
+    <string name="circle_erase_body">このサークルでのあなたの位置情報の履歴と最後の位置が削除されます。共有はこれまでどおり続きます。</string>
+    <string name="circle_erase_confirm">削除</string>
+    <string name="circle_erase_done">このサークルでのあなたの位置情報を削除しました。</string>
+    <string name="circle_erase_failed">位置情報を削除できませんでした。もう一度お試しください。</string>
+    <string name="circle_erase_too_many">リクエストが多すぎます。しばらくしてからもう一度お試しください。</string>
+    <string name="circle_leave_also_erase">このサークルの自分の位置情報も削除する</string>
+    <string name="circle_leave_child_erased">退出すると、このサークルでのあなたの位置情報は削除されます。</string>
+    <string name="circles_leave">サークルを退出</string>
+    <string name="circles_leave_confirm">%1$sを退出してもよろしいですか？</string>
 </resources>

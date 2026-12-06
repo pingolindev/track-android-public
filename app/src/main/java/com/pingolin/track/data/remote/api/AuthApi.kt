@@ -62,6 +62,28 @@ interface AuthApi {
     suspend fun logout(@Body request: com.pingolin.track.data.remote.dto.LogoutRequest): Response<Unit>
 
     /**
+     * Publishes the account's X-Wing key (post-quantum). The server keeps the first key and
+     * answers 200 for the same one again, so every sign-in may send it.
+     */
+    @PUT("api/v1/auth/kem-key")
+    suspend fun publishKemKey(@Body request: com.pingolin.track.data.remote.dto.KemKeyRequest): Response<Unit>
+
+    /**
+     * Publishes the account's ML-DSA key with the account statement, signed by the signing key
+     * and the ML-DSA key (post-quantum signatures). The statement names the X-Wing key, so
+     * this goes after [publishKemKey]; 409 without it.
+     */
+    @PUT("api/v1/auth/mldsa-key")
+    suspend fun publishMldsaKey(@Body request: com.pingolin.track.data.remote.dto.MldsaKeyRequest): Response<Unit>
+
+    /**
+     * Says what this session's client reads (post-quantum readiness).
+     * Bits are only ever added; unknown ones are refused.
+     */
+    @PUT("api/v1/auth/session/pq-reads")
+    suspend fun reportPqReads(@Body request: com.pingolin.track.data.remote.dto.PqReadsRequest): Response<Unit>
+
+    /**
      * Rename the user-visible label for a session (= "device" in the
      * Devices UI on the account site). Name sanitization happens
      * server-side: empty / whitespace-only clears the override and
@@ -119,6 +141,18 @@ interface AuthApi {
     @GET("api/v1/auth/me")
     suspend fun getCurrentUser(): Response<ApiResponse<UserResponse>>
 
+    /** A child's account asks a parent to approve it: 202 whatever the address is. */
+    @POST("api/v1/family/requests")
+    suspend fun askParent(@Body request: AskParentRequest): Response<okhttp3.ResponseBody>
+
+    /** The code a parent handed over: 200 with the account's `minor` now, 400 `code_invalid`. */
+    @POST("api/v1/family/redeem")
+    suspend fun redeemParentCode(@Body request: RedeemParentCodeRequest): Response<ApiResponse<MinorAnswer>>
+
+    /** "I'm 18 now": the Terms accepted as an adult, the parent's approval ended. */
+    @POST("api/v1/family/grown-up")
+    suspend fun grownUp(@Body request: GrownUpRequest): Response<ApiResponse<MinorAnswer>>
+
     @PUT("api/v1/auth/me")
     suspend fun updateProfile(@Body request: UpdateProfileRequest): Response<UserResponse>
 
@@ -127,9 +161,6 @@ interface AuthApi {
 
     @POST("api/v1/auth/password/reset")
     suspend fun requestPasswordReset(@Body request: PasswordResetRequest): Response<Unit>
-
-    @POST("api/v1/auth/verify-email")
-    suspend fun verifyEmail(@Body request: VerifyEmailRequest): Response<ApiResponse<Unit>>
 
     @POST("api/v1/auth/email/resend-verification")
     suspend fun resendVerification(): Response<ApiResponse<Unit>>

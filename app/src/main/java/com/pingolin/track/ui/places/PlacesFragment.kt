@@ -276,12 +276,7 @@ class PlacesFragment : Fragment() {
             onCityClick = { city ->
                 currentLat = city.lat
                 currentLng = city.lng
-                val label = listOfNotNull(
-                    city.name,
-                    city.admin1.takeIf { it.isNotBlank() },
-                    city.countryCode.takeIf { it.isNotBlank() }
-                ).joinToString(", ")
-                showSelectedAddress(dialogBinding, label)
+                showSelectedAddress(dialogBinding, city.label())
                 // Kick off the city's tile download so a follow-up
                 // reverse-geocode can refine the address from "Munich, DE"
                 // to a specific street. Best-effort, no UI blocking.
@@ -327,13 +322,7 @@ class PlacesFragment : Fragment() {
                         limit = 6,
                         onProgress = { scope ->
                             if (scope != null) {
-                                val adminCountry = listOf(scope.admin1, scope.countryCode)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(", ")
-                                dialogBinding.tvSearchLoading.text = getString(
-                                    R.string.places_search_loading,
-                                    scope.name + if (adminCountry.isNotEmpty()) ", $adminCountry" else "",
-                                )
+                                dialogBinding.tvSearchLoading.text = getString(R.string.places_search_loading, scope.label())
                                 dialogBinding.tvSearchLoading.visibility = View.VISIBLE
                             } else {
                                 dialogBinding.tvSearchLoading.visibility = View.GONE
@@ -343,22 +332,15 @@ class PlacesFragment : Fragment() {
                     dialogBinding.tvSearchLoading.visibility = View.GONE
 
                     if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
-                        val scopeLabel = result.scopedTo?.let { scope ->
-                            getString(R.string.places_search_in, scope.name + if (scope.admin1.isNotBlank()) ", ${scope.admin1}" else "")
-                        }
-                        searchAdapter.submit(
-                            result.addresses,
-                            result.cities,
-                            cachedSectionTitle = scopeLabel,
-                        )
+                        val scopeLabel = result.scopedTo?.let { scope -> getString(R.string.places_search_in, scope.label()) }
+                        searchAdapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
                         dialogBinding.rvSearchResults.visibility = View.VISIBLE
                         dialogBinding.tvSearchEmpty.visibility = View.GONE
                     } else {
                         searchAdapter.clear()
                         dialogBinding.rvSearchResults.visibility = View.GONE
                         dialogBinding.tvSearchEmpty.text = result.scopedTo?.let { scope ->
-                            val tail = if (scope.admin1.isNotBlank()) ", ${scope.admin1}" else ""
-                            getString(R.string.places_search_no_match_in, scope.name + tail)
+                            getString(R.string.places_search_no_match_in, scope.label())
                         } ?: getString(R.string.places_search_no_match)
                         dialogBinding.tvSearchEmpty.visibility = View.VISIBLE
                     }

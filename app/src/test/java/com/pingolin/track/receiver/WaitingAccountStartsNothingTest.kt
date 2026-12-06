@@ -70,11 +70,13 @@ class WaitingAccountStartsNothingTest {
         )
     }
 
-    private fun session(waiting: Boolean, rejected: Boolean = false) = mockk<SessionManager>(relaxed = true) {
+    private fun session(waiting: Boolean, rejected: Boolean = false, awaitingParent: Boolean = false) = mockk<SessionManager>(relaxed = true) {
         every { isLoggedIn() } returns true
         every { isRegistrationPending() } returns waiting
         every { isRegistrationRejected() } returns rejected
         every { isRegistrationUnapproved() } returns (waiting || rejected)
+        every { isAwaitingParent() } returns awaitingParent
+        every { isHeldBack() } returns (waiting || rejected || awaitingParent)
     }
 
     /** BootReceiver as Hilt would hand it [session]: its own inject() then does nothing here. */
@@ -112,6 +114,19 @@ class WaitingAccountStartsNothingTest {
     fun `a boot or an update with a turned-down account starts nothing either`() {
         for (action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) {
             receive(action, session(waiting = false, rejected = true))
+
+            assertNull("$action: no location service", startAsked())
+            assertFalse("$action: no watchdog", watchdogArmed())
+            for (worker in listOf(LocationSyncWorker::class.java, LocationHeartbeatWorker::class.java, NotificationTickleWorker::class.java)) {
+                assertFalse("$action: ${worker.simpleName} not scheduled", scheduled(worker))
+            }
+        }
+    }
+
+    @Test
+    fun `a boot or an update with a child's account no parent has approved starts nothing`() {
+        for (action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) {
+            receive(action, session(waiting = false, awaitingParent = true))
 
             assertNull("$action: no location service", startAsked())
             assertFalse("$action: no watchdog", watchdogArmed())

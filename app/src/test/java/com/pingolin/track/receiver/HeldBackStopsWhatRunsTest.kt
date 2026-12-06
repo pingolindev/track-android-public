@@ -205,6 +205,31 @@ class HeldBackStopsWhatRunsTest {
     }
 
     @Test
+    fun `a child's account found awaiting a parent stops it all the same, and an approved one stops nothing`() {
+        signedInSharing()
+        receive(Intent.ACTION_BOOT_COMPLETED)
+        started()
+        armingForgotten()
+
+        // /auth/me says a parent approved it (AuthRepository.keepReview keeps `minor` too).
+        session.keepMinor(state = "approved", ageGroup = "13_15", approvedBy = "Sam")
+        assertTrue("an approved child's sharing stays", watchdogArmed())
+        for (worker in workers) assertTrue(armed(worker))
+        verify(exactly = 0) { LocationKeepAlive.unregister(any()) }
+
+        // The approval withdrawn: back to awaiting a parent.
+        session.keepMinor(state = "awaiting_parent", ageGroup = "13_15", approvedBy = null)
+        assertFalse(watchdogArmed())
+        for (worker in workers) assertFalse(armed(worker))
+        verify { LocationKeepAlive.unregister(any()) }
+        assertTrue("the session stays", session.isLoggedIn())
+
+        receive(Intent.ACTION_BOOT_COMPLETED)
+        assertTrue("a reboot starts nothing", started().isEmpty())
+        assertFalse("the one rule", session.shouldBeTracking())
+    }
+
+    @Test
     fun `the one stop stops what boot arms, and only while the service runs is it asked to stop`() {
         signedInSharing()
         receive(Intent.ACTION_BOOT_COMPLETED)

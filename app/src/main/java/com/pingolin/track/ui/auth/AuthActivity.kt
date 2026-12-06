@@ -29,7 +29,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
 import android.view.WindowManager
-import android.util.Log
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -93,12 +92,12 @@ class AuthActivity : AppCompatActivity() {
         setupEmailVerificationUI()
         observeViewModel()
 
-        handleIntent(intent)
+        openMainIfSignedIn()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIntent(intent)
+        openMainIfSignedIn()
     }
 
     override fun onStart() {
@@ -114,47 +113,10 @@ class AuthActivity : AppCompatActivity() {
         viewModel.onVerificationScreenStopped()
     }
 
-    private fun handleIntent(intent: Intent?) {
-        val data = intent?.data
-
-        // Email-verification deep links, matching the intent filters in the
-        // manifest:
-        //   https://api-auth.pingolin.com/verify-email?token=…   (prod)
-        //   the same path on the dev flavour's own auth host     (dev)
-        //   track://verify-email?token=…                         (custom scheme)
-        // Matched on path/host rather than on the full URL, so this stays correct if
-        // another host is added to the manifest.
-        if (data != null && (data.path?.contains("verify-email") == true || data.host == "verify-email")) {
-            val token = data.getQueryParameter("token")
-            // SECURITY: a deep-link token is attacker-controlled input; never pass it
-            // on unvalidated.
-            if (!token.isNullOrBlank() && isValidTokenFormat(token)) {
-                viewModel.verifyEmail(token)
-                return
-            } else if (!token.isNullOrBlank()) {
-                Log.w("AuthActivity", "Rejecting invalid token format in deep link")
-                Toast.makeText(this, R.string.auth_invalid_verification_link, Toast.LENGTH_SHORT).show()
-            }
-        }
-
+    private fun openMainIfSignedIn() {
         if (viewModel.isLoggedIn()) {
             navigateToMain()
         }
-    }
-
-    /**
-     * SECURITY: Validate token format to prevent injection attacks.
-     * Tokens should be:
-     * - UUID format (36 chars with hyphens)
-     * - Base64 encoded (alphanumeric + /-_=)
-     * - Reasonable length (max 256 chars)
-     */
-    private fun isValidTokenFormat(token: String): Boolean {
-        if (token.length > 256) return false
-        if (token.length < 20) return false
-
-        val safePattern = Regex("^[A-Za-z0-9\\-_+=/.]+$")
-        return safePattern.matches(token)
     }
 
     private fun setupUI() {

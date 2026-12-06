@@ -54,15 +54,19 @@ class LegalLinksTest {
         activity.setTheme(R.style.Theme_Track)
         val root = LayoutInflater.from(activity).inflate(R.layout.fragment_settings, null)
         assertEquals(listOf("Privacy Policy", "Opens in your browser"), texts(root.findViewById(R.id.cardPrivacyPolicy)))
+        assertEquals(listOf("US privacy notice", "Opens in your browser"), texts(root.findViewById(R.id.cardUsPrivacyNotice)))
         assertEquals(listOf("Terms of Service", "Opens in your browser"), texts(root.findViewById(R.id.cardTermsOfService)))
     }
 
     @Test
     fun `each row opens the website's own page`() {
         assertEquals("https://pingolin.com/privacy", SettingsFragment.PRIVACY_POLICY_URL)
+        // California's notice at collection: straight to its section, never the top of the policy (11 CCR 7012(f)).
+        assertEquals("https://pingolin.com/privacy#us-privacy-notice", SettingsFragment.US_PRIVACY_NOTICE_URL)
         assertEquals("https://pingolin.com/terms", SettingsFragment.TERMS_URL)
         val settings = File("src/main/java/com/pingolin/track/ui/settings/SettingsFragment.kt").readText()
         assertTrue(settings.contains("binding.cardPrivacyPolicy.setOnClickListener { openUrl(PRIVACY_POLICY_URL) }"))
+        assertTrue(settings.contains("binding.cardUsPrivacyNotice.setOnClickListener { openUrl(US_PRIVACY_NOTICE_URL) }"))
         assertTrue(settings.contains("binding.cardTermsOfService.setOnClickListener { openUrl(TERMS_URL) }"))
     }
 }

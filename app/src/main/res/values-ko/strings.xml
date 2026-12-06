@@ -19,7 +19,6 @@
     <string name="auth_sign_in_to_continue">계속하려면 로그인하세요</string>
     <string name="auth_password_to_carry_on">계속하려면 비밀번호를 입력하세요</string>
     <string name="auth_no_account_sign_up">계정이 없으신가요? 회원가입</string>
-    <string name="auth_invalid_verification_link">인증 링크가 올바르지 않습니다</string>
     <string name="auth_verify_email_cd">이메일 인증</string>
     <string name="auth_verify_email_title">이메일을 인증하세요</string>
     <string name="auth_verify_email_body">이메일 주소로 인증 링크를 보냈습니다. 받은편지함을 확인하고 링크를 탭해 계정을 인증하세요.</string>
@@ -155,16 +154,9 @@
     <string name="safety_rules_title">알림 규칙</string>
     <string name="safety_rules_tab_alerts">알림</string>
     <string name="safety_rules_tab_history">기록</string>
-    <string name="geocoding_title">지오코딩</string>
     <string name="geocoding_download">다운로드</string>
     <string name="geocoding_delete">삭제</string>
     <string name="geocoding_downloaded">다운로드됨</string>
-    <string name="geocoding_privacy_note">모든 주소 조회는 이 기기에서 로컬로 처리됩니다</string>
-    <string name="geocoding_privacy_note_server">주소 조회가 저희 서버로 전송됩니다</string>
-    <string name="geocoding_server_title">서버 측 지오코더</string>
-    <string name="geocoding_server_description">검색어와 조회하는 좌표를 계정 정보 없이 저희 서버로 보냅니다. 꺼져 있으면 이 휴대전화에 다운로드된 지도 데이터로 검색합니다.</string>
-    <string name="geocoding_server_info_content_description">서버 측 지오코더 정보</string>
-    <string name="premium_badge">프리미엄</string>
     <string name="map_refresh_status_updating">업데이트 중…</string>
     <string name="map_refresh_status_offline">Pingolin에 연결할 수 없음: 마지막으로 확인된 위치 표시 중</string>
     <string name="map_fab_label_quick_checkin">빠른 체크인</string>
@@ -401,6 +393,7 @@
     <string name="settings_logout">로그아웃</string>
     <string name="settings_about">정보</string>
     <string name="settings_privacy_policy">개인정보 처리방침</string>
+    <string name="settings_us_privacy_notice">미국 개인정보 고지</string>
     <string name="settings_terms">이용약관</string>
     <string name="settings_opens_in_browser">브라우저에서 열림</string>
     <string name="settings_contact_support">고객 지원 문의</string>
@@ -658,6 +651,18 @@
     <string name="under_review_title">계정을 검토하고 있습니다</string>
     <string name="under_review_body">관리자가 계정 요청을 하나씩 확인합니다. 승인되면 이메일로 알려 드립니다.</string>
     <string name="under_review_signed_in_as">로그인한 계정: %1$s</string>
+    <string name="parent_needed_title">이 계정은 보호자의 승인이 필요합니다</string>
+    <string name="parent_ask">보호자에게 요청</string>
+    <string name="parent_email_hint">보호자 이메일</string>
+    <string name="parent_sent">보냈습니다.</string>
+    <string name="parent_have_code">코드가 있습니다</string>
+    <string name="parent_code_hint">코드</string>
+    <string name="parent_code_invalid">이 코드는 사용할 수 없습니다.</string>
+    <string name="parent_what_happens">내 위치는 어떻게 되나요</string>
+    <string name="parent_try_again">잠시 후 다시 시도하세요.</string>
+    <string name="parent_approved_by">승인한 사람: %1$s</string>
+    <string name="parent_grown_up">이제 18세입니다</string>
+    <string name="parent_grown_up_confirm">이용약관에는 직접 동의하게 됩니다.</string>
     <string name="not_approved_title">신청이 승인되지 않았습니다</string>
     <string name="not_approved_body">이 계정은 Track에서 사용할 수 없습니다. 결정일로부터 30일 후에 계정과 신청 내용을 삭제합니다.</string>
     <string name="not_approved_need_help">도움이 필요하신가요?</string>
@@ -677,6 +682,8 @@
         <item quantity="other">초대가 %d건 있습니다</item>
     </plurals>
     <string name="invite_history_warning">상대방은 이 서클의 지난 위치 기록도 볼 수 있습니다. 무료 서클은 2일, 프리미엄 서클은 최대 1년입니다.</string>
+    <string name="invite_share_past">이 서클의 지난 위치도 보여 주기</string>
+    <string name="invite_history_from_join">상대방은 참여한 때부터 이 서클의 위치를 볼 수 있습니다.</string>
     <string name="guardian_map_line">보호자가 위치와 기록을 볼 수 있습니다</string>
     <string name="sync_error_sign_in_again">동기화 오류입니다. 다시 로그인하세요.</string>
     <string name="guardian_detail_title">이 계정은 보호자가 만들었습니다</string>
@@ -689,7 +696,7 @@
     <string name="privacy_share_realtime_title">실시간 위치 공유</string>
     <string name="privacy_share_realtime_body">끄면 Track이 이 서클에 내 위치를 더 이상 보내지 않습니다. 위치 기록도 꺼져 있지 않다면, 멤버들은 마지막으로 공유한 위치를 계속 볼 수도 있습니다.</string>
     <string name="privacy_share_history_title">위치 기록 공유</string>
-    <string name="privacy_share_history_body">끄면 멤버들은 지금 내가 있는 곳만 볼 수 있습니다. Track은 계속 기록을 저장하며, 다시 켜면 멤버들이 꺼져 있던 기간을 포함해 모든 기록을 볼 수 있습니다.</string>
+    <string name="privacy_share_history_body">끄면 멤버들은 지금 내가 있는 곳만 볼 수 있습니다. Track은 계속 기록을 저장하며, 켜면 멤버들이 꺼져 있던 기간을 포함해 모든 기록을 볼 수 있습니다.</string>
     <string name="privacy_low_battery_alerts_title">나에 대한 배터리 부족 알림 허용</string>
     <string name="privacy_low_battery_alerts_body">배터리 잔량을 이 서클에 보내 잔량이 부족할 때 멤버가 알림을 받을 수 있게 합니다</string>
     <string name="privacy_low_battery_needs_alerts">이 기능을 사용하려면 \'나에 대한 알림 허용\'을 켜세요</string>
@@ -868,4 +875,122 @@
     <string name="push_needed_install">ntfy 설치</string>
     <string name="push_needed_settings">푸시 설정</string>
     <string name="push_needed_later">나중에</string>
+    <string name="photo_title">사진</string>
+    <string name="photo_choose">사진 선택</string>
+    <string name="photo_remove">사진 제거</string>
+    <string name="photo_hint">내 서클에 있는 사람들에게 보입니다.</string>
+    <string name="photo_remove_title">사진을 제거할까요?</string>
+    <string name="photo_remove_body">다른 사람에게는 내 이니셜이 보입니다.</string>
+    <string name="photo_crop_title">사진 자르기</string>
+    <string name="photo_crop_hint">드래그하여 옮기고, 두 손가락으로 확대하거나 축소하세요.</string>
+    <string name="photo_unusable">이 사진은 사용할 수 없습니다.</string>
+    <string name="photo_too_large">50MB 미만의 사진을 선택하세요.</string>
+    <string name="photo_not_saved">사진을 저장하지 못했습니다.</string>
+    <string name="photo_not_removed">사진을 제거하지 못했습니다.</string>
+    <string name="photo_hide">사진 숨기기</string>
+    <string name="save">저장</string>
+
+    <!-- Privacy zones: while the person is in one, every circle sees them at its center. -->
+    <string name="privacy_zones_title">개인 정보 구역</string>
+    <string name="privacy_zones_summary">구역 안에 있는 동안 서클에는 구역의 중심에 있는 것으로 보입니다.</string>
+    <string name="privacy_zones_empty">아직 개인 정보 구역이 없습니다.</string>
+    <string name="privacy_zones_add">구역 추가</string>
+    <string name="privacy_zones_full">개인 정보 구역은 20개까지 만들 수 있습니다.</string>
+    <string name="privacy_zones_not_loaded">구역을 아직 불러오지 못했습니다. 다시 시도하세요.</string>
+    <string name="privacy_zone_unnamed">개인 정보 구역</string>
+    <string name="privacy_zone_new_title">새 개인 정보 구역</string>
+    <string name="privacy_zone_edit_title">개인 정보 구역 수정</string>
+    <string name="privacy_zone_hint">이 구역 안에 있는 동안 서클에는 구역의 중심에 있는 것으로 보입니다.</string>
+    <string name="privacy_zone_name_hint">이름(나만 볼 수 있음)</string>
+    <string name="privacy_zone_size">크기: %1$s</string>
+    <string name="privacy_zone_size_label">크기</string>
+    <string name="privacy_zone_use_current_location">현재 위치 사용</string>
+    <string name="privacy_zone_location_unavailable">지금은 위치를 확인할 수 없습니다.</string>
+    <string name="privacy_zone_save">저장</string>
+    <string name="privacy_zone_delete">구역 삭제</string>
+    <string name="privacy_zone_delete_confirm">이 개인 정보 구역을 삭제할까요?</string>
+    <string name="privacy_zone_delete_action">삭제</string>
+    <string name="privacy_zone_save_failed">구역을 저장하지 못했습니다. 다시 시도하세요.</string>
+    <string name="map_make_privacy_zone">여기에 개인 정보 구역 만들기</string>
+    <!-- The map's sign (who can see you) -->
+    <string name="sign_paused">일시정지됨</string>
+    <string name="sign_not_sending">전송 안 됨</string>
+    <string name="sign_only_you">나만</string>
+    <string name="sign_cd_paused">모든 서클에서 공유가 일시정지되었습니다. 볼 수 있는 사람 보기.</string>
+    <string name="sign_cd_not_sending">Track이 위치를 보낼 수 없습니다. 볼 수 있는 사람 보기.</string>
+    <string name="sign_cd_only_you">나만 내 위치를 봅니다. 더 보기.</string>
+    <string name="sign_sheet_title">나를 볼 수 있는 사람</string>
+    <string name="sign_sheet_paused">모든 서클에서 공유가 일시정지되었습니다.</string>
+    <string name="sign_sheet_not_sending">지금은 Track이 위치를 보낼 수 없습니다. 서클에는 마지막 위치가 보입니다.</string>
+    <string name="sign_sheet_only_you">다른 사람은 내 위치를 볼 수 없습니다.</string>
+    <string name="sign_sheet_zone_named">%1$s 안에 있습니다. 서클에는 그 중심이 보입니다.</string>
+    <string name="sign_sheet_zone_unnamed">개인 정보 구역 안에 있습니다. 서클에는 그 중심이 보입니다.</string>
+    <string name="sign_chip_exact">정확</string>
+    <string name="sign_chip_approximate">대략</string>
+    <string name="sign_chip_paused">일시정지됨</string>
+    <string name="sign_row_now">지금 있는 곳</string>
+    <string name="sign_row_paused">일시정지 중에는 새 위치 없음</string>
+    <string name="sign_row_history">다녀간 곳</string>
+    <string name="sign_row_no_history">다녀간 곳은 보이지 않음</string>
+    <string name="sign_row_alerts">나에 대한 알림을 설정할 수 있음</string>
+    <string name="sign_row_no_alerts">나에 대한 알림을 설정할 수 없음</string>
+    <string name="sign_privacy_settings">개인 정보 설정</string>
+    <plurals name="sign_count">
+        <item quantity="other">%d명이 볼 수 있음</item>
+    </plurals>
+    <plurals name="sign_cd_sharing">
+        <item quantity="other">%d명이 내 위치를 볼 수 있습니다. 누구인지 보기.</item>
+    </plurals>
+    <plurals name="sign_cd_zone">
+        <item quantity="other">%d명이 내 개인 정보 구역의 중심을 봅니다. 누구인지 보기.</item>
+    </plurals>
+    <plurals name="sign_sheet_sharing">
+        <item quantity="other">%d명이 지금 내 위치를 봅니다.</item>
+    </plurals>
+    <plurals name="sign_row_roughly">
+        <item quantity="other">대략적인 위치(반경 %d마일 이내)</item>
+    </plurals>
+
+    <!-- Reports and the invitation's Block (UK Online Safety Act) -->
+    <string name="report_title">신고</string>
+    <string name="report_photo">프로필 사진 신고</string>
+    <string name="report_whats_wrong">어떤 문제가 있습니까?</string>
+    <string name="report_category_bullying">괴롭힘 또는 따돌림</string>
+    <string name="report_category_threat">위협 또는 폭력</string>
+    <string name="report_category_sexual">성적인 콘텐츠</string>
+    <string name="report_category_hate">혐오</string>
+    <string name="report_category_self_harm">자해 또는 자살</string>
+    <string name="report_category_eating_disorder">섭식 장애</string>
+    <string name="report_category_stranger">모르는 사람입니다</string>
+    <string name="report_category_other">기타</string>
+    <string name="report_support_line">믿을 수 있는 사람과 이야기하십시오. 영국에서는 Childline(0800 1111, 무료)에 전화하거나 childline.org.uk를 방문하십시오.</string>
+    <string name="report_details_hint">더 하실 말씀이 있습니까? (선택 사항)</string>
+    <string name="report_copy_name">이 이름의 사본 보내기</string>
+    <string name="report_copy_message">이 메시지의 사본 보내기</string>
+    <string name="report_copy_place">이 장소 이름의 사본 보내기</string>
+    <string name="report_copy_picture">이 사진의 사본 보내기</string>
+    <string name="report_copy_invitation">이 초대의 사본 보내기</string>
+    <string name="report_copy_hint">신고를 검토하기 위해 Pingolin이 이를 확인합니다.</string>
+    <string name="report_send">보내기</string>
+    <string name="report_sent">보냈습니다. 참조 번호는 %1$s입니다. 영업일 기준 5일 이내에 결정하는 것을 목표로 합니다.</string>
+    <string name="report_too_many">지금은 신고가 너무 많습니다. 나중에 다시 시도하십시오.</string>
+    <string name="report_failed">신고를 보내지 못했습니다. 다시 시도하십시오.</string>
+    <string name="invite_join_means">이 서클의 모든 사람이 회원님의 위치를 보게 됩니다. 기록은 직접 켠 경우에만 공유됩니다.</string>
+    <string name="invite_block_title">%1$s 님을 차단하시겠습니까?</string>
+    <string name="invite_block_title_unknown">이 사람을 차단하시겠습니까?</string>
+    <string name="invite_block_body">이 사람은 회원님을 서클에 초대할 수 없게 됩니다. 상대방에게는 알리지 않습니다.</string>
+    <string name="invite_block_failed">지금은 차단하지 못했습니다. 다시 시도하십시오.</string>
+    <string name="suspended_title">Track 이용이 정지되었습니다</string>
+    <string name="suspended_body">회원님의 Track 이용이 정지되었습니다. 이의를 제기하려면 abuse@mail.pingolin.com으로 연락하십시오.</string>
+    <string name="circle_erase_mine">이 서클에서 내 위치 삭제</string>
+    <string name="circle_erase_title">위치를 삭제하시겠습니까?</string>
+    <string name="circle_erase_body">이 서클에서 내 위치 기록과 마지막 위치가 삭제됩니다. 공유는 지금처럼 계속됩니다.</string>
+    <string name="circle_erase_confirm">삭제</string>
+    <string name="circle_erase_done">이 서클에서 내 위치가 삭제되었습니다.</string>
+    <string name="circle_erase_failed">위치를 삭제하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="circle_erase_too_many">요청이 너무 많습니다. 나중에 다시 시도해 주세요.</string>
+    <string name="circle_leave_also_erase">이 서클에서 내 위치도 삭제</string>
+    <string name="circle_leave_child_erased">나가면 이 서클에서 내 위치가 삭제됩니다.</string>
+    <string name="circles_leave">서클 나가기</string>
+    <string name="circles_leave_confirm">%1$s에서 나가시겠습니까?</string>
 </resources>

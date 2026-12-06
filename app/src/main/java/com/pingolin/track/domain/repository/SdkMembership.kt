@@ -52,8 +52,8 @@ class SdkMembership(private val crypto: CryptoManager) : MembershipStatements, M
         null
     }
 
-    override fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String): Boolean = try {
-        crypto.verifyMembershipStatement(statementHex, signatureHex, signerSigningKeyHex)
+    override fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String, signatureMldsaHex: String?): Boolean = try {
+        crypto.verifyMembershipStatement(statementHex, signatureHex, signerSigningKeyHex, signatureMldsaHex?.takeIf { it.isNotEmpty() })
     } catch (_: Exception) {
         false
     }
@@ -108,6 +108,21 @@ class SdkMembership(private val crypto: CryptoManager) : MembershipStatements, M
         wrapSignatureHex, confirmedSenderSigningPubkeyHex, sealedCircleName,
     )
 
+    override fun storeFirstCircleKeyFromSeal(
+        circleId: String,
+        keyVersion: Int,
+        senderUserId: String,
+        recipientUserId: String,
+        pqWrapHex: String,
+        pqWrapSignatureHex: String,
+        confirmedSenderSigningPubkeyHex: String,
+        sealedCircleName: uniffi.pingolin_mobile.EncryptedData?,
+        pqWrapSignatureMldsaHex: String?,
+    ) = crypto.storeFirstCircleKeyFromSeal(
+        circleId, keyVersion, senderUserId, recipientUserId, pqWrapHex, pqWrapSignatureHex,
+        confirmedSenderSigningPubkeyHex, sealedCircleName, pqWrapSignatureMldsaHex,
+    )
+
     override fun renewInvitation(
         circleId: String,
         renewerUserId: String,
@@ -121,7 +136,8 @@ class SdkMembership(private val crypto: CryptoManager) : MembershipStatements, M
             facts.originalSignerIsOwnerOrAdminNow, facts.renewerIsOwnerOrAdmin,
             facts.subjectDepartedOrTombstoned, facts.invitationWithdrawnOrDead,
         ),
+        original.signatureMldsaHex?.takeIf { it.isNotEmpty() },
     ).signed()
 
-    private fun SignedMembershipStatement.signed() = MembershipStatements.Signed(statementHex, signatureHex)
+    private fun SignedMembershipStatement.signed() = MembershipStatements.Signed(statementHex, signatureHex, signatureMldsaHex)
 }

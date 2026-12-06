@@ -653,19 +653,6 @@ class SettingsFragmentTest {
         }
     }
 
-    // ===== Geocoding Section Tests =====
-
-    @Test
-    fun serverGeocoderToggle_isDisplayed() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            navigateToSettings()
-
-            onView(withId(R.id.switchServerGeocoderMain))
-                .perform(scrollTo())
-                .check(matches(isDisplayed()))
-        }
-    }
-
     // ===== Account Actions Tests =====
 
     @Test

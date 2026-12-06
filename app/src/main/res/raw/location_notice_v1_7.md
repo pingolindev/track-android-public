@@ -1,5 +1,5 @@
-version: 1.5
-effective: 2026-10-20
+version: 1.7
+effective: 2026-11-27
 
 # Before you share with this circle
 
@@ -11,8 +11,10 @@ pseudonym for you, and which day it was.
 
 ## Who can read it
 
-Everyone in this circle. Including anyone who joins later — they can read back
-through the history too, not just from the day they arrive.
+Everyone in this circle sees where you are now. They see where you've been
+only once you turn location history on, and someone who joins later sees that
+from the day they join, unless the person inviting them chooses to show them
+your history too.
 
 ## Who handles it on the way
 
@@ -28,11 +30,11 @@ The last location you shared is kept for up to 13 months.
 ## Stopping
 
 Pause sharing whenever you like. Turn real-time sharing off and Track stops
-sending the circle your location: they see your history up to then, and may
-still see the last location you shared. Turn location history off and they see
-where you are now but not where you've been. Your history is still kept, and
-turning it back on shows them all of it, including the time it was off. We
-enforce both on our servers, not just in the app.
+sending the circle your location: they may still see the last location you
+shared, and your history up to then if location history is on. While location
+history is off, your history is still kept, and turning it on shows them all
+of it, including the time it was off. We enforce both on our servers, not just
+in the app.
 
 Sharing your location is part of being in a circle. You can pause it any time; to stop
 sharing for good, you leave the circle.
