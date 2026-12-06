@@ -306,6 +306,13 @@ data class LocationEntity(
      */
     @ColumnInfo(defaultValue = "0")
     val keyCurrent: Boolean = true,
+    /**
+     * The sender moved this fix to the center of one of its privacy zones (the sealed payload's
+     * `zone_locked`). It moves no place alert of any size ([com.pingolin.track.domain.placealerts.PlaceAlertRules.canResolve]);
+     * the map shows it as sent. NULL on every other fix, on this phone's own, and on rows stored
+     * before the column (MIGRATION_51_52).
+     */
+    val zoneLocked: Boolean? = null,
 )
 
 @Entity(
@@ -399,7 +406,8 @@ data class SosAlertEntity(
 data class PrivacySettingEntity(
     @PrimaryKey val circleId: String,
     val shareRealtime: Boolean = true,
-    val shareHistory: Boolean = true,
+    /** Off until the person turns it on (track migration 201). */
+    val shareHistory: Boolean = false,
     val shareBattery: Boolean = true,
     /**
      * This account's own "Allow alerts on me" in the circle (`allow_alerts_on_me`), as the server last

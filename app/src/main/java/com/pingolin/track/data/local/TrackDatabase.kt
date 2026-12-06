@@ -55,7 +55,7 @@ import com.pingolin.track.data.local.entity.*
         MemberNotSharingSeenEntity::class,
         PlaceAlertShownEntity::class
     ],
-    version = 51,
+    version = 52,
     exportSchema = false
 )
 abstract class TrackDatabase : RoomDatabase() {
@@ -1023,6 +1023,17 @@ abstract class TrackDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `inactivity_alerts` ADD COLUMN `scheduleTz` TEXT")
                 db.execSQL("ALTER TABLE `inactivity_alerts` ADD COLUMN `scheduleTzFollowsPhone` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `local_inactivity_events` ADD COLUMN `dueMinute` INTEGER")
+            }
+        }
+
+        /**
+         * Privacy zones: a member's fix says when its sender moved it to the center of one of its
+         * zones, so it moves no place alert. Nullable with no default, as Room makes it; every row
+         * kept from before says nothing (an unmarked fix).
+         */
+        val MIGRATION_51_52 = object : Migration(51, 52) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `locations` ADD COLUMN `zoneLocked` INTEGER")
             }
         }
     }

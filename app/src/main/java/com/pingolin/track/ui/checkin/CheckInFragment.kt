@@ -50,6 +50,9 @@ class CheckInFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: CheckInViewModel by viewModels()
+
+    @javax.inject.Inject
+    lateinit var reportSender: com.pingolin.track.ui.report.ReportSender
     private lateinit var adapter: CheckInAdapter
     private lateinit var pendingAdapter: com.pingolin.track.ui.pending.PendingChangesAdapter
     private var shownCheckIns = 0
@@ -82,7 +85,23 @@ class CheckInFragment : Fragment() {
     private fun setupRecyclerView() {
         adapter = CheckInAdapter(
             getUserDisplayName = { userId -> viewModel.getMemberName(userId) },
-            getPlaceName = { placeId -> viewModel.getPlaceName(placeId) }
+            getPlaceName = { placeId -> viewModel.getPlaceName(placeId) },
+            canReport = { viewModel.canReport(it) },
+            onReport = { checkIn ->
+                com.pingolin.track.ui.report.ReportDialog.show(
+                    requireContext(),
+                    viewLifecycleOwner,
+                    reportSender,
+                    com.pingolin.track.ui.report.ReportSubject(
+                        kind = com.pingolin.track.ui.report.ReportSubject.Kind.CHECK_IN,
+                        circleId = checkIn.circleId,
+                        reportedUserId = checkIn.userId,
+                        subjectId = checkIn.id,
+                        // The message only: never where it was sent from.
+                        copyText = checkIn.message,
+                    ),
+                )
+            },
         )
 
         // Check-ins waiting to sync go at the top, where the sent one would appear.

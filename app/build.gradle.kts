@@ -183,14 +183,6 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("String", "AUTH_BASE_URL", "\"https://api-auth.pingolindev.com/\"")
-            // Host for the https verify-email autoVerify App
-            // Link. MUST match AUTH_BASE_URL's host per flavour,
-            // the shared manifest in app/src/main references it
-            // via ${authDeepLinkHost} so each flavour verifies
-            // links on its OWN auth host. Hard-coding both hosts
-            // in the manifest would ship an App Link for the dev
-            // auth host in the prod APK.
-            manifestPlaceholders["authDeepLinkHost"] = "api-auth.pingolindev.com"
             buildConfigField("String", "API_BASE_URL", "\"https://api-track.pingolindev.com/\"")
             buildConfigField("String", "WEB_BASE_URL", "\"https://track.pingolindev.com/\"")
             buildConfigField("String", "INGEST_BASE_URL", "\"https://ingest-track.pingolindev.com\"")
@@ -204,17 +196,12 @@ android {
         }
         create("prod") {
             dimension = "environment"
-            // No applicationIdSuffix here, prod keeps the clean package
+            // No applicationIdSuffix here: prod keeps the clean package
             // name. Auth is served at api-auth, never at a bare auth host:
             // only *-auth.pingolin.com subdomains are published, and the
             // dev flavour above uses api-auth.pingolindev.com the same
-            // way. This host is also the one assetlinks.json is served
-            // for and the one AuthActivity's App Link intent-filter names.
+            // way.
             buildConfigField("String", "AUTH_BASE_URL", "\"https://api-auth.pingolin.com/\"")
-            // Host for the https verify-email autoVerify App Link, see the dev
-            // flavour. Must match AUTH_BASE_URL's prod host, or prod
-            // verify-email deep links never fire.
-            manifestPlaceholders["authDeepLinkHost"] = "api-auth.pingolin.com"
             // The API host directly, matching dev and matching
             // SessionManager's own PROD fallback.
             //
@@ -265,9 +252,8 @@ android {
             isDefault = true
             // No applicationIdSuffix / versionNameSuffix, ON PURPOSE. The
             // application IDs must stay exactly `com.pingolin.track.dev` /
-            // `com.pingolin.track`, they are what the Play listing, the
-            // Firebase project and the App Links assetlinks.json are all keyed
-            // on.
+            // `com.pingolin.track`: they are what the Play listing and the
+            // Firebase project are keyed on.
         }
         create("libre") {
             dimension = "distribution"
@@ -275,11 +261,6 @@ android {
             // the manifest never hardcodes the id (the WorkManager
             // provider uses `${applicationId}.…`). Lets both APKs sit
             // on one device.
-            // NOTE: the https verify-email App Link autoVerifies on a
-            // libre build only if `com.pingolin.track.libre` and
-            // `com.pingolin.track.dev.libre` are listed in the
-            // assetlinks.json served by the auth host. The custom
-            // `track://verify-email` scheme works either way.
             applicationIdSuffix = ".libre"
             versionNameSuffix = "-libre"
         }
@@ -458,6 +439,9 @@ dependencies {
     // network. One that must would come through a client of ours, never the API
     // client, which puts the session's Bearer on its requests.
     implementation("io.coil-kt.coil3:coil:3.4.0")
+    // Already in the app through Coil, at this version; named so the code can read a chosen photo's
+    // orientation below Android 9, where the decoder doesn't turn it.
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
 
     // Firebase Cloud Messaging for push notifications. gms-only, see the note
     // on the Google surface above. On libre, PushNotificationManager's provider

@@ -139,11 +139,11 @@ class TwoFactorSignInTest {
             boundaryRepository = mockk(relaxed = true),
             monitoringManager = mockk(relaxed = true),
             hiddenDestinations = mockk(relaxed = true),
-            geocodeTokenManager = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
             retainedTrust = retainedTrust,
             keyStoreRecovery = keyStoreRecovery,
             alertRulesReload = mockk(relaxed = true),
+            avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
         )
     }
 

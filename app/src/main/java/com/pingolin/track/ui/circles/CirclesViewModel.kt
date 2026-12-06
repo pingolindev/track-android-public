@@ -397,16 +397,23 @@ class CirclesViewModel @Inject constructor(
                 },
                 onFailure = {
                     android.util.Log.e("CirclesViewModel", "Circle creation failed: ${it.message}", it)
-                    CirclesUiState.Error(it.plainText("Failed to create circle"), it.quotaError, it.premiumErrorCode)
+                    if (it is com.pingolin.track.data.remote.dto.ParentApprovalNeededException) {
+                        CirclesUiState.ParentApprovalNeeded
+                    } else {
+                        CirclesUiState.Error(it.plainText("Failed to create circle"), it.quotaError, it.premiumErrorCode)
+                    }
                 }
             )
         }
     }
 
-    fun leaveCircle(circleId: String) {
+    /** A Child Account (auth /me `minor`): its locations in a circle go when it leaves, so it is told, not asked. */
+    fun isChildAccount(): Boolean = sessionManager.getMinorState() != null
+
+    fun leaveCircle(circleId: String, eraseLocations: Boolean = false) {
         viewModelScope.launch {
             _uiState.value = CirclesUiState.Loading
-            val result = circleRepository.leaveCircle(circleId)
+            val result = circleRepository.leaveCircle(circleId, eraseLocations && !isChildAccount())
             _uiState.value = result.fold(
                 onSuccess = {
                     _selectedCircle.value = null
@@ -414,6 +421,14 @@ class CirclesViewModel @Inject constructor(
                 },
                 onFailure = { CirclesUiState.Error(it.plainText("Failed to leave circle")) }
             )
+        }
+    }
+
+    /** "Delete my locations in this circle" (legal review M-P8). */
+    fun eraseMyLocations(circleId: String) {
+        viewModelScope.launch {
+            _uiState.value = CirclesUiState.Loading
+            _uiState.value = CirclesUiState.LocationsErased(circleRepository.eraseMyLocations(circleId))
         }
     }
 
@@ -466,11 +481,11 @@ class CirclesViewModel @Inject constructor(
      * is available. Kept while this phone is behind; an account that changed is asked about
      * first.
      */
-    fun createInviteAndRefresh(circleId: String, email: String) {
+    fun createInviteAndRefresh(circleId: String, email: String, sharePast: Boolean = false) {
         android.util.Log.d("CirclesViewModel", "createInviteAndRefresh: circle=$circleId email=$email")
         viewModelScope.launch {
             _uiState.value = CirclesUiState.Loading
-            val result = circleRepository.inviteToCircle(circleId, email, keepIfBehind = true)
+            val result = circleRepository.inviteToCircle(circleId, email, keepIfBehind = true, sharePast = sharePast)
             result.onSuccess {
                 android.util.Log.d("CirclesViewModel", "Invite sent successfully")
                 circleRepository.refreshPendingInvites(circleId)
@@ -741,6 +756,10 @@ class CirclesViewModel @Inject constructor(
             _uiState.value = CirclesUiState.Loading
             // The circleId drives the post-accept key-arrival poll.
             val result = circleRepository.acceptInvite(inviteId, circleId, noticeVersion)
+            if (result.exceptionOrNull() is com.pingolin.track.data.remote.dto.ParentApprovalNeededException) {
+                _uiState.value = CirclesUiState.ParentApprovalNeeded
+                return@launch
+            }
             if (result.isFailure) {
                 // Being renewed: the yes is kept and this phone joins by itself.
                 _waitingToJoin.value = circleRepository.waitingToJoin()
@@ -1225,6 +1244,8 @@ class CirclesViewModel @Inject constructor(
 sealed class CirclesUiState {
     object Idle : CirclesUiState()
     object Loading : CirclesUiState()
+    /** Track refused a create or an accept: this child's account awaits a parent (the screen that asks for one). */
+    object ParentApprovalNeeded : CirclesUiState()
     /** [quota]/[errorCode] are non-null when the failure was a subscription
      *  gate (402), e.g. the free circle-count limit, so the Fragment can
      *  show the premium prompt. */
@@ -1236,6 +1257,7 @@ sealed class CirclesUiState {
     data class CircleCreated(val circle: CircleEntity) : CirclesUiState()
     data class CircleJoined(val circle: CircleEntity) : CirclesUiState()
     object CircleLeft : CirclesUiState()
+    data class LocationsErased(val outcome: CircleRepository.LocationErasure) : CirclesUiState()
     object CircleDeleted : CirclesUiState()
     object MemberInvited : CirclesUiState()
     /** The invited account changed since this device saw it: "Is this really {email}?" */

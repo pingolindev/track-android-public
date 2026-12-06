@@ -25,12 +25,14 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.pingolin.track.R
 import com.pingolin.track.domain.repository.haversineKm
+import com.pingolin.track.domain.repository.searchRows
 import com.pingolin.track.util.uiLocale
 import uniffi.pingolin_mobile.CityResult
 import uniffi.pingolin_mobile.GeocodingResult
 
 /**
- * Two-section results adapter for the address-search dialog:
+ * Results adapter for the address-search dialog, in two sections under the rows
+ * that lead the list (searchRows), which have no header:
  *   - "Cached areas": TileGeocoder forward hits (free, instant, only
  *     covers tiles already on disk)
  *   - "Other locations": CityIndex hits (privacy-preserving, lazy
@@ -72,12 +74,24 @@ class AddressSearchAdapter(
      *   results came from instead of seeing the generic "Cached
      *   areas" label.
      */
+    /**
+     * @param query what was typed: the rows named exactly that lead the list
+     *   (searchRows). Null for a list of towns alone, the area picker's.
+     */
     fun submit(
         cached: List<GeocodingResult>,
         cities: List<CityResult>,
         cachedSectionTitle: String? = null,
+        query: String? = null,
     ) {
-        val next = ArrayList<Row>(cached.size + cities.size + 2)
+        val rows = query?.let { searchRows(cached, cities, it) }
+        val leading = rows?.let { it.leadingPlaces.map(Row::Cached) + it.leadingCities.map(Row::City) }.orEmpty()
+        submitRows(leading, rows?.places ?: cached, rows?.cities ?: cities, cachedSectionTitle)
+    }
+
+    private fun submitRows(leading: List<Row>, cached: List<GeocodingResult>, cities: List<CityResult>, cachedSectionTitle: String?) {
+        val next = ArrayList<Row>(leading.size + cached.size + cities.size + 2)
+        next.addAll(leading)
         if (cached.isNotEmpty()) {
             next.add(Row.Section(cachedSectionTitle, R.string.search_section_cached))
             cached.forEach { next.add(Row.Cached(it)) }
@@ -198,14 +212,15 @@ class AddressSearchAdapter(
             useMiles: Boolean,
         ) {
             primary.text = r.name
-            // Secondary line: "<admin1>, <country> · <population> people"
-            // when admin1 is set, otherwise just country + population.
+            // Secondary line: "<region>, <country> · <population> people"
+            // when the region reads as one, otherwise just country + population.
             val parts = ArrayList<String>(2)
             val adminCountry = listOfNotNull(
-                r.admin1.takeIf { it.isNotBlank() },
+                regionLabel(r.name, r.admin1, r.admin1Name, r.countryCode),
                 // Same rule as the address rows: the user's own country is
-                // noise on every domestic result.
-                r.countryCode.takeIf { it.isNotBlank() && !isHomeCountryCode(it) },
+                // noise on every domestic result. Any other is named: a code
+                // reads as a US state ("AL" is Albania, not Alabama).
+                countryName(r.countryCode)?.takeUnless { it.equals(r.name.trim(), ignoreCase = true) },
             ).joinToString(", ")
             if (adminCountry.isNotEmpty()) parts += adminCountry
             if (focusLat != null && focusLng != null) {

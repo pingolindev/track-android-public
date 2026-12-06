@@ -157,4 +157,14 @@
         app:iconTint="?attr/colorError"
         style="@style/Widget.Material3.Button.TextButton.Icon" />
 
+    <!-- Action: Report, for a place someone else made (ReportDialog). -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnPlaceReport"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/report_title"
+        android:gravity="start|center_vertical"
+        android:visibility="gone"
+        style="@style/Widget.Material3.Button.TextButton" />
+
 </LinearLayout>

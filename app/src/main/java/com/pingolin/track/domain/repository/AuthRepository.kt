@@ -22,16 +22,13 @@ import com.pingolin.track.data.local.TrackDatabase
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.UserDao
 import com.pingolin.track.data.local.entity.UserEntity
-import com.pingolin.track.data.remote.GeocodeTokenManager
 import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.data.remote.api.TrackApi
-import com.pingolin.track.data.remote.dto.UpdateTracksProfileRequest
 import com.pingolin.track.data.remote.dto.KdfParamsRequest
 import com.pingolin.track.data.remote.dto.RefreshTokenRequest
 import com.pingolin.track.data.remote.dto.SrpStep1Request
 import com.pingolin.track.data.remote.dto.SrpStep2Request
 import com.pingolin.track.data.remote.dto.TwoFactorVerifyRequest
-import com.pingolin.track.data.remote.dto.VerifyEmailRequest
 import com.pingolin.track.data.remote.dto.EmailVerificationStatusResponse
 import com.pingolin.track.util.AccountRecovery
 import com.pingolin.track.util.AuthRateLimiter
@@ -245,7 +242,6 @@ class AuthRepository @Inject constructor(
     private val boundaryRepository: dagger.Lazy<BoundaryRepository>,
     private val monitoringManager: dagger.Lazy<MonitoringManager>,
     private val hiddenDestinations: com.pingolin.track.util.HiddenDestinationsStore,
-    private val geocodeTokenManager: dagger.Lazy<GeocodeTokenManager>,
     // Lazy, only touched at logout, to wipe locally-stored crash/exception logs whose
     // messages can embed ids. CrashReporter transitively takes the shared OkHttpClient
     // (whose authenticator can reach back here), so keep it Lazy to avoid an init cycle.
@@ -258,9 +254,28 @@ class AuthRepository @Inject constructor(
     // Lazy (see above), only touched at logout: what the alert-rule reload has read goes
     // with the tables.
     private val alertRulesReload: dagger.Lazy<AlertRulesReload>,
+    // Lazy (see above): only touched at logout, to drop the opened profile pictures.
+    private val avatarRepository: dagger.Lazy<AvatarRepository>,
+    /** This account's privacy zones on this phone, wiped at sign-out. Null only in tests that don't sign out. */
+    private val privacyZones: dagger.Lazy<com.pingolin.track.domain.privacyzones.PrivacyZoneRepository>? = null,
+    private val geocoding: dagger.Lazy<GeocodingRepository>? = null,
 ) {
     companion object {
         private const val TAG = "AuthRepository"
+
+        /** Readiness bit 32: every signature this client sends carries its
+         *  ML-DSA half. */
+        internal const val WRITES_PAIRS = 32
+
+        /**
+         * The readiness this session reports: with the account root, 1 | 4 | 8, and 32 where this
+         * build writes seals (DEV builds), since every seal, statement, record and head it sends then
+         * carries the SDK's ML-DSA half (a circle's genesis record and own
+         * seal, an invitation's statement and seal, a rotation's copy, record and head); without the
+         * root, nothing.
+         */
+        internal fun pqReadsToReport(holdsRoot: Boolean, writersOn: Boolean): Int =
+            if (!holdsRoot) 0 else (1 or 4 or 8) or (if (writersOn) WRITES_PAIRS else 0)
 
         /** /auth/me's `registration_status` for an assisted-lane account an admin hasn't approved yet. */
         internal const val REGISTRATION_PENDING = "pending"
@@ -416,7 +431,8 @@ class AuthRepository @Inject constructor(
                 SrpStep2Request(
                     sessionId = step1.sessionId,
                     clientPublic = step2Result.clientPublic,
-                    clientProof = step2Result.clientProof
+                    clientProof = step2Result.clientProof,
+                    loginKey = step2Result.loginKey,
                 )
             )
             val step2ApiResponse = step2Response.body()
@@ -443,7 +459,14 @@ class AuthRepository @Inject constructor(
 
             // Step 5: Verify server proof (mutual authentication). Said plainly, as on every
             // client: "Server authentication failed" would be jargon.
-            val serverVerified = srpSession.step3(step2.serverProof)
+            // A missing server proof stands only if the server took the login key this app
+            // sent (it ran no SRP); without a key sent, a missing proof is a failed one.
+            val serverProof = step2.serverProof
+            val serverVerified = if (serverProof.isNullOrBlank()) {
+                step2Result.loginKey != null
+            } else {
+                srpSession.step3(serverProof)
+            }
             if (!serverVerified) {
                 rateLimiter.recordFailedAttempt(email)
                 return LoginResult.Error("Couldn't sign in. Please try again.")
@@ -681,6 +704,9 @@ class AuthRepository @Inject constructor(
                     Log.w(TAG, "Login: Failed to import signing private key (non-fatal): ${e.message}")
                 }
 
+                // The account's post-quantum root, from the master key this sign-in opened.
+                importPqRoot(masterKey, "Login")
+
                 // Persist to secure storage (saves both X25519 + Ed25519)
                 cryptoManager.persistKeys()
                 if (BuildConfig.DEBUG) {
@@ -747,6 +773,8 @@ class AuthRepository @Inject constructor(
         com.pingolin.track.util.RetiredStores.purge(context)
 
         val user = completeLogin(grant.accessToken, grant.refreshToken, grant.user.copy(id = incomingUserId), grant.sharingPublicKey)
+        publishKemKey(incomingUserId)
+        reportPqReads()
         rateLimiter.recordSuccess(email)
         // Signed in: the sign-in screen's sync error is cleared, and the banner is set
         // from the store's current state.
@@ -894,9 +922,8 @@ class AuthRepository @Inject constructor(
         // app arms it once it opens on an approval (MainActivity).
         if (review != Review.WAITING && review != Review.REJECTED) LocationSyncWorker.schedule(context)
 
-        // Sync display name from auth to Track profile so it's visible to circle members. Not while
-        // the account waits, or was turned down: Track refuses it then, and an approval sends it (keepReview).
-        if (review != Review.WAITING && review != Review.REJECTED) syncDisplayNameToTrack(srpUser.displayName)
+        // No display name is sent to Track: it reads the account's own. Sent from here, a sign-in
+        // would put the name of its moment over a rename made since.
 
         val user = UserEntity(
             id = srpUser.id,
@@ -1166,12 +1193,15 @@ class AuthRepository @Inject constructor(
         // The alert rules read for this sign-in go with the tables below, so the next sign-in,
         // this account's own too, reads them at once rather than an hour on.
         runCatching { alertRulesReload.get().forget() }
+        // SECURITY: the opened profile pictures, this account's own and other people's: in memory only.
+        runCatching { avatarRepository.get().wipeInMemory() }
 
         // The SAS "verified" markers are NOT wiped here: each is bound to the exact keys
         // that were compared and namespaced by account (MemberVerificationStore), so it
         // cannot vouch for a key trusted after this sign-out, nor for another account's
         // member. RetainedTrust drops another account's markers when that account signs
-        // in, and deleteAccount forgets these.
+        // in, and deleteAccount forgets these. Whose picture this account hides
+        // (HiddenPhotoStore) is kept the same way.
 
         // A deliberate sign-out, journalled so it is distinguishable from the
         // app signing ITSELF out, the two look identical afterwards and only
@@ -1189,6 +1219,8 @@ class AuthRepository @Inject constructor(
         // their circles, and a stale hide could silently blank a destination of
         // theirs if an id ever collided.
         runCatching { hiddenDestinations.clear() }
+        // This account's privacy zones on this phone, and the zone the live stream was locked to.
+        runCatching { privacyZones?.get()?.wipe() }
         // A delete the platform refuses leaves a wipe owed, paid before the next load (OwedWipe).
         keyStoreRecovery.clearKeys()
         keyStoreRecovery.signedOut()
@@ -1209,18 +1241,20 @@ class AuthRepository @Inject constructor(
         // last location. Nothing writes this file; this app only reads and purges it,
         // so wipe it wholesale, that also clears the never-migrated "last" fix.
         runCatching { context.deleteSharedPreferences("map_view") }
-        // SECURITY: wipe the anonymous geocode credits + pinned key. They live in a
-        // SEPARATE EncryptedSharedPreferences file ("geocode_token_store"), untouched
-        // by the wipes above; the credits are single-use bearer tokens minted under
-        // this user's premium entitlement, so a same-device account switch would
-        // otherwise let the next user spend them.
-        runCatching { geocodeTokenManager.get().clearAll() }
+        // SECURITY: delete the anonymous lookup credits an older version kept for server-side lookup, in a file
+        // of their own the wipes above don't reach: single-use tokens minted under this user's subscription.
+        runCatching { context.deleteSharedPreferences("geocode_token_store") }
         // SECURITY: delete the plaintext reverse-geocoding tile cache. GeocodingRepository
         // stores downloaded tiles / city index / region DBs under File(filesDir, "geocoding")
         // in the CLEAR (only the region-selection preferences are encrypted). The tiles that
         // land there reveal which geographic areas the prior user reverse-geocoded, so on a
         // logout / account switch the whole dir must go. Best-effort (deleteRecursively); it
         // is plain filesystem I/O, independent of the Room DB wipe below.
+        // ...and first what the running app holds of it: the opened tiles and lists, recent searches and region
+        // choices. Without this the next account to sign in searched the previous one's tiles until a restart. The
+        // reset also moves the files to a new folder and deletes the old ones (a download still running ends in a
+        // folder nothing reads); the line below covers the first folder where there is no repository.
+        runCatching { geocoding?.get()?.resetForSignOut() }
         runCatching { java.io.File(context.filesDir, "geocoding").deleteRecursively() }
         // SECURITY: wipe the map tile caches. The cached tiles reveal which geographic areas
         // the prior user panned/zoomed the map over, so on a logout / account switch they must
@@ -1335,6 +1369,97 @@ class AuthRepository @Inject constructor(
     }
 
     /**
+     * Keeps a child's account's state ([minor] null: an adult). A `minor` without a state is kept as one this
+     * app doesn't know, which holds the account back like one awaiting a parent.
+     */
+    private fun keepMinor(minor: com.pingolin.track.data.remote.dto.MinorResponse?) {
+        sessionManager.keepMinor(
+            state = minor?.let { it.state ?: com.pingolin.track.util.ParentApproval.STATE_UNKNOWN },
+            ageGroup = minor?.ageGroup,
+            approvedBy = minor?.approvedBy,
+        )
+    }
+
+    /** What /auth/me says of a child's account now: still awaiting a parent, not (approved, or an adult's), or unknown. */
+    enum class ParentLook { AWAITING, CLEAR, UNKNOWN }
+
+    /** Reads /auth/me and keeps what it says ([keepReview]); UNKNOWN when it can't be read, and what was kept stays. */
+    suspend fun lookAtParent(): ParentLook {
+        return try {
+            val response = authApi.getCurrentUser()
+            val me = response.body()?.data
+            if (response.isSuccessful && me != null) {
+                keepReview(me)
+                if (sessionManager.isAwaitingParent()) ParentLook.AWAITING else ParentLook.CLEAR
+            } else {
+                ParentLook.UNKNOWN
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "lookAtParent: could not read /me", e)
+            ParentLook.UNKNOWN
+        }
+    }
+
+    /** Asks [email]'s owner to approve this account. True when sent: the server answers alike for any address. */
+    suspend fun askParent(email: String): Boolean {
+        return try {
+            authApi.askParent(com.pingolin.track.data.remote.dto.AskParentRequest(email.trim())).isSuccessful
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "askParent failed", e)
+            false
+        }
+    }
+
+    enum class Redeemed { APPROVED, INVALID, FAILED }
+
+    /**
+     * Sends the code a parent handed over ([code] as [com.pingolin.track.util.ParentApproval.normalizeCode] made it).
+     * APPROVED once the account no longer awaits a parent; INVALID for the server's `code_invalid`.
+     */
+    suspend fun redeemParentCode(code: String): Redeemed {
+        return try {
+            val response = authApi.redeemParentCode(com.pingolin.track.data.remote.dto.RedeemParentCodeRequest(code))
+            when {
+                response.isSuccessful -> {
+                    keepMinor(response.body()?.data?.minor)
+                    if (sessionManager.isAwaitingParent()) Redeemed.FAILED else Redeemed.APPROVED
+                }
+                com.pingolin.track.data.remote.dto.ApiErrors.codeOf(response) == com.pingolin.track.util.ParentApproval.CODE_INVALID ->
+                    Redeemed.INVALID
+                else -> Redeemed.FAILED
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "redeemParentCode failed", e)
+            Redeemed.FAILED
+        }
+    }
+
+    /**
+     * "I'm 18 now": accepts the Terms in force (auth's public config says which) as an adult, which ends the
+     * parent's approval. True when done.
+     */
+    suspend fun grownUp(): Boolean {
+        return try {
+            val terms = authApi.getConfig().body()?.termsVersion ?: return false
+            val response = authApi.grownUp(com.pingolin.track.data.remote.dto.GrownUpRequest(terms))
+            if (!response.isSuccessful) return false
+            keepMinor(response.body()?.data?.minor)
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "grownUp failed", e)
+            false
+        }
+    }
+
+    /**
      * Keeps this account's address as /auth/me has it now ([validateSession]), trimmed and lower-case (every
      * check compares it ignoring case: MemberConfirmation, CircleRepository.acceptInvite). The server reads it
      * live, so an address changed elsewhere arrives here at the next start. None, or a blank one, keeps what's
@@ -1347,32 +1472,19 @@ class AuthRepository @Inject constructor(
 
     /**
      * Keeps whether [me] still waits for an admin's approval, or was turned down. The auth server's
-     * token carries no Track audience in either case, so Track refuses every call. On an approval,
-     * the display name goes to Track, which the sign-in couldn't send before it.
+     * token carries no Track audience in either case, so Track refuses every call. Also whether it is a
+     * child's account and whether a parent has approved it ([keepMinor]).
      */
     private suspend fun keepReview(me: com.pingolin.track.data.remote.dto.UserResponse): Review {
         val waiting = me.registrationStatus == REGISTRATION_PENDING
         val rejected = me.registrationStatus == REGISTRATION_REJECTED
-        val held = sessionManager.isRegistrationPending() || sessionManager.isRegistrationRejected()
         // The one place the review is kept, and with it the stop of all that runs for an account held back.
         sessionManager.keepRegistrationReview(pending = waiting, rejected = rejected)
-        if (held && !waiting && !rejected) syncDisplayNameToTrack(me.displayName ?: sessionManager.getDisplayName())
+        keepMinor(me.minor)
         return when {
             waiting -> Review.WAITING
             rejected -> Review.REJECTED
             else -> Review.NOT_WAITING
-        }
-    }
-
-    /** The display name to Track's profile, where circle members see it. Best effort. */
-    private suspend fun syncDisplayNameToTrack(displayName: String?) {
-        if (displayName.isNullOrBlank()) return
-        try {
-            tracksApi.updateProfile(UpdateTracksProfileRequest(displayName = displayName))
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to sync display name to Track service", e)
         }
     }
 
@@ -1433,21 +1545,6 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    /** Verify an email with the token from its link. No session required. */
-    suspend fun verifyEmail(token: String): Result<Unit> {
-        return try {
-            val response = authApi.verifyEmail(VerifyEmailRequest(token))
-            val apiResponse = response.body()
-            if (response.isSuccessful && apiResponse?.success == true) {
-                Result.success(Unit)
-            } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't verify your email just now.")))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
     // ===== Re-authentication =====
 
     /**
@@ -1494,7 +1591,8 @@ class AuthRepository @Inject constructor(
                 SrpStep2Request(
                     sessionId = step1.sessionId,
                     clientPublic = proof.clientPublic,
-                    clientProof = proof.clientProof
+                    clientProof = proof.clientProof,
+                    loginKey = proof.loginKey,
                 )
             )
             val step2 = step2Response.body()?.data
@@ -1503,9 +1601,11 @@ class AuthRepository @Inject constructor(
                 throw Exception("Invalid password")
             }
             // M2, as at sign-in: the server knew the verifier, or its token is not
-            // used for anything. Said as the in-place password says it.
+            // used for anything. Said as the in-place password says it. No M2 only after
+            // the server took the login key this app sent.
             val serverProof = step2.serverProof
-            if (serverProof.isNullOrBlank() || !srpSession.step3(serverProof)) {
+            val proven = if (serverProof.isNullOrBlank()) proof.loginKey != null else srpSession.step3(serverProof)
+            if (!proven) {
                 throw Exception("Couldn't check your password just now.")
             }
 
@@ -1573,7 +1673,10 @@ class AuthRepository @Inject constructor(
             srp.step2(step1.salt, step1.serverPublic)
         }
         val step2Response = authApi.reauthStep2(
-            SrpStep2Request(sessionId = step1.sessionId, clientPublic = proof.clientPublic, clientProof = proof.clientProof)
+            SrpStep2Request(
+                sessionId = step1.sessionId, clientPublic = proof.clientPublic, clientProof = proof.clientProof,
+                loginKey = proof.loginKey,
+            )
         )
         val step2 = step2Response.body()?.data
         if (!step2Response.isSuccessful || step2 == null) {
@@ -1587,8 +1690,10 @@ class AuthRepository @Inject constructor(
             }
         }
         // M2: the server knew the verifier. Nothing it sent is used before this holds.
+        // As at sign-in: no M2 only after the server took the login key this app sent.
         val serverProof = step2.serverProof
-        if (serverProof.isNullOrBlank() || !srp.step3(serverProof)) {
+        val proven = if (serverProof.isNullOrBlank()) proof.loginKey != null else srp.step3(serverProof)
+        if (!proven) {
             Log.w(TAG, "In-place unlock: the server's proof did not verify")
             return InPlaceUnlock.FAILED
         }
@@ -1633,9 +1738,103 @@ class AuthRepository @Inject constructor(
                     ?.let { runCatching { hexEncode(java.util.Base64.getDecoder().decode(it)) }.getOrNull() },
             )
         )
+        // The password opened the master key: a device signed in before the post-quantum root
+        // existed picks it up here.
+        importPqRoot(masterKey, "Unlock")
         cryptoManager.persistKeys()
         Log.i(TAG, "Signing key restored in place")
+        sessionManager.getUserId()?.let { publishKemKey(it) }
+        reportPqReads()
         return InPlaceUnlock.UNLOCKED
+    }
+
+    /**
+     * The account's post-quantum root, derived in the SDK from the master key [masterKey]
+     * (base64) after the private key is imported. Non-fatal, like the signing key: without it
+     * this device waits for its next sign-in.
+     */
+    private fun importPqRoot(masterKey: String, step: String) {
+        runCatching { cryptoManager.importPqRootFromMasterKey(masterKey) }
+            .onFailure { Log.w(TAG, "$step: the post-quantum root was not derived (${it.javaClass.simpleName})") }
+    }
+
+    /**
+     * Publishes the account's X-Wing key, signed by its signing key, then its ML-DSA
+     * key with the account statement (signed by the signing key and the ML-DSA key),
+     * which names the X-Wing key and so goes only once that one is in. The server
+     * keeps the first key of each and answers 200 for the same one, so every sign-in
+     * sends them. Bounded and non-fatal: it never holds up or fails a sign-in, and a
+     * refusal waits for the next one.
+     */
+    private suspend fun publishKemKey(userId: String) {
+        val outcome = runCatching {
+            withTimeoutOrNull(3_000) {
+                val publication = cryptoManager.accountKemKeyPublication(userId)
+                authApi.publishKemKey(
+                    com.pingolin.track.data.remote.dto.KemKeyRequest(
+                        kemPublicKey = publication.kemPublicKey,
+                        kemKeySignature = publication.kemKeySignature,
+                    )
+                ).code()
+            }
+        }
+        val code = outcome.getOrNull()
+        if (code != 200) {
+            Log.w(TAG, "Post-quantum key not published (${code ?: outcome.exceptionOrNull()?.javaClass?.simpleName ?: "timeout"})")
+            return
+        }
+        val signed = try {
+            withTimeoutOrNull(3_000) {
+                val publication = cryptoManager.accountMldsaKeyPublication(userId)
+                authApi.publishMldsaKey(
+                    com.pingolin.track.data.remote.dto.MldsaKeyRequest(
+                        mldsaPublicKey = publication.mldsaPublicKey,
+                        pqKeysSignature = publication.pqKeysSignature,
+                        pqKeysMldsaSignature = publication.pqKeysMldsaSignature,
+                    )
+                ).code().toString()
+            }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.javaClass.simpleName
+        }
+        if (signed != "200") Log.w(TAG, "Post-quantum signing key not published (${signed ?: "timeout"})")
+    }
+
+    /**
+     * Says what this session's client reads (post-quantum readiness): with the
+     * account root, bits 1 | 4 | 8 (this version opens X-Wing seals beside the
+     * classical wrap and alone, storeCircleKeyWithSeal and
+     * storeFirstCircleKeyFromSeal, and asks for the latter), and 32 in a build
+     * that writes seals ([pqReadsToReport]); without, the client alone. Bounded
+     * and non-fatal like the publish; cancellation is passed on.
+     */
+    /**
+     * The session's readiness said again at a start (post-quantum): an update can bring a bit
+     * this session has not reported yet (such as 32), and sign-in alone would leave a long-lived
+     * session without it. Only with the root; bits only grow within a session, so saying them
+     * again changes nothing else.
+     */
+    suspend fun reportPqReadsAtStart() {
+        if (!cryptoManager.hasPqRoot()) return
+        reportPqReads()
+    }
+
+    private suspend fun reportPqReads() {
+        val reads = pqReadsToReport(cryptoManager.hasPqRoot(), com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV")
+        val code = try {
+            withTimeoutOrNull(3_000) {
+                authApi.reportPqReads(
+                    com.pingolin.track.data.remote.dto.PqReadsRequest(reads = reads, client = "track-app")
+                ).code()
+            }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (code != 200) Log.w(TAG, "Post-quantum readiness not reported (${code ?: "no answer"})")
     }
 
     /**

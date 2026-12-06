@@ -67,6 +67,7 @@ class KeyStorageCallbackImpl @Inject constructor(
         private const val KEY_CIRCLE_KEYS_JSON = "crypto_circle_keys_json"
         private const val KEY_PINNED_KEYS_JSON = "crypto_pinned_keys_json"
         private const val KEY_SIGNING_PRIVATE_KEY_B64 = "crypto_signing_private_key_b64"
+        private const val KEY_PQ_ROOT_B64 = "crypto_pq_root_b64"
     }
 
     override fun storeKeys(data: StoredKeyData) {
@@ -87,6 +88,13 @@ class KeyStorageCallbackImpl @Inject constructor(
                 editor.putString(KEY_SIGNING_PRIVATE_KEY_B64, data.signingPrivateKeyB64)
             } else {
                 editor.remove(KEY_SIGNING_PRIVATE_KEY_B64)
+            }
+            // The account's post-quantum root, kept like the signing key (written or removed
+            // with what the SDK holds).
+            if (data.pqRootB64 != null) {
+                editor.putString(KEY_PQ_ROOT_B64, data.pqRootB64)
+            } else {
+                editor.remove(KEY_PQ_ROOT_B64)
             }
             editor.apply()
             Log.d(TAG, "Stored crypto keys (pinned=${data.pinnedKeysJson != null}, signing=${data.signingPrivateKeyB64 != null})")
@@ -111,6 +119,8 @@ class KeyStorageCallbackImpl @Inject constructor(
             val circleKeysJson = encryptedSharedPreferences.getString(KEY_CIRCLE_KEYS_JSON, null)
             val pinnedKeysJson = encryptedSharedPreferences.getString(KEY_PINNED_KEYS_JSON, null)
             val signingPrivateKeyB64 = encryptedSharedPreferences.getString(KEY_SIGNING_PRIVATE_KEY_B64, null)
+            // Not one of the four: a root alone is no key store.
+            val pqRootB64 = encryptedSharedPreferences.getString(KEY_PQ_ROOT_B64, null)?.takeIf { it.isNotEmpty() }
             if (privateKey == null && circleKeysJson == null && pinnedKeysJson == null && signingPrivateKeyB64 == null) {
                 Log.d(TAG, "No crypto keys found")
                 null
@@ -124,6 +134,7 @@ class KeyStorageCallbackImpl @Inject constructor(
                     circleKeysJson = circleKeysJson ?: "",
                     pinnedKeysJson = pinnedKeysJson,
                     signingPrivateKeyB64 = signingPrivateKeyB64,
+                    pqRootB64 = pqRootB64,
                 )
             }
         } catch (e: Exception) {
@@ -158,6 +169,7 @@ class KeyStorageCallbackImpl @Inject constructor(
                 .remove(KEY_CIRCLE_KEYS_JSON)
                 .remove(KEY_PINNED_KEYS_JSON)
                 .remove(KEY_SIGNING_PRIVATE_KEY_B64)
+                .remove(KEY_PQ_ROOT_B64)
                 .commit()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete crypto keys (${e.javaClass.simpleName})")

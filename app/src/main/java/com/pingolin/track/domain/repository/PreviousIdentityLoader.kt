@@ -78,6 +78,12 @@ class PreviousIdentityLoader @Inject constructor(
     /** Every sealed identity this session has seen: what the SDK import is given (it replaces its set). */
     private val held = LinkedHashSet<SealedPreviousIdentity>()
 
+    /** The identities' sealed roots this session has seen, as [held] (the SDK's import replaces its set too). */
+    private val heldRoots = LinkedHashSet<SealedPreviousIdentity>()
+
+    /** How many of [heldRoots] the SDK opened at the last import. */
+    private var rootsOpened = 0
+
     private var running = false
     private var lastRecheckAt: Long? = null
     private var pending = false
@@ -111,7 +117,7 @@ class PreviousIdentityLoader @Inject constructor(
             val response = authApi.getPreviousIdentities()
             val sealed = sealedIn(response)
             // Stored only into the session it was asked for.
-            val stored = store(session, sealed, markLoaded = true) ?: return 0
+            val stored = store(session, sealed, rootsIn(response), markLoaded = true) ?: return 0
             // INFO, not debug: release builds strip Log.d, and this is the only
             // signal that says whether a device can read pre-reset data.
             android.util.Log.i(TAG, "previous identities: ${stored.second} of ${sealed.size} sealed opened")
@@ -220,12 +226,12 @@ class PreviousIdentityLoader @Inject constructor(
                 android.util.Log.i(TAG, "re-check: previous identities unavailable: HTTP ${response.code()}")
                 return
             }
-            sealedIn(response)
+            sealedIn(response) to rootsIn(response)
         } catch (e: Exception) {
             android.util.Log.i(TAG, "re-check: previous identities unavailable: ${e.message}")
             return
         }
-        val (before, after) = store(session, sealed, markLoaded = false) ?: return
+        val (before, after) = store(session, sealed.first, sealed.second, markLoaded = false) ?: return
         android.util.Log.i(TAG, "re-check: $after previous identities open (was $before)")
         if (after.total > before.total) runCatching { onNewlyOpened?.invoke() }
     }
@@ -237,19 +243,43 @@ class PreviousIdentityLoader @Inject constructor(
         }
 
     /**
-     * What the SDK holds open: identities, and the signing keys their v2 blobs brought. A v1
-     * identity that gains its signing key counts as more opened: that is what lets an owner's
-     * own circle, signed before the reset, open.
+     * Per identity, its sealed root when the answer has one
+     * (post-quantum).
      */
-    internal data class Opened(val identities: Int, val signingKeys: Int) {
-        val total get() = identities + signingKeys
-        override fun toString() = "$identities (with $signingKeys signing keys)"
+    private fun rootsIn(response: retrofit2.Response<com.pingolin.track.data.remote.dto.ApiResponse<com.pingolin.track.data.remote.dto.PreviousIdentitiesResponse>>) =
+        response.body()?.data?.identities.orEmpty().mapNotNull { row ->
+            row.appSealedPqRoot?.let { SealedPreviousIdentity(nonce = it.nonce, ciphertext = it.ciphertext) }
+        }
+
+    /**
+     * What the SDK holds open: identities, the signing keys their v2 blobs brought, and their
+     * roots. A v1 identity that gains its signing key counts as more opened: that is what lets
+     * an owner's own circle, signed before the reset, open; a root that opens lets the X-Wing
+     * seals made for that identity open.
+     */
+    internal data class Opened(val identities: Int, val signingKeys: Int, val roots: Int = 0) {
+        val total get() = identities + signingKeys + roots
+        override fun toString() = "$identities (with $signingKeys signing keys, $roots roots)"
     }
 
     private fun openedNow() = Opened(
         cryptoManager.previousIdentityCount().toInt(),
         runCatching { cryptoManager.previousSigningPublicKeys().size }.getOrDefault(0),
+        rootsOpened,
     )
+
+    /**
+     * The SDK opens each root with this account's root (none here: 0, never a failure; the
+     * private keys stand on their own). Its import replaces the roots it held, so it is given
+     * every one this session has seen.
+     */
+    private fun importRoots(roots: List<SealedPreviousIdentity>): Int =
+        try {
+            cryptoManager.importPreviousIdentityRoots(roots).toInt()
+        } catch (e: Exception) {
+            android.util.Log.i(TAG, "previous identities: roots not opened (${e.javaClass.simpleName})")
+            0
+        }
 
     /**
      * Adds [sealed] to what this session holds and gives the SDK the union, only for the
@@ -257,7 +287,12 @@ class PreviousIdentityLoader @Inject constructor(
      * is v2's, which prefers a v2 blob over a v1 blob of the same identity, so a later
      * v1-only answer never drops a signing key an earlier one brought.
      */
-    private fun store(session: Long, sealed: List<SealedPreviousIdentity>, markLoaded: Boolean): Pair<Opened, Opened>? =
+    private fun store(
+        session: Long,
+        sealed: List<SealedPreviousIdentity>,
+        roots: List<SealedPreviousIdentity>,
+        markLoaded: Boolean,
+    ): Pair<Opened, Opened>? =
         synchronized(lock) {
             if (generation != session) {
                 android.util.Log.i(TAG, "previous identities for a session that has ended: dropped")
@@ -267,7 +302,11 @@ class PreviousIdentityLoader @Inject constructor(
             val before = openedNow()
             val grew = held.addAll(sealed)
             if (grew) cryptoManager.importPreviousIdentitiesV2(held.toList())
-            before to (if (grew) openedNow() else before)
+            // A root the SDK could not open yet (no account root at the time) is tried again
+            // with the next answer.
+            val rootsGrew = heldRoots.addAll(roots) || (heldRoots.size > rootsOpened && roots.isNotEmpty())
+            if (rootsGrew) rootsOpened = importRoots(heldRoots.toList())
+            before to (if (grew || rootsGrew) openedNow() else before)
         }
 
     /**
@@ -280,6 +319,8 @@ class PreviousIdentityLoader @Inject constructor(
         synchronized(lock) {
             generation++
             held.clear()
+            heldRoots.clear()
+            rootsOpened = 0
             pending = false
             pendingRun?.cancel()
             pendingRun = null

@@ -31,11 +31,13 @@ import java.util.*
 
 /**
  * Adapter for displaying received invites in a RecyclerView.
- * Each item shows the invite details with Accept and Decline buttons.
+ * Each item shows the invite details, what joining means, and Block, Report, Decline and Accept.
  */
 class ReceivedInvitesAdapter(
     private val onAcceptClick: (ReceivedInviteResponse) -> Unit,
-    private val onDeclineClick: (ReceivedInviteResponse) -> Unit
+    private val onDeclineClick: (ReceivedInviteResponse) -> Unit,
+    private val onBlockClick: (ReceivedInviteResponse) -> Unit = {},
+    private val onReportClick: (ReceivedInviteResponse) -> Unit = {},
 ) : ListAdapter<ReceivedInviteResponse, ReceivedInvitesAdapter.ViewHolder>(DiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -106,6 +108,8 @@ class ReceivedInvitesAdapter(
 
             binding.btnAccept.setOnClickListener { onAcceptClick(invite) }
             binding.btnDecline.setOnClickListener { onDeclineClick(invite) }
+            binding.btnBlockInviter.setOnClickListener { onBlockClick(invite) }
+            binding.btnReportInvite.setOnClickListener { onReportClick(invite) }
         }
     }
 

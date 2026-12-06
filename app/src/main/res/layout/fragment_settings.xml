@@ -205,6 +205,87 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
+                    <!-- This account's photo, or its initials: what the people in its circles see. The round is
+                         decoration, with "Photo" beside it. The buttons are one under the other, so none is cut
+                         short in a longer language. -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:padding="4dp">
+
+                        <TextView
+                            android:id="@+id/tvOwnPhoto"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:gravity="center"
+                            android:background="@drawable/bg_member_avatar"
+                            android:importantForAccessibility="no"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:textColor="#1C1C1E"
+                            tools:text="AS" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="16dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/photo_title"
+                                android:textSize="16sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/photo_hint"
+                                android:textSize="13sp"
+                                android:textColor="?android:attr/textColorSecondary" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnChoosePhoto"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/photo_choose"
+                                style="@style/Widget.Material3.Button.TonalButton" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnRemovePhoto"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/photo_remove"
+                                android:visibility="gone"
+                                tools:visibility="visible"
+                                style="@style/Widget.Material3.Button.OutlinedButton" />
+
+                            <TextView
+                                android:id="@+id/tvPhotoProblem"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:accessibilityLiveRegion="polite"
+                                android:textSize="13sp"
+                                android:textColor="@color/error_text"
+                                android:visibility="gone"
+                                tools:text="@string/photo_unusable" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="?attr/colorOutlineVariant" />
+
                     <LinearLayout
                         android:id="@+id/layoutDisplayName"
                         android:layout_width="match_parent"
@@ -826,124 +907,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Geocoding Section -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="@string/geocoding_title"
-                android:textSize="14sp"
-                android:textColor="?attr/colorPrimary"
-                android:textStyle="bold" />
-
-            <!-- Single card containing both rows so the section matches the
-                 visual rhythm of the others (Push Notifications, Tracking,
-                 etc.) instead of looking like two separate bubbles. -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardCornerRadius="12dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <!-- Server-side geocoder toggle. Two-row label/badge
-                         layout: title and (i) info button on the top row,
-                         Premium badge on a second row below the title. A
-                         badge to the right of the title would get clipped
-                         when the title is long enough to push it
-                         off-screen; stacking the badge under the title
-                         gives both labels their own horizontal budget. -->
-                    <LinearLayout
-                        android:id="@+id/layoutServerGeocoderMain"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingVertical="4dp">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:layout_marginEnd="8dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:labelFor="@id/switchServerGeocoderMain"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:maxLines="1"
-                                    android:ellipsize="end"
-                                    android:text="@string/geocoding_server_title"
-                                    android:textAppearance="?attr/textAppearanceBodyLarge" />
-
-                                <ImageButton
-                                    android:id="@+id/btnServerGeocoderInfoMain"
-                                    android:layout_width="32dp"
-                                    android:layout_height="32dp"
-                                    android:layout_marginStart="4dp"
-                                    android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:src="@drawable/ic_info"
-                                    android:contentDescription="@string/geocoding_server_info_content_description"
-                                    app:tint="?attr/colorOnSurfaceVariant" />
-
-                            </LinearLayout>
-
-                            <TextView
-                                android:id="@+id/chipServerGeocoderPremiumMain"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
-                                android:paddingHorizontal="8dp"
-                                android:paddingVertical="2dp"
-                                android:background="@drawable/bg_premium_badge"
-                                android:text="@string/premium_badge"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                android:textColor="#D97706"
-                                android:textAllCaps="true"
-                                android:letterSpacing="0.05"
-                                android:includeFontPadding="false" />
-
-                        </LinearLayout>
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchServerGeocoderMain"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
-
-                    </LinearLayout>
-
-                    <!-- Privacy note. Has an id because it MUST follow the
-                         server-geocoder switch directly above it: a fixed "all
-                         lookups are local" states the opposite of the truth once
-                         that toggle is on. -->
-                    <TextView
-                        android:id="@+id/tvGeocodingPrivacyNote"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/geocoding_privacy_note"
-                        android:textSize="11sp"
-                        android:textColor="?android:attr/textColorSecondary"
-                        android:drawableStart="@drawable/ic_lock"
-                        android:drawablePadding="4dp" />
-
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
             <!-- Tracking Section -->
             <TextView
                 android:layout_width="wrap_content"
@@ -965,6 +928,53 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="16dp">
+
+                    <!-- Privacy zones: places where every circle sees this person at the zone's center. Its own
+                         screen; the line under the title says what a zone does. -->
+                    <LinearLayout
+                        android:id="@+id/btnPrivacyZones"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingVertical="8dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:background="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/privacy_zones_title"
+                                android:textSize="16sp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/privacy_zones_summary"
+                                android:textSize="12sp"
+                                android:textColor="?android:attr/textColorSecondary" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:src="@drawable/ic_chevron_right"
+                            android:importantForAccessibility="no" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="8dp"
+                        android:background="?android:attr/listDivider" />
 
                     <!-- Send on Interval -->
                     <LinearLayout
@@ -1469,6 +1479,67 @@
                         android:layout_height="1dp"
                         android:layout_marginVertical="12dp"
                         android:background="?android:attr/listDivider" />
+
+                    <!-- A child's account a parent approved (SettingsFragment.bindParentRows): who approved it,
+                         what happens to their location, and "I'm 18 now". Hidden for everyone else. -->
+                    <LinearLayout
+                        android:id="@+id/parentRows"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvApprovedBy"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:gravity="center_vertical"
+                            android:textSize="16sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="12dp"
+                            android:background="?android:attr/listDivider" />
+
+                        <TextView
+                            android:id="@+id/btnParentWhatHappens"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:gravity="center_vertical"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text="@string/parent_what_happens"
+                            android:textSize="16sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="12dp"
+                            android:background="?android:attr/listDivider" />
+
+                        <TextView
+                            android:id="@+id/btnGrownUp"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:gravity="center_vertical"
+                            android:background="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text="@string/parent_grown_up"
+                            android:textSize="16sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="12dp"
+                            android:background="?android:attr/listDivider" />
+
+                    </LinearLayout>
 
                     <!-- Blocked people: who may not invite this person to a circle. The
                          title alone: what it does is the first line of the screen it
@@ -1976,6 +2047,53 @@
                         android:layout_height="24dp"
                         android:src="@drawable/ic_chevron_right"
                         android:contentDescription="@string/settings_privacy_policy"
+                        app:tint="?android:attr/textColorSecondary" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <!-- California's notice at collection, straight to its section (11 CCR 7012(f)-(g)). -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardUsPrivacyNotice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardCornerRadius="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_us_privacy_notice"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_opens_in_browser"
+                            android:textSize="12sp"
+                            android:textColor="?android:attr/textColorSecondary" />
+
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_chevron_right"
+                        android:contentDescription="@string/settings_us_privacy_notice"
                         app:tint="?android:attr/textColorSecondary" />
 
                 </LinearLayout>

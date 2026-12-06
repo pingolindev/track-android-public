@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,7 +48,8 @@ class CurrentKeyGateWiringTest {
     @Test
     fun `the envelope send filters its targets through the gate before anything is sealed`() {
         val body = bodyOf(source("LocationRepository"), "private suspend fun sendEnvelope(")
-        val filter = body.indexOf("val sealable = targetIds.filter { currentKeyGate.mayStreamLocationTo(it) }")
+        // The targets the privacy zones leave (all of them once the zones are known), through the gate.
+        val filter = body.indexOf("val sealable = zoneTargets.filter { currentKeyGate.mayStreamLocationTo(it) }")
         val sessionKeys = body.indexOf("for (targetId in sealable)")
         val sdkTargets = body.indexOf("val sdkTargetIds = sealable.map")
         val sealing = body.indexOf("for (targetCircleId in sdkTargetIds)")
@@ -105,6 +107,12 @@ class CurrentKeyGateWiringTest {
                 "private suspend fun sealOwnName(" to "currentKeyGate.holdsCurrentKey(circleId)",
                 "suspend fun uploadEncryptedDisplayNames(" to "sealOwnName(circle.id, again = true)",
             ),
+            "AvatarRepository" to listOf(
+                // This account's picture's key: the save and the share check both wrap it through wrapForCircle.
+                "private suspend fun wrapForCircle(" to "currentKeyGate.holdsCurrentKey(circleId)",
+                "private suspend fun put(" to "wrapForCircle(due.circleId,",
+                "private suspend fun checkShares(" to "wrapForCircle(one.circleId,",
+            ),
         )
         for ((file, checks) in gated) {
             val src = source(file)
@@ -112,6 +120,23 @@ class CurrentKeyGateWiringTest {
                 assertTrue("$file: $signature must call $call", bodyOf(src, signature).contains(call))
             }
         }
+    }
+
+    /** [text] without its comments, which name the calls they explain. */
+    private fun code(text: String): String =
+        text.replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("""//[^\n]*"""), "")
+
+    @Test
+    fun `a picture's key is wrapped for a circle in one place, behind the gate, and nowhere else`() {
+        val calls = java.io.File("src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .associate { it.name to Regex("""\bwrapAvatarKeyForCircle\b""").findAll(code(it.readText())).count() }
+            .filterValues { it > 0 }
+        assertEquals("every wrapAvatarKeyForCircle in the app, by name", mapOf("AvatarRepository.kt" to 1), calls)
+
+        val wrap = code(bodyOf(source("AvatarRepository"), "private suspend fun wrapForCircle("))
+        val gate = wrap.indexOf("if (!currentKeyGate.holdsCurrentKey(circleId)) return null")
+        val sealing = wrap.indexOf("cryptoManager.wrapAvatarKeyForCircle(circleId,")
+        assertTrue("wrapForCircle must ask the gate before it wraps", gate in 0 until sealing)
     }
 
     @Test

@@ -70,7 +70,7 @@ class FakeMembershipStatements(
         )
     }
 
-    override fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String) =
+    override fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String, signatureMldsaHex: String?) =
         parse(statementHex) != null && signatureHex == "$signerSigningKeyHex:$statementHex"
 
     /** Signing keys of this account's identities from before a reset, restored here. */

@@ -27,6 +27,7 @@ import com.pingolin.track.domain.repository.DecryptedCheckIn
 import com.pingolin.track.domain.repository.DecryptedCircleMembership
 import com.pingolin.track.domain.repository.DecryptedDataExport
 import com.pingolin.track.domain.repository.DecryptedLocation
+import com.pingolin.track.domain.repository.DecryptedOwnPhoto
 import com.pingolin.track.domain.repository.DecryptedPlace
 import org.junit.Assert.*
 import org.junit.Test
@@ -60,12 +61,13 @@ class TrackBackupFileTest {
         alerts: JsonArray? = null,
         privacy: JsonArray? = null,
         preferences: JsonObject? = null,
-        blockedPeople: JsonArray? = null
+        blockedPeople: JsonArray? = null,
+        avatar: JsonObject? = null
     ) = DataExportResponse(
         metadata = metadata(), devices = null, circles = null, places = null,
         checkIns = null, locations = null,
         alerts = alerts, alertRules = null, inactivityAlerts = null,
-        privacy = privacy, preferences = preferences, blockedPeople = blockedPeople
+        privacy = privacy, preferences = preferences, blockedPeople = blockedPeople, avatar = avatar
     )
 
     private fun location(
@@ -80,12 +82,13 @@ class TrackBackupFileTest {
     private fun built(
         raw: DataExportResponse = raw(),
         places: List<DecryptedPlace>? = listOf(place()),
-        locations: List<DecryptedLocation>? = null
+        locations: List<DecryptedLocation>? = null,
+        ownPhoto: DecryptedOwnPhoto? = null
     ): JsonObject = TrackBackupFile.build(
         raw = raw,
         decrypted = DecryptedDataExport(
             metadata = raw.metadata, devices = null, circles = null,
-            places = places, checkIns = null, locations = locations
+            places = places, checkIns = null, locations = locations, ownPhoto = ownPhoto
         ),
         pagesFetched = 3,
         isComplete = true,
@@ -271,6 +274,30 @@ class TrackBackupFileTest {
         val older = built(raw = raw())
         assertFalse(older.has("blocked_people"))
         assertFalse(older.getAsJsonObject("export").getAsJsonObject("sections").has("blocked_people"))
+    }
+
+    /** Format 1.10: the same three names the web and iOS write, and the count every one-object section has. */
+    @Test
+    fun `this account's photo is written under the web's key names, and none leaves no section`() {
+        val file = built(ownPhoto = DecryptedOwnPhoto("a1", "2026-11-24T10:00:00Z", "data:image/jpeg;base64,/9j/2Q=="))
+        val photo = file.getAsJsonObject("avatar")
+        assertEquals(listOf("avatar_id", "updated_at", "photo"), photo.keySet().toList())
+        assertEquals("a1", photo.get("avatar_id").asString)
+        assertEquals("2026-11-24T10:00:00Z", photo.get("updated_at").asString)
+        assertEquals("data:image/jpeg;base64,/9j/2Q==", photo.get("photo").asString)
+        assertEquals(1, file.getAsJsonObject("export").getAsJsonObject("sections").get("avatar").asInt)
+
+        // What was served as no text is left out.
+        val odd = built(ownPhoto = DecryptedOwnPhoto(null, null, "[unavailable]"))
+        assertEquals("""{"photo":"[unavailable]"}""", odd.getAsJsonObject("avatar").toString())
+        assertEquals(1, odd.getAsJsonObject("export").getAsJsonObject("sections").get("avatar").asInt)
+
+        // As it was served it never goes in: that is its ciphertext, and the key that opens it.
+        val sealed = JsonObject().apply { addProperty("ciphertext", "c"); addProperty("owner_wrapped_key", "k") }
+        for (none in listOf(built(raw = raw()), built(raw = raw(avatar = sealed)))) {
+            assertFalse(none.has("avatar"))
+            assertFalse(none.getAsJsonObject("export").getAsJsonObject("sections").has("avatar"))
+        }
     }
 
     @Test

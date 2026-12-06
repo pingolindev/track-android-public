@@ -185,6 +185,19 @@ class NamedNotificationCopyTest {
     }
 
     @Test
+    fun `a newcomer shown the circle from when they joined is named with that sentence`() {
+        val body = "Someone joined a circle you are in. They can see its locations from now on."
+        assertEquals(
+            "New circle member" to "Ana joined Family. They can see its locations from now on.",
+            copy("member_joined", "New circle member", body, Names(person = "Ana", circle = "Family")),
+        )
+        assertEquals(
+            "New circle member" to "Ana joined a circle you are in. They can see its locations from now on.",
+            copy("member_joined", "New circle member", body, Names(person = "Ana", circle = "Family"), Detail.NAMES),
+        )
+    }
+
+    @Test
     fun `ownership changes say who asked and who owns it now`() {
         assertEquals(
             "Bob asked to take over your circle" to "Refuse by Oct 28.",

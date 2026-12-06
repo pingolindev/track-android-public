@@ -30,18 +30,28 @@
         android:textColor="?android:attr/textColorSecondary" />
 
     <!-- Shown only when this layout is reused as the INVITE dialog, never when
-         joining. Gone by default for that reason. Appended last on purpose: the
-         invite path rewrites the helper text above via getChildAt(1), so a view
-         inserted before it would silently retarget that. -->
+         joining. Gone by default for that reason. Both come after the helper text
+         on purpose: the invite path rewrites it via getChildAt(1), so a view
+         inserted before it would silently retarget that. Off unless the person
+         asks: a newcomer sees the circle from when they join. -->
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/swSharePast"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:minHeight="48dp"
+        android:visibility="gone"
+        android:checked="false"
+        android:text="@string/invite_share_past" />
+
     <TextView
         android:id="@+id/tvHistoryWarning"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:visibility="gone"
-        android:text="@string/invite_history_warning"
+        android:text="@string/invite_history_from_join"
         android:textSize="12sp"
-        android:textStyle="bold"
-        android:textColor="?android:attr/textColorPrimary" />
+        android:textColor="?android:attr/textColorSecondary" />
 
 </LinearLayout>

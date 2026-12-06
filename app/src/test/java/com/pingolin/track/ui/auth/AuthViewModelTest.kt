@@ -449,31 +449,6 @@ class AuthViewModelTest {
     }
 
     // =============================================================================
-    // EMAIL VERIFICATION TESTS
-    // =============================================================================
-
-    @Test
-    fun `verifyEmail with empty token shows error`() = runTest {
-        viewModel.verifyEmail("")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertTrue("State should be Error", state is AuthUiState.Error)
-        assertEquals("Invalid verification token", (state as AuthUiState.Error).message)
-    }
-
-    @Test
-    fun `successful email verification transitions to EmailVerified`() = runTest {
-        coEvery { authRepository.verifyEmail("valid-token") } returns Result.success(Unit)
-
-        viewModel.verifyEmail("valid-token")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertTrue("State should be EmailVerified", state is AuthUiState.EmailVerified)
-    }
-
-    // =============================================================================
     // STATE MANAGEMENT TESTS
     // =============================================================================
 

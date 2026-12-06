@@ -69,12 +69,15 @@ import com.pingolin.track.domain.repository.CheckInRepository
 import com.pingolin.track.domain.repository.DestinationRepository
 import com.pingolin.track.service.LocationTrackingService
 import com.pingolin.track.ui.main.MainViewModel
+import com.pingolin.track.ui.photo.MemberPicture
+import com.pingolin.track.ui.photo.initialsOf
 import com.pingolin.track.ui.places.showPlaceAlertEditor
 import com.pingolin.track.util.PlaceIconUtils
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.plainText
 import com.pingolin.track.util.showDestructive
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -150,6 +153,9 @@ class MapFragment : Fragment() {
     private val viewModel: MapViewModel by activityViewModels()
     private val mainViewModel: MainViewModel by activityViewModels()
 
+    /** The sign (who can see you): its pill sits under the circle selector, and its sheet reads the same model. */
+    private val whoCanSeeYou: WhoCanSeeYouViewModel by viewModels()
+
     /**
      * Backs the place-alert editor opened from the map's place sheet.
      *
@@ -172,6 +178,9 @@ class MapFragment : Fragment() {
     @Inject
     lateinit var sessionManager: SessionManager
 
+    @Inject
+    lateinit var reportSender: com.pingolin.track.ui.report.ReportSender
+
     /** The sync error's banner (KeyStoreRecovery): stored keys that need a sign-in. */
     @Inject
     lateinit var keyStoreRecovery: com.pingolin.track.util.KeyStoreRecovery
@@ -188,6 +197,9 @@ class MapFragment : Fragment() {
     /** Who shares only an approximate location, and how large their area is. */
     @Inject
     lateinit var approximateMembers: com.pingolin.track.util.ApproximateMembersStore
+
+    @Inject
+    lateinit var avatarRepository: com.pingolin.track.domain.repository.AvatarRepository
 
     @Inject
     lateinit var checkInRepository: CheckInRepository
@@ -725,7 +737,7 @@ class MapFragment : Fragment() {
                     if (fanFeatures.isNotEmpty()) {
                         val userId = fanFeatures.first().getStringProperty("userId")
                         if (userId != null) {
-                            val loc = viewModel.memberLocations.value.find { it.userId == userId }
+                            val loc = drawnMemberLocations.find { it.userId == userId }
                             if (loc != null) {
                                 // Picking one co-located member collapses the rest.
                                 clearFannedCluster()
@@ -755,7 +767,7 @@ class MapFragment : Fragment() {
                 // belongs to the member handler above, and the 15 m proximity check
                 // below would steal it and show the address dialog instead.
                 val selfMarkerVisible = myUserId != null &&
-                    viewModel.memberLocations.value.any { it.userId == myUserId }
+                    drawnMemberLocations.any { it.userId == myUserId }
                 val userLocation = if (locationComponentActivated && !selfMarkerVisible) {
                     map.locationComponent.lastKnownLocation
                 } else null
@@ -921,6 +933,16 @@ class MapFragment : Fragment() {
                 .setMessage(displayText)
                 .setPositiveButton(getString(R.string.map_add)) { _, _ ->
                     showCreatePlaceFromMapDialog(latitude, longitude, address)
+                }
+                // A privacy zone here: the editor opens on this point.
+                .setNeutralButton(getString(R.string.map_make_privacy_zone)) { _, _ ->
+                    findNavController().navigate(
+                        R.id.privacyZoneEditorFragment,
+                        androidx.core.os.bundleOf(
+                            com.pingolin.track.ui.privacyzones.PrivacyZoneEditorFragment.ARG_LAT to latitude,
+                            com.pingolin.track.ui.privacyzones.PrivacyZoneEditorFragment.ARG_LNG to longitude,
+                        ),
+                    )
                 }
                 .setNegativeButton(getString(R.string.cancel), null)
                 .show()
@@ -1151,8 +1173,7 @@ class MapFragment : Fragment() {
         // alone, the cache would outlive a change to what gets patched IN, and
         // an app update that changes the tile source would replay the previous
         // version's patched style, tile source and all, on its next launch.
-        val cacheKey = "${styleUrl.hashCode()}-${tileTemplate.hashCode()}"
-        val cacheFile = java.io.File(requireContext().cacheDir, "map-style-$cacheKey.json")
+        val cacheFile = MapStyleSource.cacheFile(requireContext(), styleUrl, tileTemplate)
 
         viewLifecycleOwner.lifecycleScope.launch {
             // 1) Cached style → apply instantly.
@@ -1301,47 +1322,8 @@ class MapFragment : Fragment() {
     }
 
     /** Fetch a style JSON and repoint its "protomaps" source at [tileTemplate]. */
-    private suspend fun fetchAndPatchPMTilesStyle(styleUrl: String, tileTemplate: String): String? {
-        return withContext(Dispatchers.IO) {
-            try {
-                val request = Request.Builder().url(styleUrl).build()
-                val response = mapOkHttpClient.newCall(request).execute()
-
-                if (!response.isSuccessful) {
-                    android.util.Log.e("MapFragment", "Failed to fetch style: ${response.code}")
-                    return@withContext null
-                }
-
-                val styleJson = response.body?.string() ?: return@withContext null
-                val style = JSONObject(styleJson)
-
-                val sources = style.optJSONObject("sources")
-                val protomaps = sources?.optJSONObject("protomaps")
-                if (protomaps != null) {
-                    // Individual tiles, not the archive. The archive is 134 GB,
-                    // which Cloudflare will not cache, so reading it directly would
-                    // make every directory walk and every tile an origin round trip
-                    // from this device that no other device could reuse. The tile
-                    // server serves the same data a tile at a time, small enough to
-                    // cache at the edge like the sprites and fonts.
-                    //
-                    // `url` must be REMOVED, not merely overwritten: with both keys
-                    // present MapLibre prefers `url` and this does nothing at all.
-                    protomaps.remove("url")
-                    protomaps.put("tiles", org.json.JSONArray().put(tileTemplate))
-                    // Free when the source reads `url`: MapLibre takes them from
-                    // the archive header. Nothing supplies them with `tiles`.
-                    protomaps.put("minzoom", SessionManager.PMTILES_MIN_ZOOM)
-                    protomaps.put("maxzoom", SessionManager.PMTILES_MAX_ZOOM)
-                }
-
-                style.toString()
-            } catch (e: Exception) {
-                android.util.Log.e("MapFragment", "Failed to fetch/patch PMTiles style: ${e.message}")
-                null
-            }
-        }
-    }
+    private suspend fun fetchAndPatchPMTilesStyle(styleUrl: String, tileTemplate: String): String? =
+        MapStyleSource.fetchAndPatch(mapOkHttpClient, styleUrl, tileTemplate)
 
     /**
      * Best place name for a screen point, read off the rendered tiles. Used when
@@ -1515,46 +1497,55 @@ class MapFragment : Fragment() {
         // Fetch a fix BEFORE activating the component: the camera move below has to
         // happen in the same pass, or the map visibly sits on its default view first.
         viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                var location = locationProvider.lastLocation()
-                if (location == null) {
-                    location = locationProvider.currentLocation(
-                        com.pingolin.track.location.LocationAccuracy.HIGH
-                    )
-                }
+            // Without a fix the component is activated all the same, so that
+            // lastKnownLocation works once one arrives.
+            val location = try {
+                locationProvider.lastLocation()
+                    ?: locationProvider.currentLocation(com.pingolin.track.location.LocationAccuracy.HIGH)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
 
-                // Cold start only: centre on the user's own location, refining the
-                // (possibly stale) persisted seed to the live fix. Saving it makes
-                // the position sticky: the auto-fit won't reframe to all members,
-                // and a tab return restores it, and persisting it seeds the next
-                // cold start.
-                //
-                // Both guards matter. consumedPendingZoom means the user navigated
-                // here aiming at a specific target (a row in Places); snapping back
-                // to GPS would erase that intent. A non-null savedCamera means this
-                // is a tab return with a view already framed. Both are re-checked
-                // HERE, after the location await, so anything that landed while the
-                // fix was pending isn't clobbered.
-                if (!consumedPendingZoom &&
-                    (coldStartRecenterSelf || viewModel.savedCamera == null)
-                ) {
-                    location?.let {
-                        map.moveCamera(
-                            CameraUpdateFactory.newCameraPosition(
-                                CameraPosition.Builder()
-                                    .target(LatLng(it.latitude, it.longitude))
-                                    .zoom(SELF_LOCATION_ZOOM)
-                                    .build()
-                            )
+            // The style can be replaced while the fix is pending: a newer one was
+            // fetched, or the theme changed. MapLibre throws on one that is gone, and
+            // the new one comes through here itself.
+            if (safeStyle !== style) return@launch
+
+            // Cold start only: centre on the user's own location, refining the
+            // (possibly stale) persisted seed to the live fix. Saving it makes
+            // the position sticky (the auto-fit won't reframe to all members,
+            // and a tab return restores it), and persisting it seeds the next
+            // cold start.
+            //
+            // Both guards matter. consumedPendingZoom means the user navigated
+            // here aiming at a specific target (a row in Places); snapping back
+            // to GPS would erase that intent. A non-null savedCamera means this
+            // is a tab return with a view already framed. Both are re-checked
+            // HERE, after the location await, so anything that landed while the
+            // fix was pending isn't clobbered.
+            if (!consumedPendingZoom &&
+                (coldStartRecenterSelf || viewModel.savedCamera == null)
+            ) {
+                location?.let {
+                    map.moveCamera(
+                        CameraUpdateFactory.newCameraPosition(
+                            CameraPosition.Builder()
+                                .target(LatLng(it.latitude, it.longitude))
+                                .zoom(SELF_LOCATION_ZOOM)
+                                .build()
                         )
-                        viewModel.savedCamera =
-                            MapViewModel.SavedCamera(it.latitude, it.longitude, SELF_LOCATION_ZOOM, 0.0, 0.0)
-                        hasInitiallyZoomedToMembers = true
-                        persistSelfLoc(it.latitude, it.longitude)
-                    }
-                    coldStartRecenterSelf = false
+                    )
+                    viewModel.savedCamera =
+                        MapViewModel.SavedCamera(it.latitude, it.longitude, SELF_LOCATION_ZOOM, 0.0, 0.0)
+                    hasInitiallyZoomedToMembers = true
+                    persistSelfLoc(it.latitude, it.longitude)
                 }
+                coldStartRecenterSelf = false
+            }
 
+            try {
                 val locationComponentOptions = LocationComponentOptions.builder(requireContext())
                     .pulseEnabled(true)
                     .accuracyAlpha(0.15f)
@@ -1582,33 +1573,12 @@ class MapFragment : Fragment() {
                         forceLocationUpdate(loc)
                     }
                 }
-
-                viewModel.refreshLocations()
-
             } catch (e: Exception) {
-                // If location fetch fails, still activate the component so
-                // lastKnownLocation polling works once a fix arrives,
-                // but keep the visual disabled, same as the success path.
-                val locationComponentOptions = LocationComponentOptions.builder(requireContext())
-                    .pulseEnabled(true)
-                    .accuracyAlpha(0.15f)
-                    .build()
-
-                val activationOptions = LocationComponentActivationOptions.builder(requireContext(), style)
-                    .locationComponentOptions(locationComponentOptions)
-                    .useDefaultLocationEngine(true)
-                    .build()
-
-                map.locationComponent.apply {
-                    activateLocationComponent(activationOptions)
-                    locationComponentActivated = true
-                    isLocationComponentEnabled = false
-                    cameraMode = CameraMode.NONE
-                    renderMode = RenderMode.NORMAL
-                }
-
-                viewModel.refreshLocations()
+                // The map works without it.
+                android.util.Log.w("MapFragment", "Location component not activated: ${e.message}")
             }
+
+            viewModel.refreshLocations()
         }
     }
 
@@ -2396,8 +2366,8 @@ class MapFragment : Fragment() {
 
     /**
      * Generate (or fetch from cache) a bitmap icon for a member marker: a 52dp
-     * coloured circle + 2-char initials, with an age line below and an optional
-     * "at &lt;Place&gt;" line when the member is inside a saved place.
+     * coloured circle + their picture or 2-char initials, with an age line below and an
+     * optional "at &lt;Place&gt;" line when the member is inside a saved place.
      *
      * The text is BAKED INTO THE BITMAP rather than rendered by a SymbolLayer
      * textField. Evaluating a textField makes MapLibre fetch glyph PBFs, and a
@@ -2413,14 +2383,19 @@ class MapFragment : Fragment() {
         ageLabel: String,
         atPlace: String? = null,
         hasSos: Boolean = false,
+        picture: com.pingolin.track.domain.repository.AvatarRepository.HeldPicture? = null,
     ): String {
         val stalePart = if (isStale) "stale" else "live"
+        // Whose picture and which, their hex digits only: the icon id goes into the source's JSON.
+        val picturePart = picture?.let { held ->
+            "-p" + "${held.ownerId}${held.avatarId}".filter { it in '0'..'9' || it in 'a'..'f' }
+        }.orEmpty()
         // Truncated so the baked label stays a reasonable width.
         val placeLabel = atPlace?.takeIf { it.isNotBlank() }?.let { n ->
             "at " + (if (n.length > 16) n.take(15).trimEnd() + "…" else n)
         }
         val sosPart = if (hasSos) "-sos" else ""
-        val iconId = "member-icon-$color-$initials-$stalePart-$ageLabel-${placeLabel ?: ""}$sosPart"
+        val iconId = "member-icon-$color-$initials-$stalePart-$ageLabel-${placeLabel ?: ""}$sosPart$picturePart"
         if (style.getImage(iconId) != null) {
             registeredMemberIconIds.add(iconId)
             return iconId
@@ -2500,6 +2475,12 @@ class MapFragment : Fragment() {
         val radius = circleSize / 2f - borderWidth
         canvas.drawCircle(cx, cy, radius, circlePaint)
 
+        // The picture leaves a ring of the fill, so its colour, or the grey, still says whether they're live.
+        if (picture != null) {
+            val pictureRadius = MemberPicture.markerRadius(radius, borderWidth, density)
+            MemberPicture.draw(canvas, picture.bitmap, cx, cy, pictureRadius, live = !isStale)
+        }
+
         val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             this.color = Color.WHITE
             this.style = android.graphics.Paint.Style.STROKE
@@ -2507,14 +2488,16 @@ class MapFragment : Fragment() {
         }
         canvas.drawCircle(cx, cy, radius, borderPaint)
 
-        val initialsPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = Color.WHITE
-            textSize = circleSize * 0.38f
-            textAlign = android.graphics.Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        if (picture == null) {
+            val initialsPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = Color.WHITE
+                textSize = circleSize * 0.38f
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            val initialsY = cy - (initialsPaint.descent() + initialsPaint.ascent()) / 2
+            canvas.drawText(initials, cx, initialsY, initialsPaint)
         }
-        val initialsY = cy - (initialsPaint.descent() + initialsPaint.ascent()) / 2
-        canvas.drawText(initials, cx, initialsY, initialsPaint)
 
         if (hasSos) {
             val pillTop = topPad + circleSize + sosPadTop
@@ -2684,6 +2667,8 @@ class MapFragment : Fragment() {
             hasCircles = hasCircles,
         )
         val line = mapSharingLine(offLine, pushRouteSharing.isBlocked(), hasCircles)
+        // The sign says "Not sending" exactly while this line has something to say.
+        whoCanSeeYou.setCanSend(line == null)
         // Not while the controls' labels are open over its place: collapsing them binds it again.
         b.tvLocationOff.visibility = if (line != null && !isFabExpanded) View.VISIBLE else View.GONE
         if (line == null) return
@@ -2698,12 +2683,35 @@ class MapFragment : Fragment() {
     /** The location line's place: its slot, or lower when a line above wraps into it. */
     private fun placeLocationOff() {
         val b = _binding ?: return
-        val above = listOf(b.tvGuardianManaged, b.tvSyncError)
+        val above = listOf(b.btnWhoCanSee, b.tvGuardianManaged, b.tvSyncError)
             .filter { it.visibility == View.VISIBLE && it.height > 0 }
             .map { (it.layoutParams as android.widget.FrameLayout.LayoutParams).topMargin to it.height }
         val top = locationOffTop(locationOffSlotPx, above, gapPx = 8.dpToPx())
         if ((b.tvLocationOff.layoutParams as android.widget.FrameLayout.LayoutParams).topMargin != top) {
             b.tvLocationOff.updateLayoutParams<android.widget.FrameLayout.LayoutParams> { topMargin = top }
+        }
+    }
+
+    /**
+     * The sign: who can see this account's location now, under the circle selector, and
+     * a tap opens who and what they see. Bound on every change of what it reads (WhoCanSeeYouViewModel), placed
+     * by the top-left column like the lines under it.
+     */
+    private fun bindWhoCanSeeYou() {
+        binding.btnWhoCanSee.setOnClickListener {
+            if (childFragmentManager.findFragmentByTag(WhoCanSeeYouSheet.TAG) == null) {
+                WhoCanSeeYouSheet().show(childFragmentManager, WhoCanSeeYouSheet.TAG)
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                whoCanSeeYou.sign.collect { sign ->
+                    val b = _binding ?: return@collect
+                    if (sign == null) return@collect
+                    WhoCanSeeYouPill.show(b.btnWhoCanSee, sign.state)
+                    topLeftStack?.place()
+                }
+            }
         }
     }
 
@@ -2768,6 +2776,7 @@ class MapFragment : Fragment() {
         stackBaseTopPx = (binding.cardCircleSelector.layoutParams as android.widget.FrameLayout.LayoutParams).topMargin
         topLeftStack = TopLeftStack(
             selector = binding.cardCircleSelector,
+            whoCanSee = binding.btnWhoCanSee,
             guardianLine = binding.tvGuardianManaged,
             syncError = binding.tvSyncError,
             controls = binding.mapControlsLeft,
@@ -2784,6 +2793,7 @@ class MapFragment : Fragment() {
             }
         }
         bindSyncError()
+        bindWhoCanSeeYou()
         binding.tvGuardianManaged.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeLocationOff() }
         binding.tvSyncError.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeLocationOff() }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -3433,7 +3443,9 @@ class MapFragment : Fragment() {
                     viewModel.members,
                     // A member turning approximate (or back) redraws them as an area (or a pin).
                     approximateMembers.areas,
-                ) { locations, members, _ -> locations to members }
+                    // A picture that opened, changed, went or was hidden.
+                    avatarRepository.pictures,
+                ) { locations, members, _, _ -> locations to members }
                     .collectLatest { (locations, members) ->
                         // In history mode the live marker must stay frozen at
                         // whatever position it held when the user opened
@@ -4326,6 +4338,12 @@ class MapFragment : Fragment() {
     // to full size while the fanned markers are still on screen.
     @Volatile private var fanActive: Boolean = false
 
+    // What the member markers on screen were drawn from (updateMemberMarkers). A tap on
+    // a marker, a badge or a fanned member is answered from these, never from the view
+    // model's list as it is now: in history the markers stay as they were while that
+    // list moves on, and a badge has to fan out the members it was drawn for.
+    private var drawnMemberLocations: List<LocationEntity> = emptyList()
+
     // Every distinct member-icon bitmap registered via style.addImage in
     // getOrCreateMemberIcon. The icon id encodes the member's relative-age label
     // ("1m ago" → "2m ago" …), which rolls ~once a minute, so without pruning the
@@ -4353,7 +4371,7 @@ class MapFragment : Fragment() {
         // never folded into this badge, and fanning them out here would draw a
         // second, unmarked copy of an avatar that is already on screen.
         val sosIds = sosMemberIds()
-        val members = viewModel.memberLocations.value.map { displayed(it) }.filter { loc ->
+        val members = drawnMemberLocations.map { displayed(it) }.filter { loc ->
             if (loc.userId in sosIds) return@filter false
             val px = map.projection.toScreenLocation(LatLng(loc.latitude, loc.longitude))
             val dx = px.x - centerPx.x
@@ -4378,12 +4396,15 @@ class MapFragment : Fragment() {
             val name = memberName(loc.userId)
             val initials = computeMemberInitials(name)
             val ageMs = nowMs - loc.timestamp
-            val isStale = ageMs > 15 * 60_000L
+            // Someone drawn where they were when they turned sharing off isn't live, however recent that is.
+            val isStale = viewModel.drawsFrozen(loc.userId) || ageMs > 15 * 60_000L
             // "at <Place>" from the member's TRUE location (the fan marker is drawn
             // offset); never from an approximate member's snapped point.
             val atPlaceName = if (!spotOf(loc).showsPoint) null
                 else placeContaining(loc.latitude, loc.longitude, viewModel.places.value)?.name
-            val iconId = getOrCreateMemberIcon(style, colorInt, initials, isStale, formatRelativeAge(ageMs), atPlaceName)
+            val iconId = getOrCreateMemberIcon(
+                style, colorInt, initials, isStale, formatRelativeAge(ageMs), atPlaceName, picture = pictureOf(loc)
+            )
             style.getImage(iconId)?.let {
                 maxMarkerW = maxOf(maxMarkerW, it.width)
                 maxMarkerH = maxOf(maxMarkerH, it.height)
@@ -4440,6 +4461,7 @@ class MapFragment : Fragment() {
     private fun updateMemberMarkers(received: List<LocationEntity>) {
         val map = mapLibreMap ?: return
         val style = safeStyle ?: return
+        drawnMemberLocations = received
         // Where each member is drawn: an approximate member's point never as a precise one.
         val locations = received.map { displayed(it) }
 
@@ -4482,7 +4504,7 @@ class MapFragment : Fragment() {
             val hasSos = loc.userId in sosIds
             val caption = if (frozen) getString(R.string.member_sharing_off) else formatRelativeAge(ageMs)
             val iconId = getOrCreateMemberIcon(
-                style, colorInt, initials, isStale, caption, atPlaceName, hasSos
+                style, colorInt, initials, isStale, caption, atPlaceName, hasSos, pictureOf(loc)
             )
 
             // No geographic offset: members render at their TRUE location, and
@@ -4924,7 +4946,7 @@ class MapFragment : Fragment() {
         return features
             .mapNotNull { f ->
                 val userId = f.getStringProperty("userId") ?: return@mapNotNull null
-                val loc = viewModel.memberLocations.value.find { it.userId == userId }
+                val loc = drawnMemberLocations.find { it.userId == userId }
                     ?.let { displayed(it) }
                     ?: return@mapNotNull null
                 loc to screenDistanceTo(map, screenPoint, loc.latitude, loc.longitude)
@@ -5097,27 +5119,7 @@ class MapFragment : Fragment() {
         centerLat: Double,
         radiusMeters: Double,
         numPoints: Int = 64
-    ): List<Point> {
-        val earthRadius = 6371000.0 // meters
-        val latRad = Math.toRadians(centerLat)
-        val lngRad = Math.toRadians(centerLng)
-        val angularDistance = radiusMeters / earthRadius
-
-        val points = mutableListOf<Point>()
-        for (i in 0..numPoints) {
-            val bearing = 2.0 * Math.PI * i / numPoints
-            val ptLat = Math.asin(
-                Math.sin(latRad) * Math.cos(angularDistance) +
-                Math.cos(latRad) * Math.sin(angularDistance) * Math.cos(bearing)
-            )
-            val ptLng = lngRad + Math.atan2(
-                Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latRad),
-                Math.cos(angularDistance) - Math.sin(latRad) * Math.sin(ptLat)
-            )
-            points.add(Point.fromLngLat(Math.toDegrees(ptLng), Math.toDegrees(ptLat)))
-        }
-        return points
-    }
+    ): List<Point> = MapStyleSource.circlePoints(centerLng, centerLat, radiusMeters, numPoints)
 
     /** Draw the translucent geofence ring around each place the viewer has an alert on. */
     private fun updateBoundaryCircles(places: List<PlaceEntity>) {
@@ -6037,6 +6039,30 @@ class MapFragment : Fragment() {
             dialog.dismiss()
         }
 
+        // Report, for a place someone else made: its name is what a copy holds. The circle is the
+        // one it came through, or the circle it belongs to.
+        val reportCircle = place.wrapViaCircle?.takeIf { it.isNotBlank() }
+            ?: place.circleId.takeIf { com.pingolin.track.util.AccountIds.canonical(it) != null }
+        val btnReport = view.findViewById<MaterialButton>(R.id.btnPlaceReport)
+        if (!place.isOwner && reportCircle != null) {
+            btnReport.visibility = View.VISIBLE
+            btnReport.setOnClickListener {
+                dialog.dismiss()
+                com.pingolin.track.ui.report.ReportDialog.show(
+                    requireContext(),
+                    viewLifecycleOwner,
+                    reportSender,
+                    com.pingolin.track.ui.report.ReportSubject(
+                        kind = com.pingolin.track.ui.report.ReportSubject.Kind.PLACE,
+                        circleId = reportCircle,
+                        reportedUserId = null,
+                        subjectId = place.id,
+                        copyText = place.name,
+                    ),
+                )
+            }
+        }
+
         val btnDelete = view.findViewById<MaterialButton>(R.id.btnPlaceDelete)
         if (isReceivedShare) {
             btnDelete.visibility = View.GONE
@@ -6199,6 +6225,10 @@ class MapFragment : Fragment() {
         }
     }
 
+    /** The picture to draw for [loc]'s member in the circle it is from, or null for their initials. */
+    private fun pictureOf(loc: LocationEntity): com.pingolin.track.domain.repository.AvatarRepository.HeldPicture? =
+        avatarRepository.pictures.value.of(loc.circleId, loc.userId)
+
     /** A member's name for a line on the map: their name, or "Unknown" in this phone's language. */
     private fun memberName(userId: String): String =
         viewModel.memberDisplayName(userId) ?: getString(R.string.member_unknown)
@@ -6224,20 +6254,8 @@ class MapFragment : Fragment() {
         return localFormat("MMMd$hours").format(java.util.Date(ms))
     }
 
-    /**
-     * A display name as the marker's 1-2 char initials: "Alice Smith" → "AS",
-     * "Bob" → "B", "" → "?".
-     */
-    private fun computeMemberInitials(name: String): String {
-        if (name.isBlank()) return "?"
-        val parts = name.trim().split(Regex("\\s+"))
-        val letters = parts.mapNotNull { it.firstOrNull()?.uppercaseChar() }
-        return when (letters.size) {
-            0 -> "?"
-            1 -> letters[0].toString()
-            else -> "${letters[0]}${letters[1]}"
-        }
-    }
+    /** A display name as the marker's 1-2 char initials. */
+    private fun computeMemberInitials(name: String): String = initialsOf(name)
 
     /**
      * Compact age string for the member-marker age label (tight on screen real estate).

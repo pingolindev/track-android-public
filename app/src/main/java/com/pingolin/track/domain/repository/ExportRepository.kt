@@ -20,6 +20,7 @@ package com.pingolin.track.domain.repository
 
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.*
+import com.pingolin.track.domain.avatars.ReceivedPicture
 import com.pingolin.track.util.AccountIds
 import uniffi.pingolin_mobile.CryptoManager
 import uniffi.pingolin_mobile.EncryptedData
@@ -36,7 +37,18 @@ data class DecryptedDataExport(
     val circles: List<DecryptedCircleMembership>?,
     val places: List<DecryptedPlace>?,
     val checkIns: List<DecryptedCheckIn>?,
-    val locations: List<DecryptedLocation>?
+    val locations: List<DecryptedLocation>?,
+    /** This account's own photo; null when it has none. */
+    val ownPhoto: DecryptedOwnPhoto? = null
+)
+
+/** This account's photo as the file carries it: never its ciphertext, its key or the key's wrap. */
+data class DecryptedOwnPhoto(
+    /** As served, and null when that is no text. */
+    val avatarId: String?,
+    val updatedAt: String?,
+    /** A JPEG data URL, or the placeholder when the photo doesn't open here. */
+    val photo: String
 )
 
 data class DecryptedDevice(
@@ -125,7 +137,9 @@ class ExportRepository @Inject constructor(
     private val tracksApi: TrackApi,
     private val cryptoManager: CryptoManager,
     // This account's sharing key, which the export file's own key store needs.
-    private val keyStorage: com.pingolin.track.util.KeyStorageCallbackImpl
+    private val keyStorage: com.pingolin.track.util.KeyStorageCallbackImpl,
+    // Whose photo the export's is: a picture is bound to its owner.
+    private val sessionManager: com.pingolin.track.util.SessionManager
 ) {
     /**
      * A new, empty key store: the export file's own ([decryptExport]). A seam for the tests,
@@ -223,6 +237,7 @@ class ExportRepository @Inject constructor(
                 cursorCircleActivityId = req.cursorCircleActivityId,
                 cursorBlockedPersonCreatedAtMs = req.cursorBlockedPersonCreatedAtMs,
                 cursorBlockedPersonId = req.cursorBlockedPersonId,
+                includeAvatar = req.includeAvatar,
                 cursorDayBucket = req.cursorDayBucket,
                 cursorInsertedAtMs = req.cursorInsertedAtMs,
                 cursorRowKey = req.cursorRowKey
@@ -268,6 +283,7 @@ class ExportRepository @Inject constructor(
         val cursorCircleActivityCreatedAtMs: Long? = null, val cursorCircleActivityId: String? = null,
         val includeBlockedPeople: Boolean = true,
         val cursorBlockedPersonCreatedAtMs: Long? = null, val cursorBlockedPersonId: String? = null,
+        val includeAvatar: Boolean = false,
         val cursorDayBucket: Int? = null, val cursorInsertedAtMs: Long? = null,
         val cursorRowKey: String? = null,
     )
@@ -336,6 +352,8 @@ class ExportRepository @Inject constructor(
                     // Singleton: asked for on the first request only, then
                     // carried forward. Re-requesting refetches the same object.
                     includePreferences = last?.preferences == null,
+                    // A singleton too, with the first request only: an account without a photo has none to wait for.
+                    includeAvatar = last == null,
                     cursorDeviceCreatedAtMs = last?.devices?.lastOrNull()?.createdAtMs,
                     cursorDeviceId = last?.devices?.lastOrNull()?.id,
                     // The server orders a NULL join bucket as 0; mirror it or
@@ -476,7 +494,8 @@ class ExportRepository @Inject constructor(
             blockedPeople = joinArr(soFar.blockedPeople, page.blockedPeople, outstanding.contains("blocked_people")),
             // The singletons are taken once and kept.
             preferences = soFar.preferences ?: page.preferences,
-            profile = soFar.profile ?: page.profile
+            profile = soFar.profile ?: page.profile,
+            avatar = soFar.avatar
         )
     }
 
@@ -552,7 +571,9 @@ class ExportRepository @Inject constructor(
             val decrypted = decryptExport(raw)
             BuiltBackup(
                 decrypted = decrypted,
-                fileBody = com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(
+                // Text as it is, as in the web's file: Gson's escapes (an "=" as \u003d) are for JSON inside a web
+                // page, and the photo couldn't be copied out of the file with them.
+                fileBody = com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(
                     com.pingolin.track.domain.backup.TrackBackupFile.build(
                         raw = raw,
                         decrypted = decrypted,
@@ -614,7 +635,8 @@ class ExportRepository @Inject constructor(
                 circles = circles?.mapNotNull { decryptCircleMembership(it, keys) },
                 places = raw.places?.mapNotNull { decryptPlace(it, keys) },
                 checkIns = raw.checkIns?.mapNotNull { decryptCheckIn(it, keys) },
-                locations = raw.locations?.mapNotNull { decryptLocation(it, keys) }
+                locations = raw.locations?.mapNotNull { decryptLocation(it, keys) },
+                ownPhoto = readOwnPhoto(raw.avatar)
             )
         } finally {
             fileStore?.close()
@@ -706,6 +728,41 @@ class ExportRepository @Inject constructor(
      */
     private fun keyIdOf(circleId: String?): String? =
         if (circleId == null) SELF_CIRCLE_UUID else AccountIds.canonical(circleId)
+
+    /**
+     * This account's photo as the file carries it: the picture itself, or the placeholder when it doesn't open with
+     * this device's keys. Null when the export has none.
+     */
+    private fun readOwnPhoto(avatar: com.google.gson.JsonElement?): DecryptedOwnPhoto? {
+        if (avatar == null || avatar.isJsonNull) return null
+        val row = avatar as? com.google.gson.JsonObject
+        return DecryptedOwnPhoto(
+            avatarId = row?.text("avatar_id"),
+            updatedAt = row?.text("updated_at"),
+            photo = row?.let { openOwnPhoto(it) } ?: "[unavailable]"
+        )
+    }
+
+    /**
+     * [row]'s picture as a JPEG data URL, opened as the photo of the account signed in here, whoever the answer says
+     * it is of; null when it doesn't open, or isn't a picture this app shows.
+     */
+    private fun openOwnPhoto(row: com.google.gson.JsonObject): String? = runCatching {
+        val owner = AccountIds.canonical(sessionManager.getUserId()) ?: return null
+        val avatarId = AccountIds.canonical(row.text("avatar_id")) ?: return null
+        fun bytes(field: String): ByteArray = java.util.Base64.getDecoder().decode(requireNotNull(row.text(field)))
+        // Too long: refused before it is read, and before it is opened.
+        if ((row.text("ciphertext")?.length ?: 0) > ReceivedPicture.MAX_BASE64) return null
+        val ciphertext = bytes("ciphertext")
+        if (ciphertext.size > ReceivedPicture.MAX_BYTES) return null
+        val key = cryptoManager.unwrapAvatarKeyForSelf(owner, avatarId, bytes("owner_wrap_nonce"), bytes("owner_wrapped_key"))
+        val picture = cryptoManager.openAvatar(key, owner, avatarId, bytes("nonce"), ciphertext)
+        if (!ReceivedPicture.mayDecode(picture)) return null
+        "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(picture)
+    }.getOrNull()
+
+    private fun com.google.gson.JsonObject.text(field: String): String? =
+        get(field)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
 
     private fun decryptDevice(device: DeviceExport): DecryptedDevice? {
         return try {

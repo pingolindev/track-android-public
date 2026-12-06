@@ -23,7 +23,6 @@
     <!-- The app ended this sign-in itself and kept the account: the password only. -->
     <string name="auth_password_to_carry_on">Enter your password to carry on</string>
     <string name="auth_no_account_sign_up">Don\'t have an account? Sign up</string>
-    <string name="auth_invalid_verification_link">Invalid verification link</string>
     <string name="auth_verify_email_cd">Email verification</string>
     <string name="auth_verify_email_title">Verify your email</string>
     <string name="auth_verify_email_body">We\'ve sent a verification link to your email address. Check your inbox and tap the link to verify your account.</string>
@@ -52,7 +51,7 @@
     <!-- Circles -->
     <string name="circles_empty">No circles yet</string>
     <string name="circles_create">Create Circle</string>
-    <string name="circles_leave">Leave Circle</string>
+    <string name="circles_leave">Leave circle</string>
 
     <!-- Places -->
     <string name="places_edit">Edit place</string>
@@ -262,23 +261,9 @@
     <string name="safety_rules_tab_history">History</string>
 
     <!-- Geocoding / Offline Maps -->
-    <string name="geocoding_title">Geocoding</string>
     <string name="geocoding_download">Download</string>
     <string name="geocoding_delete">Delete</string>
     <string name="geocoding_downloaded">Downloaded</string>
-    <!-- Banner under the Geocoding rows. TWO variants, swapped to follow the
-         server-geocoder switch: a single string saying lookups are local would,
-         with the toggle ON, state the opposite of the truth one row above the
-         control that made it false. -->
-    <string name="geocoding_privacy_note">All address lookups are performed locally on your device</string>
-    <!-- These two state the CURRENT situation and nothing else. The switch
-         directly above is the instruction, so the note does not repeat "turn
-         this off to …", and the (i) dialog carries the detail. -->
-    <string name="geocoding_privacy_note_server">Address lookups are sent to our server</string>
-    <string name="geocoding_server_title">Server-side geocoder</string>
-    <string name="geocoding_server_description">Sends your searches and the coordinates you look up to our server, without your account details. When off, searches use map data downloaded to this phone.</string>
-    <string name="geocoding_server_info_content_description">About the server-side geocoder</string>
-    <string name="premium_badge">Premium</string>
 
     <!-- Map refresh-state strip -->
     <string name="map_refresh_status_updating">Updating…</string>
@@ -589,6 +574,7 @@
     <string name="settings_bubble_mode">Bubble Mode</string>
     <string name="settings_about">About</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_us_privacy_notice">US privacy notice</string>
     <string name="settings_terms">Terms of Service</string>
     <!-- Under the Privacy Policy and Terms of Service rows. -->
     <string name="settings_opens_in_browser">Opens in your browser</string>
@@ -933,7 +919,7 @@
          agreeing is what creates or joins it. The BODY comes from the server
          (GET /api/v1/consent/location/notice) so that what is rendered is the same text
          the consent record is digested against; when that fetch fails, the dialog shows
-         res/raw/location_notice_v1_5.md, a byte-for-byte copy of the served text. -->
+         res/raw/location_notice_v1_6.md, a byte-for-byte copy of the served text. -->
     <string name="location_notice_title">Before you share with %1$s</string>
     <string name="location_notice_this_circle">this circle</string>
     <!-- The consent row in the circle's privacy dialog (consent = membership).
@@ -1096,6 +1082,20 @@
     <string name="under_review_title">Your account is under review</string>
     <string name="under_review_body">An admin checks each account request. We\'ll email you when yours is approved.</string>
     <string name="under_review_signed_in_as">Signed in as %1$s</string>
+    <!-- A child's account a parent hasn't approved yet, and one a parent has (AwaitingParentActivity,
+         SettingsFragment.bindParentRows). -->
+    <string name="parent_needed_title">A parent needs to approve this account</string>
+    <string name="parent_ask">Ask a parent</string>
+    <string name="parent_email_hint">Parent\'s email</string>
+    <string name="parent_sent">Sent.</string>
+    <string name="parent_have_code">I have a code</string>
+    <string name="parent_code_hint">Code</string>
+    <string name="parent_code_invalid">That code didn\'t work.</string>
+    <string name="parent_what_happens">What happens to your location</string>
+    <string name="parent_try_again">Try again in a moment.</string>
+    <string name="parent_approved_by">Approved by %1$s</string>
+    <string name="parent_grown_up">I\'m 18 now</string>
+    <string name="parent_grown_up_confirm">You\'ll accept the Terms yourself.</string>
     <!-- An account an admin turned down: the under-review screen's shape. The auth server deletes the
          account and its application 30 days after the decision, and sends no e-mail about it; nothing
          about applying again. -->
@@ -1137,6 +1137,8 @@
          which tier this circle is on, and a confident wrong number would be
          worse than an honest pair. -->
     <string name="invite_history_warning">They\'ll also see this circle\'s past location history: two days on a free circle, up to a year on a premium one.</string>
+    <string name="invite_share_past">Show them this circle\'s past locations too</string>
+    <string name="invite_history_from_join">They\'ll see this circle\'s locations from when they join.</string>
     <!-- Shown on the map when a guardian set this account up and holds its
          password. States the CONSEQUENCE rather than the arrangement:
          "managed by a guardian" reads as an administrative fact about who
@@ -1163,7 +1165,7 @@
     <string name="privacy_share_realtime_title">Share real-time location</string>
     <string name="privacy_share_realtime_body">When it\'s off, Track stops sending this circle your location. Members may still see the last location you shared, unless location history is off too.</string>
     <string name="privacy_share_history_title">Share location history</string>
-    <string name="privacy_share_history_body">When it\'s off, members see only where you are now. Track still keeps your history, and turning it back on shows them all of it, including the time it was off.</string>
+    <string name="privacy_share_history_body">When it\'s off, members see only where you are now. Track still keeps your history, and turning it on shows them all of it, including the time it was off.</string>
     <string name="privacy_low_battery_alerts_title">Allow low-battery alerts about me</string>
     <string name="privacy_low_battery_alerts_body">Sends your battery level to this circle so members can be alerted when it\'s low</string>
     <!-- The level goes only while "Allow alerts on me" is on too; the switch says so while it's off. -->
@@ -1355,4 +1357,128 @@
     <string name="push_needed_install">Install ntfy</string>
     <string name="push_needed_settings">Push settings</string>
     <string name="push_needed_later">Not now</string>
+
+    <!-- This account's photo (Settings), the crop screen, and hiding somebody's (Security details). -->
+    <string name="photo_title">Photo</string>
+    <string name="photo_choose">Choose photo</string>
+    <string name="photo_remove">Remove photo</string>
+    <string name="photo_hint">People in your circles see it.</string>
+    <string name="photo_remove_title">Remove photo?</string>
+    <string name="photo_remove_body">People will see your initials.</string>
+    <string name="photo_crop_title">Crop photo</string>
+    <string name="photo_crop_hint">Drag to move it. Pinch to zoom.</string>
+    <string name="photo_unusable">This photo can\'t be used.</string>
+    <string name="photo_too_large">Choose a photo under 50 MB.</string>
+    <string name="photo_not_saved">The photo couldn\'t be saved.</string>
+    <string name="photo_not_removed">The photo couldn\'t be removed.</string>
+    <string name="photo_hide">Hide photo</string>
+
+    <!-- Privacy zones: while the person is in one, every circle sees them at its center. -->
+    <string name="privacy_zones_title">Privacy zones</string>
+    <string name="privacy_zones_summary">Your circles see you at the center of a zone while you\'re in it.</string>
+    <string name="privacy_zones_empty">No privacy zones yet.</string>
+    <string name="privacy_zones_add">Add zone</string>
+    <string name="privacy_zones_full">You can have up to 20 privacy zones.</string>
+    <string name="privacy_zones_not_loaded">Your zones haven\'t loaded yet. Try again.</string>
+    <string name="privacy_zone_unnamed">Privacy zone</string>
+    <string name="privacy_zone_new_title">New privacy zone</string>
+    <string name="privacy_zone_edit_title">Edit privacy zone</string>
+    <string name="privacy_zone_hint">While you\'re in this zone, your circles see you at its center.</string>
+    <string name="privacy_zone_name_hint">Name (only you see it)</string>
+    <string name="privacy_zone_size">Size: %1$s</string>
+    <string name="privacy_zone_size_label">Size</string>
+    <string name="privacy_zone_use_current_location">Use current location</string>
+    <string name="privacy_zone_location_unavailable">Your location isn\'t available right now.</string>
+    <string name="privacy_zone_save">Save</string>
+    <string name="privacy_zone_delete">Delete zone</string>
+    <string name="privacy_zone_delete_confirm">Delete this privacy zone?</string>
+    <string name="privacy_zone_delete_action">Delete</string>
+    <string name="privacy_zone_save_failed">Couldn\'t save the zone. Try again.</string>
+    <string name="map_make_privacy_zone">Make a privacy zone here</string>
+    <!-- The map's sign (who can see you) -->
+    <string name="sign_paused">Paused</string>
+    <string name="sign_not_sending">Not sending</string>
+    <string name="sign_only_you">Only you</string>
+    <string name="sign_cd_paused">Sharing is paused in every circle. Show who can see you.</string>
+    <string name="sign_cd_not_sending">Track can\'t send your location. Show who can see you.</string>
+    <string name="sign_cd_only_you">Only you see your location. Show more.</string>
+    <string name="sign_sheet_title">Who can see you</string>
+    <string name="sign_sheet_paused">Sharing is paused in every circle.</string>
+    <string name="sign_sheet_not_sending">Track can\'t send your location now. Your circles see your last one.</string>
+    <string name="sign_sheet_only_you">Nobody else sees your location.</string>
+    <string name="sign_sheet_zone_named">You\'re in %1$s. Your circles see its center.</string>
+    <string name="sign_sheet_zone_unnamed">You\'re in a privacy zone. Your circles see its center.</string>
+    <string name="sign_chip_exact">Exact</string>
+    <string name="sign_chip_approximate">Approximate</string>
+    <string name="sign_chip_paused">Paused</string>
+    <string name="sign_row_now">Where you are now</string>
+    <string name="sign_row_paused">Nothing new while you\'re paused</string>
+    <string name="sign_row_history">Where you\'ve been</string>
+    <string name="sign_row_no_history">Not where you\'ve been</string>
+    <string name="sign_row_alerts">They can set alerts about you</string>
+    <string name="sign_row_no_alerts">They can\'t set alerts about you</string>
+    <string name="sign_privacy_settings">Privacy settings</string>
+    <plurals name="sign_count">
+        <item quantity="one">%d can see you</item>
+        <item quantity="other">%d can see you</item>
+    </plurals>
+    <plurals name="sign_cd_sharing">
+        <item quantity="one">%d person can see your location. Show who.</item>
+        <item quantity="other">%d people can see your location. Show who.</item>
+    </plurals>
+    <plurals name="sign_cd_zone">
+        <item quantity="one">%d person sees your privacy zone\'s center. Show who.</item>
+        <item quantity="other">%d people see your privacy zone\'s center. Show who.</item>
+    </plurals>
+    <plurals name="sign_sheet_sharing">
+        <item quantity="one">%d person sees where you are now.</item>
+        <item quantity="other">%d people see where you are now.</item>
+    </plurals>
+    <plurals name="sign_row_roughly">
+        <item quantity="one">Roughly where you are, within %d mi</item>
+        <item quantity="other">Roughly where you are, within %d mi</item>
+    </plurals>
+
+    <!-- Reports and the invitation's Block (UK Online Safety Act) -->
+    <string name="report_title">Report</string>
+    <string name="report_photo">Report profile picture</string>
+    <string name="report_whats_wrong">What\'s wrong?</string>
+    <string name="report_category_bullying">Bullying or harassment</string>
+    <string name="report_category_threat">Threats or violence</string>
+    <string name="report_category_sexual">Sexual content</string>
+    <string name="report_category_hate">Hate</string>
+    <string name="report_category_self_harm">Self-harm or suicide</string>
+    <string name="report_category_eating_disorder">Eating disorders</string>
+    <string name="report_category_stranger">I don\'t know this person</string>
+    <string name="report_category_other">Something else</string>
+    <string name="report_support_line">Talk to someone you trust. In the UK, call Childline free on 0800 1111 or visit childline.org.uk.</string>
+    <string name="report_details_hint">Anything else? (optional)</string>
+    <string name="report_copy_name">Send a copy of this name</string>
+    <string name="report_copy_message">Send a copy of this message</string>
+    <string name="report_copy_place">Send a copy of this place name</string>
+    <string name="report_copy_picture">Send a copy of this photo</string>
+    <string name="report_copy_invitation">Send a copy of this invitation</string>
+    <string name="report_copy_hint">Pingolin will see it to review your report.</string>
+    <string name="report_send">Send</string>
+    <string name="report_sent">Sent. Your reference is %1$s. We aim to decide within 5 working days.</string>
+    <string name="report_too_many">Too many reports just now. Try again later.</string>
+    <string name="report_failed">Couldn\'t send the report. Try again.</string>
+    <string name="invite_join_means">Everyone in this circle will see where you are. Your history is shared only if you turn it on.</string>
+    <string name="invite_block_title">Block %1$s?</string>
+    <string name="invite_block_title_unknown">Block this person?</string>
+    <string name="invite_block_body">They won\'t be able to invite you to a circle. They are not notified.</string>
+    <string name="invite_block_failed">Couldn\'t block just now. Try again.</string>
+    <string name="suspended_title">Track access suspended</string>
+    <string name="suspended_body">Your Track access is suspended. Write to abuse@mail.pingolin.com to appeal.</string>
+    <!-- Deleting one's own locations in a circle (legal review M-P8) -->
+    <string name="circle_erase_mine">Delete my locations in this circle</string>
+    <string name="circle_erase_title">Delete your locations?</string>
+    <string name="circle_erase_body">This deletes your location history and last location in this circle. Sharing goes on as before.</string>
+    <string name="circle_erase_confirm">Delete</string>
+    <string name="circle_erase_done">Your locations in this circle were deleted.</string>
+    <string name="circle_erase_failed">Couldn\'t delete your locations. Try again.</string>
+    <string name="circle_erase_too_many">Too many requests. Try again later.</string>
+    <string name="circle_leave_also_erase">Also delete my locations in this circle</string>
+    <string name="circle_leave_child_erased">Your locations in this circle are deleted when you leave.</string>
+    <string name="circles_leave_confirm">Are you sure you want to leave %1$s?</string>
 </resources>

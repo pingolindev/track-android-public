@@ -19,7 +19,6 @@
     <string name="auth_sign_in_to_continue">Melde dich an, um fortzufahren</string>
     <string name="auth_password_to_carry_on">Gib dein Passwort ein, um weiterzumachen</string>
     <string name="auth_no_account_sign_up">Noch kein Konto? Registrieren</string>
-    <string name="auth_invalid_verification_link">Ungültiger Bestätigungslink</string>
     <string name="auth_verify_email_cd">E-Mail-Bestätigung</string>
     <string name="auth_verify_email_title">Bestätige deine E-Mail-Adresse</string>
     <string name="auth_verify_email_body">Wir haben dir einen Bestätigungslink an deine E-Mail-Adresse geschickt. Sieh in deinem Posteingang nach und tippe auf den Link, um dein Konto zu bestätigen.</string>
@@ -156,16 +155,9 @@
     <string name="safety_rules_title">Benachrichtigungsregeln</string>
     <string name="safety_rules_tab_alerts">Benachrichtigungen</string>
     <string name="safety_rules_tab_history">Verlauf</string>
-    <string name="geocoding_title">Geocodierung</string>
     <string name="geocoding_download">Herunterladen</string>
     <string name="geocoding_delete">Löschen</string>
     <string name="geocoding_downloaded">Heruntergeladen</string>
-    <string name="geocoding_privacy_note">Alle Adresssuchen laufen lokal auf deinem Gerät</string>
-    <string name="geocoding_privacy_note_server">Adresssuchen werden an unseren Server gesendet</string>
-    <string name="geocoding_server_title">Serverseitiger Geocoder</string>
-    <string name="geocoding_server_description">Sendet deine Suchen und die Koordinaten, die du nachschlägst, an unseren Server, ohne deine Kontodaten. Ist die Option aus, nutzt die Suche Kartendaten, die auf dieses Smartphone heruntergeladen wurden.</string>
-    <string name="geocoding_server_info_content_description">Über den serverseitigen Geocoder</string>
-    <string name="premium_badge">Premium</string>
     <string name="map_refresh_status_updating">Wird aktualisiert…</string>
     <string name="map_refresh_status_offline">Pingolin nicht erreichbar: letzter bekannter Stand wird angezeigt</string>
     <string name="map_fab_label_quick_checkin">Schneller Check-in</string>
@@ -406,6 +398,7 @@
     <string name="settings_logout">Abmelden</string>
     <string name="settings_about">Über</string>
     <string name="settings_privacy_policy">Datenschutzerklärung</string>
+    <string name="settings_us_privacy_notice">US-Datenschutzhinweis</string>
     <string name="settings_terms">Nutzungsbedingungen</string>
     <string name="settings_opens_in_browser">Öffnet sich im Browser</string>
     <string name="settings_contact_support">Support kontaktieren</string>
@@ -668,6 +661,18 @@
     <string name="under_review_title">Dein Konto wird geprüft</string>
     <string name="under_review_body">Ein Admin prüft jede Kontoanfrage. Wir schicken dir eine E-Mail, sobald deine genehmigt ist.</string>
     <string name="under_review_signed_in_as">Angemeldet als %1$s</string>
+    <string name="parent_needed_title">Ein Elternteil muss dieses Konto freigeben</string>
+    <string name="parent_ask">Elternteil fragen</string>
+    <string name="parent_email_hint">E-Mail eines Elternteils</string>
+    <string name="parent_sent">Gesendet.</string>
+    <string name="parent_have_code">Ich habe einen Code</string>
+    <string name="parent_code_hint">Code</string>
+    <string name="parent_code_invalid">Dieser Code hat nicht funktioniert.</string>
+    <string name="parent_what_happens">Was mit deinem Standort passiert</string>
+    <string name="parent_try_again">Versuch es gleich noch einmal.</string>
+    <string name="parent_approved_by">Freigegeben von %1$s</string>
+    <string name="parent_grown_up">Ich bin jetzt 18</string>
+    <string name="parent_grown_up_confirm">Du stimmst den Nutzungsbedingungen dann selbst zu.</string>
     <string name="not_approved_title">Dein Antrag wurde nicht genehmigt</string>
     <string name="not_approved_body">Dieses Konto kann nicht mit Track verwendet werden. Wir löschen es und deinen Antrag 30 Tage nach der Entscheidung.</string>
     <string name="not_approved_need_help">Brauchst du Hilfe?</string>
@@ -688,6 +693,8 @@
         <item quantity="other">Du hast %d Einladungen</item>
     </plurals>
     <string name="invite_history_warning">Diese Person sieht auch den bisherigen Standortverlauf dieses Kreises: zwei Tage in einem kostenlosen Kreis, bis zu einem Jahr in einem Premium-Kreis.</string>
+    <string name="invite_share_past">Auch die bisherigen Standorte dieses Kreises zeigen</string>
+    <string name="invite_history_from_join">Diese Person sieht die Standorte dieses Kreises ab ihrem Beitritt.</string>
     <string name="guardian_map_line">Standort und Verlauf für Erziehungsberechtigte sichtbar</string>
     <string name="sync_error_sign_in_again">Synchronisierungsfehler. Bitte melde dich erneut an.</string>
     <string name="guardian_detail_title">Dieses Konto wurde von einer erziehungsberechtigten Person eingerichtet</string>
@@ -700,7 +707,7 @@
     <string name="privacy_share_realtime_title">Echtzeit-Standort teilen</string>
     <string name="privacy_share_realtime_body">Wenn das aus ist, sendet Track diesem Kreis deinen Standort nicht mehr. Mitglieder sehen eventuell weiterhin den zuletzt geteilten Standort, es sei denn, der Standortverlauf ist ebenfalls aus.</string>
     <string name="privacy_share_history_title">Standortverlauf teilen</string>
-    <string name="privacy_share_history_body">Wenn das aus ist, sehen Mitglieder nur, wo du gerade bist. Track speichert deinen Verlauf trotzdem weiter, und wenn du das wieder einschaltest, sehen sie ihn vollständig, auch die Zeit, in der es aus war.</string>
+    <string name="privacy_share_history_body">Wenn das aus ist, sehen Mitglieder nur, wo du gerade bist. Track speichert deinen Verlauf trotzdem weiter, und wenn du das einschaltest, sehen sie ihn vollständig, auch die Zeit, in der es aus war.</string>
     <string name="privacy_low_battery_alerts_title">Benachrichtigungen bei niedrigem Batteriestand über mich erlauben</string>
     <string name="privacy_low_battery_alerts_body">Sendet deinen Batteriestand an diesen Kreis, damit Mitglieder benachrichtigt werden können, wenn er niedrig ist</string>
     <string name="privacy_low_battery_needs_alerts">Schalte „Benachrichtigungen über mich erlauben“ ein, um das zu nutzen</string>
@@ -882,4 +889,127 @@
     <string name="push_needed_install">ntfy installieren</string>
     <string name="push_needed_settings">Push-Einstellungen</string>
     <string name="push_needed_later">Nicht jetzt</string>
+    <string name="photo_title">Foto</string>
+    <string name="photo_choose">Foto auswählen</string>
+    <string name="photo_remove">Foto entfernen</string>
+    <string name="photo_hint">Personen in deinen Kreisen sehen es.</string>
+    <string name="photo_remove_title">Foto entfernen?</string>
+    <string name="photo_remove_body">Andere sehen dann deine Initialen.</string>
+    <string name="photo_crop_title">Foto zuschneiden</string>
+    <string name="photo_crop_hint">Zum Verschieben ziehen. Mit zwei Fingern zoomen.</string>
+    <string name="photo_unusable">Dieses Foto kann nicht verwendet werden.</string>
+    <string name="photo_too_large">Wähle ein Foto unter 50 MB.</string>
+    <string name="photo_not_saved">Das Foto konnte nicht gespeichert werden.</string>
+    <string name="photo_not_removed">Das Foto konnte nicht entfernt werden.</string>
+    <string name="photo_hide">Foto ausblenden</string>
+    <string name="save">Speichern</string>
+
+    <!-- Privacy zones: while the person is in one, every circle sees them at its center. -->
+    <string name="privacy_zones_title">Privatzonen</string>
+    <string name="privacy_zones_summary">Deine Kreise sehen dich in der Mitte einer Zone, solange du dort bist.</string>
+    <string name="privacy_zones_empty">Noch keine Privatzonen.</string>
+    <string name="privacy_zones_add">Zone hinzufügen</string>
+    <string name="privacy_zones_full">Du kannst bis zu 20 Privatzonen haben.</string>
+    <string name="privacy_zones_not_loaded">Deine Zonen sind noch nicht geladen. Versuch es noch einmal.</string>
+    <string name="privacy_zone_unnamed">Privatzone</string>
+    <string name="privacy_zone_new_title">Neue Privatzone</string>
+    <string name="privacy_zone_edit_title">Privatzone bearbeiten</string>
+    <string name="privacy_zone_hint">Solange du in dieser Zone bist, sehen deine Kreise dich in ihrer Mitte.</string>
+    <string name="privacy_zone_name_hint">Name (nur du siehst ihn)</string>
+    <string name="privacy_zone_size">Größe: %1$s</string>
+    <string name="privacy_zone_size_label">Größe</string>
+    <string name="privacy_zone_use_current_location">Aktuellen Standort verwenden</string>
+    <string name="privacy_zone_location_unavailable">Dein Standort ist gerade nicht verfügbar.</string>
+    <string name="privacy_zone_save">Speichern</string>
+    <string name="privacy_zone_delete">Zone löschen</string>
+    <string name="privacy_zone_delete_confirm">Diese Privatzone löschen?</string>
+    <string name="privacy_zone_delete_action">Löschen</string>
+    <string name="privacy_zone_save_failed">Die Zone konnte nicht gespeichert werden. Versuch es noch einmal.</string>
+    <string name="map_make_privacy_zone">Hier eine Privatzone anlegen</string>
+    <!-- The map's sign (who can see you) -->
+    <string name="sign_paused">Pausiert</string>
+    <string name="sign_not_sending">Sendet nicht</string>
+    <string name="sign_only_you">Nur du</string>
+    <string name="sign_cd_paused">Die Freigabe ist in jedem Kreis pausiert. Zeigen, wer dich sehen kann.</string>
+    <string name="sign_cd_not_sending">Track kann deinen Standort nicht senden. Zeigen, wer dich sehen kann.</string>
+    <string name="sign_cd_only_you">Nur du siehst deinen Standort. Mehr zeigen.</string>
+    <string name="sign_sheet_title">Wer dich sehen kann</string>
+    <string name="sign_sheet_paused">Die Freigabe ist in jedem Kreis pausiert.</string>
+    <string name="sign_sheet_not_sending">Track kann deinen Standort gerade nicht senden. Deine Kreise sehen den letzten.</string>
+    <string name="sign_sheet_only_you">Niemand sonst sieht deinen Standort.</string>
+    <string name="sign_sheet_zone_named">Du bist in %1$s. Deine Kreise sehen die Mitte der Zone.</string>
+    <string name="sign_sheet_zone_unnamed">Du bist in einer Privatzone. Deine Kreise sehen ihre Mitte.</string>
+    <string name="sign_chip_exact">Genau</string>
+    <string name="sign_chip_approximate">Ungefähr</string>
+    <string name="sign_chip_paused">Pausiert</string>
+    <string name="sign_row_now">Wo du gerade bist</string>
+    <string name="sign_row_paused">Nichts Neues, solange du pausierst</string>
+    <string name="sign_row_history">Wo du warst</string>
+    <string name="sign_row_no_history">Nicht, wo du warst</string>
+    <string name="sign_row_alerts">Sie können Benachrichtigungen über dich einrichten</string>
+    <string name="sign_row_no_alerts">Sie können keine Benachrichtigungen über dich einrichten</string>
+    <string name="sign_privacy_settings">Datenschutzeinstellungen</string>
+    <plurals name="sign_count">
+        <item quantity="one">%d kann dich sehen</item>
+        <item quantity="other">%d können dich sehen</item>
+    </plurals>
+    <plurals name="sign_cd_sharing">
+        <item quantity="one">%d Person kann deinen Standort sehen. Zeigen, wer.</item>
+        <item quantity="other">%d Personen können deinen Standort sehen. Zeigen, wer.</item>
+    </plurals>
+    <plurals name="sign_cd_zone">
+        <item quantity="one">%d Person sieht die Mitte deiner Privatzone. Zeigen, wer.</item>
+        <item quantity="other">%d Personen sehen die Mitte deiner Privatzone. Zeigen, wer.</item>
+    </plurals>
+    <plurals name="sign_sheet_sharing">
+        <item quantity="one">%d Person sieht, wo du gerade bist.</item>
+        <item quantity="other">%d Personen sehen, wo du gerade bist.</item>
+    </plurals>
+    <plurals name="sign_row_roughly">
+        <item quantity="one">Ungefähr, wo du bist, im Umkreis von %d mi</item>
+        <item quantity="other">Ungefähr, wo du bist, im Umkreis von %d mi</item>
+    </plurals>
+
+    <!-- Reports and the invitation's Block (UK Online Safety Act) -->
+    <string name="report_title">Melden</string>
+    <string name="report_photo">Profilbild melden</string>
+    <string name="report_whats_wrong">Was stimmt nicht?</string>
+    <string name="report_category_bullying">Mobbing oder Belästigung</string>
+    <string name="report_category_threat">Drohungen oder Gewalt</string>
+    <string name="report_category_sexual">Sexuelle Inhalte</string>
+    <string name="report_category_hate">Hass</string>
+    <string name="report_category_self_harm">Selbstverletzung oder Suizid</string>
+    <string name="report_category_eating_disorder">Essstörungen</string>
+    <string name="report_category_stranger">Ich kenne diese Person nicht</string>
+    <string name="report_category_other">Etwas anderes</string>
+    <string name="report_support_line">Sprich mit jemandem, dem du vertraust. In Großbritannien kannst du Childline kostenlos unter 0800 1111 anrufen oder childline.org.uk besuchen.</string>
+    <string name="report_details_hint">Noch etwas? (optional)</string>
+    <string name="report_copy_name">Eine Kopie dieses Namens senden</string>
+    <string name="report_copy_message">Eine Kopie dieser Nachricht senden</string>
+    <string name="report_copy_place">Eine Kopie dieses Ortsnamens senden</string>
+    <string name="report_copy_picture">Eine Kopie dieses Fotos senden</string>
+    <string name="report_copy_invitation">Eine Kopie dieser Einladung senden</string>
+    <string name="report_copy_hint">Pingolin sieht sie, um deine Meldung zu prüfen.</string>
+    <string name="report_send">Senden</string>
+    <string name="report_sent">Gesendet. Deine Referenz ist %1$s. Wir wollen innerhalb von 5 Werktagen entscheiden.</string>
+    <string name="report_too_many">Gerade zu viele Meldungen. Versuch es später noch einmal.</string>
+    <string name="report_failed">Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.</string>
+    <string name="invite_join_means">Alle in diesem Kreis sehen, wo du bist. Dein Verlauf wird nur geteilt, wenn du ihn einschaltest.</string>
+    <string name="invite_block_title">%1$s blockieren?</string>
+    <string name="invite_block_title_unknown">Diese Person blockieren?</string>
+    <string name="invite_block_body">Diese Person kann dich dann nicht in einen Kreis einladen. Sie wird nicht benachrichtigt.</string>
+    <string name="invite_block_failed">Blockieren hat gerade nicht geklappt. Versuch es noch einmal.</string>
+    <string name="suspended_title">Track-Zugang gesperrt</string>
+    <string name="suspended_body">Dein Track-Zugang ist gesperrt. Schreib an abuse@mail.pingolin.com, um Einspruch einzulegen.</string>
+    <string name="circle_erase_mine">Meine Standorte in diesem Kreis löschen</string>
+    <string name="circle_erase_title">Deine Standorte löschen?</string>
+    <string name="circle_erase_body">Damit werden dein Standortverlauf und dein letzter Standort in diesem Kreis gelöscht. Das Teilen läuft weiter wie bisher.</string>
+    <string name="circle_erase_confirm">Löschen</string>
+    <string name="circle_erase_done">Deine Standorte in diesem Kreis wurden gelöscht.</string>
+    <string name="circle_erase_failed">Deine Standorte konnten nicht gelöscht werden. Versuch es noch einmal.</string>
+    <string name="circle_erase_too_many">Zu viele Anfragen. Versuch es später noch einmal.</string>
+    <string name="circle_leave_also_erase">Auch meine Standorte in diesem Kreis löschen</string>
+    <string name="circle_leave_child_erased">Deine Standorte in diesem Kreis werden gelöscht, wenn du ihn verlässt.</string>
+    <string name="circles_leave">Kreis verlassen</string>
+    <string name="circles_leave_confirm">Bist du sicher, dass du aus %1$s austreten möchtest?</string>
 </resources>

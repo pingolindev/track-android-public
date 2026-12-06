@@ -19,7 +19,6 @@
     <string name="auth_sign_in_to_continue">请登录以继续</string>
     <string name="auth_password_to_carry_on">输入你的密码以继续</string>
     <string name="auth_no_account_sign_up">没有账户？注册</string>
-    <string name="auth_invalid_verification_link">验证链接无效</string>
     <string name="auth_verify_email_cd">邮箱验证</string>
     <string name="auth_verify_email_title">验证你的邮箱</string>
     <string name="auth_verify_email_body">我们已向你的邮箱发送验证链接。请查看收件箱，点按链接验证你的账户。</string>
@@ -155,16 +154,9 @@
     <string name="safety_rules_title">提醒规则</string>
     <string name="safety_rules_tab_alerts">提醒</string>
     <string name="safety_rules_tab_history">历史记录</string>
-    <string name="geocoding_title">地理编码</string>
     <string name="geocoding_download">下载</string>
     <string name="geocoding_delete">删除</string>
     <string name="geocoding_downloaded">已下载</string>
-    <string name="geocoding_privacy_note">所有地址查询都在你的设备上本地执行</string>
-    <string name="geocoding_privacy_note_server">地址查询会发送到我们的服务器</string>
-    <string name="geocoding_server_title">服务器端地理编码</string>
-    <string name="geocoding_server_description">将你的搜索内容和查询的坐标发送到我们的服务器，但不附带你的账户信息。关闭时，搜索会使用下载到此手机上的地图数据。</string>
-    <string name="geocoding_server_info_content_description">关于服务器端地理编码</string>
-    <string name="premium_badge">高级版</string>
     <string name="map_refresh_status_updating">正在更新…</string>
     <string name="map_refresh_status_offline">无法连接 Pingolin：正在显示最后已知的位置</string>
     <string name="map_fab_label_quick_checkin">快速签到</string>
@@ -401,6 +393,7 @@
     <string name="settings_logout">退出登录</string>
     <string name="settings_about">关于</string>
     <string name="settings_privacy_policy">隐私政策</string>
+    <string name="settings_us_privacy_notice">美国隐私声明</string>
     <string name="settings_terms">服务条款</string>
     <string name="settings_opens_in_browser">在浏览器中打开</string>
     <string name="settings_contact_support">联系客服</string>
@@ -658,6 +651,18 @@
     <string name="under_review_title">你的账户正在审核中</string>
     <string name="under_review_body">每个账户申请都由管理员审核。你的申请获批后，我们会发邮件通知你。</string>
     <string name="under_review_signed_in_as">已登录：%1$s</string>
+    <string name="parent_needed_title">此账户需要家长批准</string>
+    <string name="parent_ask">请家长批准</string>
+    <string name="parent_email_hint">家长的邮箱</string>
+    <string name="parent_sent">已发送。</string>
+    <string name="parent_have_code">我有批准码</string>
+    <string name="parent_code_hint">批准码</string>
+    <string name="parent_code_invalid">这个批准码无法使用。</string>
+    <string name="parent_what_happens">你的位置会怎样</string>
+    <string name="parent_try_again">请稍后再试。</string>
+    <string name="parent_approved_by">批准人：%1$s</string>
+    <string name="parent_grown_up">我已满 18 岁</string>
+    <string name="parent_grown_up_confirm">之后由你自己同意服务条款。</string>
     <string name="not_approved_title">你的申请未获批准</string>
     <string name="not_approved_body">此账户无法用于 Track。我们会在作出决定 30 天后删除该账户及你的申请。</string>
     <string name="not_approved_need_help">需要帮助？</string>
@@ -677,6 +682,8 @@
         <item quantity="other">你有 %d 个邀请</item>
     </plurals>
     <string name="invite_history_warning">对方还能看到这个圈子过去的位置历史记录：免费圈子为两天，高级圈子最长可达一年。</string>
+    <string name="invite_share_past">同时显示这个圈子过去的位置</string>
+    <string name="invite_history_from_join">对方从加入时起可以看到这个圈子的位置。</string>
     <string name="guardian_map_line">监护人可查看你的位置和历史记录</string>
     <string name="sync_error_sign_in_again">同步出错。请重新登录。</string>
     <string name="guardian_detail_title">此账户由监护人创建</string>
@@ -689,7 +696,7 @@
     <string name="privacy_share_realtime_title">共享实时位置</string>
     <string name="privacy_share_realtime_body">关闭后，Track 将不再向这个圈子发送你的位置。成员可能仍能看到你最后共享的位置，除非位置历史也已关闭。</string>
     <string name="privacy_share_history_title">共享位置历史</string>
-    <string name="privacy_share_history_body">关闭后，成员只能看到你现在的位置。Track 仍会保存你的历史记录，重新开启后，他们会看到全部历史，包括关闭期间的部分。</string>
+    <string name="privacy_share_history_body">关闭后，成员只能看到你现在的位置。Track 仍会保存你的历史记录，开启后，他们会看到全部历史，包括关闭期间的部分。</string>
     <string name="privacy_low_battery_alerts_title">允许关于我的低电量提醒</string>
     <string name="privacy_low_battery_alerts_body">将你的电量发送到此圈子，以便电量低时成员能收到提醒</string>
     <string name="privacy_low_battery_needs_alerts">要使用此功能，请打开“允许关于我的提醒”</string>
@@ -868,4 +875,122 @@
     <string name="push_needed_install">安装 ntfy</string>
     <string name="push_needed_settings">推送设置</string>
     <string name="push_needed_later">以后再说</string>
+    <string name="photo_title">照片</string>
+    <string name="photo_choose">选择照片</string>
+    <string name="photo_remove">移除照片</string>
+    <string name="photo_hint">你圈子里的人会看到它。</string>
+    <string name="photo_remove_title">要移除照片吗？</string>
+    <string name="photo_remove_body">其他人会看到你的姓名首字母。</string>
+    <string name="photo_crop_title">裁剪照片</string>
+    <string name="photo_crop_hint">拖动可移动，双指可缩放。</string>
+    <string name="photo_unusable">无法使用这张照片。</string>
+    <string name="photo_too_large">请选择小于 50MB 的照片。</string>
+    <string name="photo_not_saved">照片未能保存。</string>
+    <string name="photo_not_removed">照片未能移除。</string>
+    <string name="photo_hide">隐藏照片</string>
+    <string name="save">保存</string>
+
+    <!-- Privacy zones: while the person is in one, every circle sees them at its center. -->
+    <string name="privacy_zones_title">隐私区域</string>
+    <string name="privacy_zones_summary">你在区域内时，圈子看到你位于区域中心。</string>
+    <string name="privacy_zones_empty">还没有隐私区域。</string>
+    <string name="privacy_zones_add">添加区域</string>
+    <string name="privacy_zones_full">最多可以有 20 个隐私区域。</string>
+    <string name="privacy_zones_not_loaded">你的区域尚未加载。请重试。</string>
+    <string name="privacy_zone_unnamed">隐私区域</string>
+    <string name="privacy_zone_new_title">新建隐私区域</string>
+    <string name="privacy_zone_edit_title">编辑隐私区域</string>
+    <string name="privacy_zone_hint">你在这个区域内时，圈子看到你位于它的中心。</string>
+    <string name="privacy_zone_name_hint">名称（只有你能看到）</string>
+    <string name="privacy_zone_size">大小：%1$s</string>
+    <string name="privacy_zone_size_label">大小</string>
+    <string name="privacy_zone_use_current_location">使用当前位置</string>
+    <string name="privacy_zone_location_unavailable">现在无法获取你的位置。</string>
+    <string name="privacy_zone_save">保存</string>
+    <string name="privacy_zone_delete">删除区域</string>
+    <string name="privacy_zone_delete_confirm">删除这个隐私区域？</string>
+    <string name="privacy_zone_delete_action">删除</string>
+    <string name="privacy_zone_save_failed">无法保存该区域。请重试。</string>
+    <string name="map_make_privacy_zone">在这里创建隐私区域</string>
+    <!-- The map's sign (who can see you) -->
+    <string name="sign_paused">已暂停</string>
+    <string name="sign_not_sending">未发送</string>
+    <string name="sign_only_you">仅你自己</string>
+    <string name="sign_cd_paused">所有圈子的共享都已暂停。查看谁可以看到你。</string>
+    <string name="sign_cd_not_sending">Track 无法发送你的位置。查看谁可以看到你。</string>
+    <string name="sign_cd_only_you">只有你能看到自己的位置。查看更多。</string>
+    <string name="sign_sheet_title">谁可以看到你</string>
+    <string name="sign_sheet_paused">所有圈子的共享都已暂停。</string>
+    <string name="sign_sheet_not_sending">Track 现在无法发送你的位置。你的圈子看到的是你最后的位置。</string>
+    <string name="sign_sheet_only_you">没有其他人能看到你的位置。</string>
+    <string name="sign_sheet_zone_named">你在%1$s内。你的圈子看到的是它的中心。</string>
+    <string name="sign_sheet_zone_unnamed">你在隐私区域内。你的圈子看到的是它的中心。</string>
+    <string name="sign_chip_exact">精确</string>
+    <string name="sign_chip_approximate">大致</string>
+    <string name="sign_chip_paused">已暂停</string>
+    <string name="sign_row_now">你现在的位置</string>
+    <string name="sign_row_paused">暂停期间没有新位置</string>
+    <string name="sign_row_history">你去过的地方</string>
+    <string name="sign_row_no_history">看不到你去过的地方</string>
+    <string name="sign_row_alerts">他们可以设置关于你的提醒</string>
+    <string name="sign_row_no_alerts">他们不能设置关于你的提醒</string>
+    <string name="sign_privacy_settings">隐私设置</string>
+    <plurals name="sign_count">
+        <item quantity="other">%d 人可以看到你</item>
+    </plurals>
+    <plurals name="sign_cd_sharing">
+        <item quantity="other">%d 人可以看到你的位置。查看是谁。</item>
+    </plurals>
+    <plurals name="sign_cd_zone">
+        <item quantity="other">%d 人看到的是你隐私区域的中心。查看是谁。</item>
+    </plurals>
+    <plurals name="sign_sheet_sharing">
+        <item quantity="other">%d 人看到你现在的位置。</item>
+    </plurals>
+    <plurals name="sign_row_roughly">
+        <item quantity="other">你的大致位置（%d 英里范围内）</item>
+    </plurals>
+
+    <!-- Reports and the invitation's Block (UK Online Safety Act) -->
+    <string name="report_title">举报</string>
+    <string name="report_photo">举报头像</string>
+    <string name="report_whats_wrong">出了什么问题？</string>
+    <string name="report_category_bullying">霸凌或骚扰</string>
+    <string name="report_category_threat">威胁或暴力</string>
+    <string name="report_category_sexual">色情内容</string>
+    <string name="report_category_hate">仇恨</string>
+    <string name="report_category_self_harm">自残或自杀</string>
+    <string name="report_category_eating_disorder">进食障碍</string>
+    <string name="report_category_stranger">我不认识这个人</string>
+    <string name="report_category_other">其他</string>
+    <string name="report_support_line">和你信任的人谈谈。在英国，可以免费拨打 Childline 电话 0800 1111，或访问 childline.org.uk。</string>
+    <string name="report_details_hint">还有其他要说的吗？（可选）</string>
+    <string name="report_copy_name">发送这个名字的副本</string>
+    <string name="report_copy_message">发送这条消息的副本</string>
+    <string name="report_copy_place">发送这个地点名称的副本</string>
+    <string name="report_copy_picture">发送这张照片的副本</string>
+    <string name="report_copy_invitation">发送这个邀请的副本</string>
+    <string name="report_copy_hint">Pingolin 会查看它来审核你的举报。</string>
+    <string name="report_send">发送</string>
+    <string name="report_sent">已发送。你的参考编号是 %1$s。我们力争在 5 个工作日内作出决定。</string>
+    <string name="report_too_many">目前举报过多。请稍后再试。</string>
+    <string name="report_failed">无法发送举报。请重试。</string>
+    <string name="invite_join_means">这个圈子里的每个人都会看到你在哪里。只有你开启后，你的历史记录才会被分享。</string>
+    <string name="invite_block_title">屏蔽 %1$s？</string>
+    <string name="invite_block_title_unknown">屏蔽这个人？</string>
+    <string name="invite_block_body">对方将无法邀请你加入圈子。对方不会收到通知。</string>
+    <string name="invite_block_failed">现在无法屏蔽。请重试。</string>
+    <string name="suspended_title">Track 使用权限已暂停</string>
+    <string name="suspended_body">你的 Track 使用权限已被暂停。如需申诉，请写信至 abuse@mail.pingolin.com。</string>
+    <string name="circle_erase_mine">删除我在此圈子中的位置</string>
+    <string name="circle_erase_title">删除你的位置？</string>
+    <string name="circle_erase_body">这会删除你在此圈子中的位置记录和最后位置。共享会照常继续。</string>
+    <string name="circle_erase_confirm">删除</string>
+    <string name="circle_erase_done">已删除你在此圈子中的位置。</string>
+    <string name="circle_erase_failed">无法删除你的位置。请重试。</string>
+    <string name="circle_erase_too_many">请求过多。请稍后再试。</string>
+    <string name="circle_leave_also_erase">同时删除我在此圈子中的位置</string>
+    <string name="circle_leave_child_erased">你离开后，你在此圈子中的位置会被删除。</string>
+    <string name="circles_leave">离开圈子</string>
+    <string name="circles_leave_confirm">你确定要离开%1$s吗？</string>
 </resources>

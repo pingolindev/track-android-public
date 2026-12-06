@@ -53,9 +53,9 @@ class BootReceiver : BroadcastReceiver() {
             // one says it again.
             NotSharingNotice.clear(context)
             // Nothing for an assisted-lane account an admin hasn't approved, waiting or turned
-            // down: Track refuses its every call, and its app shows only its own screen. The app
-            // starts it all once it opens on an approval.
-            if (sessionManager.isRegistrationUnapproved()) return
+            // down (Track refuses its every call), or for a child's account no parent has approved:
+            // its app shows only its own screen, and starts it all once it opens on an approval.
+            if (sessionManager.isHeldBack()) return
             // Only restart services if user was logged in
             if (sessionManager.isLoggedIn()) {
                 // Always restart tracking: it runs while logged in

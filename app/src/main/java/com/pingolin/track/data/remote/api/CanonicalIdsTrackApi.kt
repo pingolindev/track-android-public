@@ -69,22 +69,25 @@ class CanonicalIdsTrackApi(
     override suspend fun getMemberPublicKeys(circleId: String) =
         api.getMemberPublicKeys(circleId).canonical("member keys") { keys, refused -> keys.mapNotNull { memberKey(it, refused) } }
 
-    override suspend fun getCircleKeys() =
-        api.getCircleKeys().canonical("circle keys") { bundles, refused ->
+    override suspend fun getMemberPublicKeysWithMldsa(circleId: String, includeMldsa: Int) =
+        api.getMemberPublicKeysWithMldsa(circleId, includeMldsa).canonical("member keys") { keys, refused -> keys.mapNotNull { memberKey(it, refused) } }
+
+    override suspend fun getCircleKeys(sealAlone: Int?) =
+        api.getCircleKeys(sealAlone).canonical("circle keys") { bundles, refused ->
             bundles.mapNotNull { b -> b.inCircle(b.circleId, refused) { copy(circleId = it) }?.let { bundle(it, refused) } }
         }
 
-    override suspend fun getSelfKey() =
-        api.getSelfKey().canonical<CircleKeyBundleResponse?>("personal copy") { copy, refused -> copy?.let { bundle(it, refused) ?: throw Refused() } }
+    override suspend fun getSelfKey(sealAlone: Int?) =
+        api.getSelfKey(sealAlone).canonical<CircleKeyBundleResponse?>("personal copy") { copy, refused -> copy?.let { bundle(it, refused) ?: throw Refused() } }
 
     override suspend fun createCircle(request: CreateCircleRequest) =
         api.createCircle(request).canonical("new circle") { circle, refused -> circle(circle, refused) ?: throw Refused() }
 
-    override suspend fun getCircles() =
-        api.getCircles().canonical("circle list") { page, refused -> page.copy(items = page.items.mapNotNull { circle(it, refused) }) }
+    override suspend fun getCircles(sealAlone: Int?) =
+        api.getCircles(sealAlone).canonical("circle list") { page, refused -> page.copy(items = page.items.mapNotNull { circle(it, refused) }) }
 
-    override suspend fun getCirclesPaginated(cursor: String?, limit: Int) =
-        api.getCirclesPaginated(cursor, limit).canonical("circle list") { page, refused -> page.copy(items = page.items.mapNotNull { circle(it, refused) }) }
+    override suspend fun getCirclesPaginated(cursor: String?, limit: Int, sealAlone: Int?) =
+        api.getCirclesPaginated(cursor, limit, sealAlone).canonical("circle list") { page, refused -> page.copy(items = page.items.mapNotNull { circle(it, refused) }) }
 
     override suspend fun getCircle(id: String) =
         api.getCircle(id).canonical("circle") { circle, refused -> circle(circle, refused) ?: throw Refused() }
@@ -126,6 +129,34 @@ class CanonicalIdsTrackApi(
     override suspend fun getLocationConsent(circleId: String) =
         api.getLocationConsent(circleId).canonical("location consent") { consent, refused ->
             consent.inCircle(consent.circleId, refused) { copy(circleId = it) } ?: throw Refused()
+        }
+
+    // ---- profile pictures ----
+    //
+    // A picture and its wraps are bound to the ids named here: its own, its owner's and the circle's.
+
+    override suspend fun getOwnAvatar() =
+        api.getOwnAvatar().canonical("own picture") { avatar, refused ->
+            avatar.copy(
+                avatarId = AccountIds.canonical(avatar.avatarId) ?: throw Refused("its id isn't a UUID"),
+                shares = avatar.shares?.mapNotNull { share ->
+                    share.circleId?.let { raw -> share.inCircle(raw, refused) { copy(circleId = it) } }
+                },
+            )
+        }
+
+    override suspend fun getCircleAvatars(circleId: String) =
+        api.getCircleAvatars(circleId).canonical("circle's pictures") { rows, refused ->
+            rows.mapNotNull { row ->
+                val user = AccountIds.canonical(row.userId) ?: return@mapNotNull refused.refuse()
+                val avatar = AccountIds.canonical(row.avatarId) ?: return@mapNotNull refused.refuse()
+                row.copy(userId = user, avatarId = avatar)
+            }
+        }
+
+    override suspend fun getMemberAvatar(circleId: String, userId: String) =
+        api.getMemberAvatar(circleId, userId).canonical("picture") { blob, _ ->
+            blob.copy(avatarId = AccountIds.canonical(blob.avatarId) ?: throw Refused("its id isn't a UUID"))
         }
 
     // ---- content: one namespace in Room ----
@@ -349,7 +380,10 @@ class CanonicalIdsTrackApi(
         val id = AccountIds.canonical(member.userId) ?: return refusals.refuse()
         // No signer on record is the strict reading: the copy they hold then proves nothing.
         val signer = member.wrapSignerUserId?.let { AccountIds.canonical(it) ?: refusals.refuse() }
-        return if (id == member.userId && signer == member.wrapSignerUserId) member else member.copy(userId = id, wrapSignerUserId = signer)
+        // A picture's id that is no UUID is no picture, and the member stays.
+        val avatar = AccountIds.canonical(member.avatarId)
+        return if (id == member.userId && signer == member.wrapSignerUserId && avatar == member.avatarId) member
+        else member.copy(userId = id, wrapSignerUserId = signer, avatarId = avatar)
     }
 
     private fun memberKey(key: MemberPublicKeyResponse, refusals: Refusals): MemberPublicKeyResponse? {

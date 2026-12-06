@@ -43,6 +43,7 @@ import com.pingolin.track.domain.repository.BoundaryRepository
 import uniffi.pingolin_mobile.BoundaryCrossingType
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.LocationRepository
+import com.pingolin.track.location.JoinedWifi
 import com.pingolin.track.location.LocationAccuracy
 import com.pingolin.track.location.LocationProvider
 import com.pingolin.track.location.LocationUpdateHandle
@@ -118,12 +119,34 @@ internal enum class CoarseStillVerdict {
     TOO_ROUGH,
 }
 
+/**
+ * What showed that a move which began at rest is a departure, ending the watch that kept
+ * the GPS off. See [LocationTrackingService.departureEvidence].
+ */
+internal enum class DepartureEvidence {
+    /** The phone was on Wi-Fi when it started to move, and that Wi-Fi is gone. */
+    LEFT_WIFI,
+
+    /** There was no Wi-Fi to judge by, and the move has gone on long enough. */
+    MOVING_WITHOUT_WIFI,
+
+    /** The move has gone on so long that the Wi-Fi must be travelling with the phone. */
+    MOVING_LONG,
+
+    /** A fix landed too far from where the phone was resting. */
+    MOVED_AWAY,
+}
+
 @AndroidEntryPoint
 class LocationTrackingService : Service() {
 
 
     @Inject lateinit var locationRepository: LocationRepository
     @Inject lateinit var boundaryRepository: BoundaryRepository
+    @Inject lateinit var privacyZones: com.pingolin.track.domain.privacyzones.PrivacyZoneRepository
+
+    /** Boundary crossings were held for a privacy zone: the next fix outside sets where this phone stands, unreported. */
+    @Volatile private var boundariesHeldForZone = false
     @Inject lateinit var circleRepository: CircleRepository
     @Inject lateinit var circleDao: CircleDao
     @Inject lateinit var placeAlertDao: PlaceAlertDao
@@ -180,6 +203,14 @@ class LocationTrackingService : Service() {
     // Motion state mirror (observed from MotionDetectionManager). Drives polling profile
     // and trip-start detection.
     @Volatile private var motionState: MotionState = MotionState.UNKNOWN
+
+    // The departure watch: a MOVING that began at rest polls without GPS until something
+    // shows the phone has left (see departureEvidence). While it runs: the unmetered Wi-Fi
+    // the phone was on when it began, and the last fix taken at rest.
+    @Volatile private var watchingForDeparture: Boolean = false
+    @Volatile private var wifiAtMoveStart: Set<android.net.Network> = emptySet()
+    @Volatile private var restingFix: android.location.Location? = null
+    private lateinit var joinedWifi: JoinedWifi
 
     // Anchor for the stationary inference that seeds STILL when activity
     // recognition never reports one; see shouldInferStill.
@@ -291,6 +322,21 @@ class LocationTrackingService : Service() {
         private const val POLL_MOVING_MS = 20_000L          // 20s while moving
         private const val POLL_STILL_MS = 5 * 60_000L       // 5 min while still
         private const val POLL_UNKNOWN_MS = 30_000L         // 30s when motion unknown
+
+        // ---- The departure watch ----
+        //
+        // A MOVING that begins at rest is a question, not yet a trip: carrying the phone from
+        // room to room sets off the significant-motion sensor as surely as walking out of the
+        // door does. Measured on a phone that stayed on one Wi-Fi network all day: 86 GPS
+        // sessions, 2 h 20 min of GPS, and not one trip. So until something shows the phone
+        // has left (departureEvidence, or a fix that moved away), it polls BALANCED, Wi-Fi and
+        // cell with the GPS off, at this cadence.
+        private const val POLL_DEPARTURE_WATCH_MS = 60_000L
+        // With no unmetered Wi-Fi to judge by, a move that lasts this long is a departure.
+        private const val DEPARTURE_WITHOUT_WIFI_MS = 2 * 60_000L
+        // Whatever the Wi-Fi says: a Wi-Fi that travels with the phone (a train's, a coach's)
+        // must not keep the GPS off for a whole journey.
+        private const val DEPARTURE_WATCH_MAX_MS = 10 * 60_000L
 
         // Battery tiers (percent): >=MID → normal, [LOW,MID) → 2×, <LOW → 4×
         private const val BATTERY_MID_THRESHOLD = 50
@@ -694,6 +740,10 @@ class LocationTrackingService : Service() {
          * never the real-time HIGH subscription at whatever cadence the service
          * happened to start with, which could poll GPS every 20 s for days.
          *
+         * A MOVING that is still a departure watch ([watchingForDeparture]): BALANCED at
+         * POLL_DEPARTURE_WATCH_MS times the battery multiplier, with no user-interval cap.
+         * The phone may only be walking around the house; see [departureEvidence].
+         *
          * Otherwise:
          *   - base: MOVING 20 s, STILL 5 min, UNKNOWN 30 s. A MOVING the GPS says is
          *     stationary ([stationaryWhileMoving]) polls at the STILL cadence;
@@ -723,10 +773,17 @@ class LocationTrackingService : Service() {
             multiplier: Int,
             timeBasedEnabled: Boolean,
             userIntervalMs: Long,
+            watchingForDeparture: Boolean = false,
         ): PollProfile {
             if (batterySaver) {
                 return PollProfile(
                     intervalMs = saverIntervalMs.coerceIn(SAVER_POLL_MIN_MS, SAVER_POLL_MAX_MS),
+                    accuracy = LocationAccuracy.BALANCED,
+                )
+            }
+            if (motion == MotionState.MOVING && watchingForDeparture) {
+                return PollProfile(
+                    intervalMs = (POLL_DEPARTURE_WATCH_MS * multiplier).coerceIn(MIN_POLL_MS, MAX_POLL_MS),
                     accuracy = LocationAccuracy.BALANCED,
                 )
             }
@@ -816,6 +873,39 @@ class LocationTrackingService : Service() {
             fixAccuracyM: Float,
             previousAccuracyM: Float,
         ): Boolean = distanceM > maxOf(DEPARTURE_CONFIRM_MIN_M, fixAccuracyM + previousAccuracyM)
+
+        /**
+         * Whether a move that starts now, coming [from] that motion state, is first a
+         * departure watch rather than a trip. Only a phone that was at rest has a place to
+         * leave. From UNKNOWN the poll was HIGH already, so there is nothing to save, and
+         * battery saver polls one flat BALANCED profile whatever the motion.
+         */
+        internal fun startsDepartureWatch(from: MotionState, batterySaver: Boolean): Boolean =
+            from == MotionState.STILL && !batterySaver
+
+        /**
+         * What, if anything, shows that a watched move is a departure, [movingForMs] after it
+         * began. [wifiAtStart]: the phone was on unmetered Wi-Fi when it started to move;
+         * [onThatWifi]: it is still on one of those networks.
+         *
+         *  - That Wi-Fi is gone: the phone is out of its range.
+         *  - No such Wi-Fi at the start, and the move has lasted [DEPARTURE_WITHOUT_WIFI_MS]:
+         *    nothing cheaper can tell a walk outdoors from a walk around the house.
+         *  - [DEPARTURE_WATCH_MAX_MS] of moving, whatever the Wi-Fi says.
+         *
+         * A fix far from where the phone rested ([MOVED_AWAY][DepartureEvidence.MOVED_AWAY],
+         * [preciseFixConfirmsDeparture]) is the fourth way out, judged per fix.
+         */
+        internal fun departureEvidence(
+            movingForMs: Long,
+            wifiAtStart: Boolean,
+            onThatWifi: Boolean,
+        ): DepartureEvidence? = when {
+            wifiAtStart && !onThatWifi -> DepartureEvidence.LEFT_WIFI
+            !wifiAtStart && movingForMs >= DEPARTURE_WITHOUT_WIFI_MS -> DepartureEvidence.MOVING_WITHOUT_WIFI
+            movingForMs >= DEPARTURE_WATCH_MAX_MS -> DepartureEvidence.MOVING_LONG
+            else -> null
+        }
 
         // How long to wait for that precise one-shot before giving up on it.
         private const val PRECISE_ONE_SHOT_TIMEOUT_MS = 30_000L
@@ -1062,6 +1152,10 @@ class LocationTrackingService : Service() {
         locationHandlerThread = HandlerThread("LocationCallbackThread").apply {
             start()
         }
+
+        // Leaving the Wi-Fi ends a departure watch at once; see departureEvidence.
+        joinedWifi = JoinedWifi(this) { serviceScope.launch { checkDepartureWatch(null) } }
+        joinedWifi.start()
 
         // A sticky receiver keeps battery state cached; polling it with registerReceiver(null,
         // ...) on every location update is far more expensive.
@@ -1473,12 +1567,12 @@ class LocationTrackingService : Service() {
 
         when (intent?.action) {
             ACTION_START -> {
-                // A start for no session, or for an account an admin hasn't approved, starts
-                // nothing: say, the stopped notice's "Try again" tapped after a sign-out, or
+                // A start for no session, for an account an admin hasn't approved, or for a child's
+                // account no parent has approved, starts nothing: say, the stopped notice's "Try again" tapped after a sign-out, or
                 // kept from before the account went back to waiting. It never switches tracking
                 // on below for whoever signs in next.
-                if (!sessionManager.isLoggedIn() || sessionManager.isRegistrationUnapproved()) {
-                    Log.i(TAG, "ACTION_START: not signed in, or still under review; ignoring start")
+                if (!sessionManager.isLoggedIn() || sessionManager.isHeldBack()) {
+                    Log.i(TAG, "ACTION_START: not signed in, or held back; ignoring start")
                     journalStop(TrackingStopReason.NOT_LOGGED_IN)
                     stopSelf()
                     return START_NOT_STICKY
@@ -1652,6 +1746,8 @@ class LocationTrackingService : Service() {
                 // check-in would add wakeups and give back part of what
                 // stretching the poll just saved.
                 maybeSendLivenessCheckIn()
+                // The departure watch's clock rides it too (and every fix).
+                checkDepartureWatch(null)
                 maybeRefreshPreciseFix()
             }
         }
@@ -1714,6 +1810,9 @@ class LocationTrackingService : Service() {
         movingAnchor = null
         stationaryWhileMoving = false
         forceSendNextFix = false
+        // A restored MOVING is taken as a trip: whether its watch had ended died with the
+        // last process, and a trip polled as one costs less than one missed.
+        endDepartureWatch()
         lastBatteryTier = computeBatteryTier()
 
         // Start Activity Recognition. Motion transitions drive the polling profile
@@ -1727,19 +1826,30 @@ class LocationTrackingService : Service() {
 
         // Observe motion state. Each transition:
         //   - recomputes the polling interval for the new state
-        //   - on (any → MOVING), arms forceSendNextFix so the trip is anchored at start
+        //   - on (STILL → MOVING), starts a departure watch: no GPS, and no trip yet
+        //     (checkDepartureWatch ends it as one when the phone has left)
+        //   - on any other (any → MOVING), arms forceSendNextFix so the trip is anchored at start
         serviceScope.launch {
             motionDetectionManager.motionState.collect { newState ->
-                val prev = motionState
-                motionState = newState
-                if (prev != newState) {
+                synchronized(this@LocationTrackingService) {
+                    val prev = motionState
+                    if (prev == newState) return@collect
                     Log.i(TAG, "Motion transition: $prev -> $newState")
                     // Any real transition ends the GPS-evidence override: the detector
                     // has spoken again, and a new MOVING starts its own clock.
                     stationaryWhileMoving = false
                     movingAnchor = null
                     movingSinceMs = if (newState == MotionState.MOVING) System.currentTimeMillis() else 0L
-                    if (prev != MotionState.MOVING && newState == MotionState.MOVING) {
+                    // Settled before motionState flips, so no profile is ever computed for a
+                    // MOVING whose watch is not decided yet.
+                    val fromRest = prev != MotionState.MOVING && newState == MotionState.MOVING
+                    if (fromRest && startsDepartureWatch(prev, isBatterySaverMode)) {
+                        beginDepartureWatch()
+                    } else {
+                        endDepartureWatch()
+                    }
+                    motionState = newState
+                    if (fromRest && !watchingForDeparture) {
                         forceSendNextFix = true
                         Log.i(TAG, "Trip start — will force-send the next fresh fix")
                     }
@@ -2021,6 +2131,56 @@ class LocationTrackingService : Service() {
         }
     }
 
+    /**
+     * A move began at rest: watch for a departure before paying for GPS. Called with the
+     * motion lock held, before motionState says MOVING.
+     */
+    private fun beginDepartureWatch() {
+        wifiAtMoveStart = joinedWifi.now()
+        restingFix = lastKnownFix
+        watchingForDeparture = true
+        Log.i(TAG, "Moving from rest — no GPS until it looks like a departure (on Wi-Fi: ${wifiAtMoveStart.isNotEmpty()})")
+    }
+
+    private fun endDepartureWatch() {
+        watchingForDeparture = false
+        wifiAtMoveStart = emptySet()
+        restingFix = null
+    }
+
+    /**
+     * End a departure watch as a trip once something shows the phone has left: what
+     * [departureEvidence] finds, or [fix] (fresh, through the inbound guards) landing too far
+     * from where the phone rested ([preciseFixConfirmsDeparture]). Then the GPS polls at the
+     * moving cadence and the next fresh fix anchors the trip: this one, when it is the proof.
+     *
+     * Runs on every fix, on the notification tick, and when a Wi-Fi network is lost.
+     */
+    @Synchronized
+    private fun checkDepartureWatch(fix: android.location.Location?) {
+        if (!watchingForDeparture || motionState != MotionState.MOVING) return
+        val rested = restingFix
+        val movedAway = fix != null && rested != null && preciseFixConfirmsDeparture(
+            distanceM = rested.distanceTo(fix),
+            fixAccuracyM = if (fix.hasAccuracy()) fix.accuracy else 0f,
+            previousAccuracyM = if (rested.hasAccuracy()) rested.accuracy else 0f,
+        )
+        val start = wifiAtMoveStart
+        val evidence = if (movedAway) {
+            DepartureEvidence.MOVED_AWAY
+        } else {
+            departureEvidence(
+                movingForMs = System.currentTimeMillis() - movingSinceMs,
+                wifiAtStart = start.isNotEmpty(),
+                onThatWifi = joinedWifi.now().any { it in start },
+            ) ?: return
+        }
+        endDepartureWatch()
+        forceSendNextFix = true
+        Log.i(TAG, "Departure ($evidence) — GPS on, and the next fresh fix anchors the trip")
+        applyPollingProfile("departure: $evidence")
+    }
+
     /** The profile the service should be polling with right now. See [pollProfileFor]. */
     private fun computePollProfile(): PollProfile = pollProfileFor(
         motion = motionState,
@@ -2030,6 +2190,7 @@ class LocationTrackingService : Service() {
         multiplier = batteryMultiplierFor(cachedBatteryLevel, cachedIsCharging, cachedPowerSaveMode),
         timeBasedEnabled = sessionManager.isTimeBasedTrackingEnabled(),
         userIntervalMs = sessionManager.getTrackingIntervalMs(),
+        watchingForDeparture = watchingForDeparture,
     )
     // POLL_STILL_MS and LIVENESS_CHECKIN_INTERVAL_MS are both 5 minutes on purpose: while
     // still, SENDS arrive at the poll cadence (they are filtered from inbound fixes), so a
@@ -2280,7 +2441,8 @@ class LocationTrackingService : Service() {
 
     /**
      * A fix too rough for the real-time gate, arriving while STILL at
-     * [LocationAccuracy.BALANCED]; see [coarseStillFixVerdict].
+     * [LocationAccuracy.BALANCED] (see [coarseStillFixVerdict]). A departure watch polls
+     * BALANCED too, and its rough fixes come here the same way.
      *
      * It is never a position: it does not move the marker, write history, anchor a
      * trip or reach the place-alert and arrival checks, all of which keep needing a
@@ -2322,6 +2484,13 @@ class LocationTrackingService : Service() {
                 // poll would cost, paid only where wifi/cell cannot do the
                 // job.
                 stampFixHealth()
+                if (watchingForDeparture) {
+                    // Not during a departure watch: its one-minute poll would make this a GPS
+                    // fix every minute, the cost the watch exists to avoid. Its clock decides
+                    // instead (departureEvidence).
+                    Log.d(TAG, "Coarse fix too rough to judge (${location.accuracy.toInt()}m) during a departure watch")
+                    return
+                }
                 val preciseAgeMs = precise?.let {
                     (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000L
                 }
@@ -2342,6 +2511,9 @@ class LocationTrackingService : Service() {
      */
     private fun maybeRefreshPreciseFix() {
         if (!isTracking || currentPollAccuracy != LocationAccuracy.BALANCED) return
+        // A departure watch counts its silence from its own start: the last fix at rest can
+        // be a whole STILL poll old the moment it begins.
+        if (watchingForDeparture && System.currentTimeMillis() - movingSinceMs < 2 * currentPollIntervalMs) return
         val age = lastFixAgeMs()
         if (age == TrackingHealth.NO_FIX || age > 2 * currentPollIntervalMs) {
             requestPreciseFix("no fix of any kind at BALANCED for ${if (age < 0) "ever" else "${age / 1000}s"}")
@@ -2443,8 +2615,8 @@ class LocationTrackingService : Service() {
         // threshold matches the request, as it does on iOS.
         val minAccuracy = LocationPolicy.minAccuracyMeters(isBatterySaverMode)
         if (location.hasAccuracy() && location.accuracy > minAccuracy) {
-            // Not a position, but while STILL at BALANCED it is still evidence of
-            // where the phone is NOT. See handleCoarseStillFix.
+            // Not a position, but while polling BALANCED (STILL, or a departure watch)
+            // it is still evidence of where the phone is NOT. See handleCoarseStillFix.
             if (!isLivenessCheckIn && !isBatterySaverMode && currentPollAccuracy == LocationAccuracy.BALANCED) {
                 handleCoarseStillFix(location)
                 return
@@ -2483,6 +2655,8 @@ class LocationTrackingService : Service() {
             // And the reverse: hold the STILL cadence when the motion detector is
             // stuck in MOVING on a phone that is not going anywhere.
             maybeHoldStillCadenceWhileMoving(location)
+            // A move from rest that is still a question: this fix may be the answer.
+            checkDepartureWatch(location)
             lastKnownFix = location
             newestOwnFix.offer(location)
             // The keep-alive geofence: around this start's first fix, and again once the phone
@@ -2523,12 +2697,26 @@ class LocationTrackingService : Service() {
                 if (SystemClock.elapsedRealtime() - lastBoundaryReloadElapsedMs > boundaryReloadIntervalMs) {
                     refreshBoundaries()
                 }
-                checkOwnLocationAgainstBoundaries(
-                    location.latitude,
-                    location.longitude,
-                    location.time,
-                    if (location.hasAccuracy()) location.accuracy else null,
-                )
+                // Privacy zones: no crossing is reported while this phone is in one, or before it has the
+                // account's zones (a crossing names the place). The first fix outside them sets where this
+                // phone stands without reporting what it passed meanwhile.
+                val inZone = !privacyZones.known() || privacyZones.lockedLive(location) !== location
+                when {
+                    inZone -> boundariesHeldForZone = true
+                    boundariesHeldForZone -> {
+                        boundaryRepository.checkLocation(
+                            location.latitude, location.longitude,
+                            if (location.hasAccuracy()) location.accuracy.toDouble() else null,
+                        )
+                        boundariesHeldForZone = false
+                    }
+                    else -> checkOwnLocationAgainstBoundaries(
+                        location.latitude,
+                        location.longitude,
+                        location.time,
+                        if (location.hasAccuracy()) location.accuracy else null,
+                    )
+                }
 
                 // Destination auto-arrival is checked here too, for the same
                 // reason, and the failure would be worse: a fix the send
@@ -3402,6 +3590,7 @@ class LocationTrackingService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Motion detection stop failed in onDestroy: ${e.message}")
         }
+        if (::joinedWifi.isInitialized) joinedWifi.stop()
         serviceScope.cancel()
         locationUpdates?.cancel()
         locationUpdates = null

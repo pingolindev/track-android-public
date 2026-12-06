@@ -297,6 +297,10 @@ class CheckInViewModel @Inject constructor(
         _uiState.value = CheckInUiState.Idle
     }
 
+    /** Someone else's check-in that the server has: it can be reported. */
+    fun canReport(checkIn: CheckInEntity): Boolean =
+        checkIn.isSynced && !com.pingolin.track.util.AccountIds.same(checkIn.userId, sessionManager.getUserId())
+
     fun getMemberName(userId: String): String {
         // First try to find in circle members list
         members.value.find { it.userId == userId }?.displayName?.let {

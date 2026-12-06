@@ -82,6 +82,27 @@ class SigningKindsRunTest {
     }
 
     @Test
+    fun `an invite that shows the past is sent with it, as is one answered It's them, and an older build's change without it`() = runTest {
+        coEvery { circles.memberRolesWhole("c-1") } returns mapOf("me" to "owner")
+        val done = Result.failure<com.pingolin.track.data.remote.dto.InviteResponse>(RefusedException("x", 409, "request_already_done"))
+        val sent = mutableListOf<Boolean>()
+        coEvery { circles.inviteToCircle("c-1", "dan@x.test", any(), any(), capture(sent)) } returns done
+        run(PendingKind.INVITE, invite.copy(sharePast = true))
+        assertEquals(listOf(true), sent)
+
+        val asked = slot<com.pingolin.track.domain.repository.InviteeChangedException>()
+        coEvery { circles.confirmInviteeAndInvite(capture(asked), any(), any()) } returns done
+        run(PendingKind.INVITE, invite.copy(confirmedUserId = "u-1", confirmedSharingKey = "aa", confirmedSigningKey = "bb", sharePast = true))
+        assertEquals(true, asked.captured.sharePast)
+
+        // Kept by a build from before the choice: read as not shown.
+        val old = PendingInputs.read(change(PendingKind.INVITE, invite).copy(inputs = """{"circle_name":"Family","email":"dan@x.test"}"""))
+        assertEquals(false, (old as PendingInputs.Invite).sharePast)
+        run(PendingKind.INVITE, old)
+        assertEquals(listOf(true, false), sent)
+    }
+
+    @Test
     fun `an invite's already answers go to the look, by code`() = runTest {
         coEvery { circles.memberRolesWhole("c-1") } returns mapOf("me" to "owner")
         fun refused(code: String) = Result.failure<com.pingolin.track.data.remote.dto.InviteResponse>(RefusedException("x", 409, code))

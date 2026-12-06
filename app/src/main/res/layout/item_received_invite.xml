@@ -51,15 +51,39 @@
                     android:textSize="12sp"
                     android:textColor="?android:attr/textColorSecondary" />
 
+                <!-- What joining means, before the choice. -->
+                <TextView
+                    android:id="@+id/tvJoinMeans"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/invite_join_means"
+                    android:textSize="14sp" />
+
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
+        <com.google.android.material.chip.ChipGroup
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="end"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="8dp"
+            app:chipSpacingHorizontal="4dp"
+            app:singleLine="false">
+
+            <!-- Block and Report beside Decline and Join (ReportDialog, POST invites/{id}/block). -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBlockInviter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/blocked_people_block"
+                style="@style/Widget.Material3.Button.TextButton" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReportInvite"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/report_title"
+                style="@style/Widget.Material3.Button.TextButton" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDecline"
@@ -76,7 +100,7 @@
                 android:text="Accept"
                 style="@style/Widget.Material3.Button.TonalButton" />
 
-        </LinearLayout>
+        </com.google.android.material.chip.ChipGroup>
 
     </LinearLayout>
 

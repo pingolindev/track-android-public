@@ -30,7 +30,10 @@ import com.pingolin.track.databinding.ItemCheckInBinding
 
 class CheckInAdapter(
     private val getUserDisplayName: (String) -> String,
-    private val getPlaceName: (String) -> String?
+    private val getPlaceName: (String) -> String?,
+    /** Someone else's check-in, already on the server: it can be reported. */
+    private val canReport: (CheckInEntity) -> Boolean = { false },
+    private val onReport: (CheckInEntity) -> Unit = {},
 ) : ListAdapter<CheckInEntity, CheckInAdapter.CheckInViewHolder>(CheckInDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CheckInViewHolder {
@@ -49,6 +52,8 @@ class CheckInAdapter(
     inner class CheckInViewHolder(
         private val binding: ItemCheckInBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        private var reportActionId = View.NO_ID
 
         fun bind(checkIn: CheckInEntity) {
             // Type icon and label
@@ -80,6 +85,28 @@ class CheckInAdapter(
             } else {
                 binding.ivLocation.visibility = View.GONE
                 binding.tvLocation.visibility = View.GONE
+            }
+
+            // Report: a long press opens it, and screen readers offer it as an action.
+            val root = binding.root
+            androidx.core.view.ViewCompat.removeAccessibilityAction(root, reportActionId)
+            reportActionId = View.NO_ID
+            if (canReport(checkIn)) {
+                val label = root.context.getString(com.pingolin.track.R.string.report_title)
+                root.setOnLongClickListener {
+                    android.widget.PopupMenu(root.context, root).apply {
+                        menu.add(label)
+                        setOnMenuItemClickListener { onReport(checkIn); true }
+                    }.show()
+                    true
+                }
+                reportActionId = androidx.core.view.ViewCompat.addAccessibilityAction(root, label) { _, _ ->
+                    onReport(checkIn)
+                    true
+                }
+            } else {
+                root.setOnLongClickListener(null)
+                root.isLongClickable = false
             }
 
             // Timestamp

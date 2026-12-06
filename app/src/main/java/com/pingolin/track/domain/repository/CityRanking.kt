@@ -24,47 +24,18 @@ import java.util.Locale
 import kotlin.math.log10
 
 /*
- * Ranking for city candidates, the rows the map/place search offers when the
- * user names a place rather than an address.
+ * Ranking for concrete places: venues and street addresses. Towns come from the
+ * SDK in their order (CityIndex.searchRanked).
  *
- * The index itself can only order by population, which on its own is wrong in
- * both directions: it would bury Delhi, IN under Delhi, CA if a locale tier won
- * by default, and it would happily put Birmingham, England above Birmingham,
- * Alabama for someone standing in Ohio.
- *
- * Three signals, blended on a log-population scale so they are commensurable:
- *
- *   score = log10(population)
- *         - [DISTANCE_WEIGHT] * log10(km from the focus point)
- *         + [HOME_COUNTRY_BONUS] when the row is in the user's own country
- *
- * In plain terms, with both weights at 1.0: **being ten times further away
- * costs exactly what being ten times smaller costs, and being in your own
- * country is worth a tenfold population advantage.** That is deliberately a
- * rule you can hold in your head, the alternative, a pile of hand-tuned
- * thresholds, is unexplainable the first time it ranks something oddly.
- *
- * What it produces (focus = Akron, OH):
- *   - "springfield"  -> Springfield **OH** first, ahead of the bigger MA/MO/IL ones
- *   - "birmingham"   -> Birmingham **AL** first, Birmingham GB second
- *   - "delhi"        -> Delhi **IN** first, 10.9M at 12 000 km still beats
- *                       11k at 3 400 km, so prominence is not smothered
- *   - "london"       -> London **GB** first, not London, OH
- *   - "paris" from Paris, TX -> **Paris, TX** first; from anywhere else, France
+ * Both weigh distance and the user's own country on one log10 scale: ten times
+ * further away costs what ten times smaller costs, and being in your own country
+ * is worth a tenfold advantage.
  */
 
-/**
- * Cost of distance, in log10(km). At 1.0, a city ten times further away needs
- * ten times the population to hold the same rank.
- */
+/** Cost of distance, in log10(km). */
 private const val DISTANCE_WEIGHT = 1.0
 
-/**
- * Worth of a country match, on the same log10 scale. At 1.0 a city in the
- * user's own country ranks as though it had ten times its population, enough
- * to lift Birmingham AL (212k) over Birmingham GB (1.1M), not nearly enough to
- * lift Delhi CA (11k) over Delhi IN (10.9M).
- */
+/** Worth of a country match, on the same log10 scale: ten times nearer. */
 private const val HOME_COUNTRY_BONUS = 1.0
 
 /**
@@ -81,44 +52,11 @@ private const val HOME_COUNTRY_BONUS = 1.0
 private const val EXACT_NAME_BONUS = 0.3
 
 /**
- * Rank [rows] for a user looking at [focusLat]/[focusLng] from a device whose
- * region is [homeCountry].
- *
- * Both context signals are optional and degrade independently: with no focus
- * point the distance term drops out (the create-place and destination dialogs
- * have no map on screen), and with no region the country bonus does. With
- * neither, this is the plain population order the index already returns.
- *
- * The sort is stable, so rows that score identically keep the order they came
- * in, which is population, then tier, from `CityIndex::search`.
- */
-internal fun rankCities(
-    rows: List<CityResult>,
-    focusLat: Double?,
-    focusLng: Double?,
-    homeCountry: String?,
-): List<CityResult> {
-    if (rows.size < 2) return rows
-    val home = homeCountry?.takeIf { it.isNotBlank() }
-    return rows.sortedByDescending { row ->
-        // population 0 is common in the long-tail tiers; +1 keeps log10 finite.
-        var score = log10(row.population.coerceAtLeast(0L).toDouble() + 1.0)
-        if (focusLat != null && focusLng != null) {
-            val km = haversineKm(row.lat, row.lng, focusLat, focusLng)
-            // +1 so standing on top of a place is a zero penalty, not -infinity.
-            score -= DISTANCE_WEIGHT * log10(1.0 + km)
-        }
-        if (home != null && row.countryCode.equals(home, ignoreCase = true)) {
-            score += HOME_COUNTRY_BONUS
-        }
-        score
-    }
-}
-
-/**
- * Rank concrete places, venues and street addresses, as returned by the
- * server-side geocoder, with the same policy as [rankCities], minus the
- * prominence term.
+ * Rank concrete places (venues and street addresses, as returned by the
+ * server-side geocoder) for a user looking at [focusLat]/[focusLng] from a
+ * device whose region is [homeCountry]. As towns are ranked, minus the prominence
+ * term. Without a focus point the distance term drops out, and without a region
+ * the country bonus does.
  *
  * A coffee shop has no population, and the server's rows carry none.
  * `confidence` cannot stand in for it (the gateway returns 1.00 for
@@ -178,7 +116,7 @@ internal fun rankPlaces(
                 }
                 score
             }
-    ).dropSameAddressDuplicates()
+    ).dropSameAddressDuplicates().let { oneRowPerRoad(it, query) }
 }
 
 /**
@@ -218,8 +156,12 @@ private fun List<GeocodingResult>.dropSameAddressDuplicates(): List<GeocodingRes
  * "pinks", split on the apostrophe instead and it becomes `pink` + `s`,
  * which matches nothing and silently drops the exact hit to the bottom tier.
  */
+/** Accents, dropped after NFKD as the web's sameName drops them: "zuni cafe" is "Zuni Café". */
+private val COMBINING_MARKS = Regex("[\u0300-\u036f]")
+
 private fun normalizeTokens(s: String): List<String> =
-    s.lowercase()
+    java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD).replace(COMBINING_MARKS, "")
+        .lowercase()
         .replace("'", "")
         .replace("’", "")
         .map { if (it.isLetterOrDigit()) it else ' ' }
@@ -273,6 +215,31 @@ private fun matchGroup(queryTokens: List<String>, name: String?): Int =
 private fun isExactName(queryTokens: List<String>, name: String?): Boolean =
     queryTokens.isNotEmpty() && normalizeTokens(name.orEmpty()) == queryTokens
 
+/** A search's rows as the list shows them, top to bottom. */
+internal data class SearchRows(
+    val leadingPlaces: List<GeocodingResult>,
+    val leadingCities: List<CityResult>,
+    val places: List<GeocodingResult>,
+    val cities: List<CityResult>,
+)
+
+/**
+ * The rows that lead the list, the same on every platform: every place whose whole
+ * name is what was typed, then the towns that are called that, ahead of everything
+ * that only starts with it. "Hamburg" over San Francisco lists Hamburg before
+ * "Hamburger Mary's", and "München" over Basel lists Munich before the streets
+ * named for it. The rest keeps its order.
+ *
+ * A town called that does not lead when another came before it: "kin" typed in
+ * Kinshasa finds Kinshasa, then Kin in Japan, and that order stays.
+ */
+internal fun searchRows(addresses: List<GeocodingResult>, cities: List<CityResult>, query: String): SearchRows {
+    val tokens = normalizeTokens(query)
+    val (leadingPlaces, places) = addresses.partition { isExactName(tokens, it.name ?: it.text) }
+    val leadingCities = cities.takeWhile { it.called }
+    return SearchRows(leadingPlaces, leadingCities, places, cities.drop(leadingCities.size))
+}
+
 /** Great-circle distance in km. Shared by the city and address rankers. */
 internal fun haversineKm(aLat: Double, aLng: Double, bLat: Double, bLng: Double): Double {
     val r = 6371.0
@@ -285,27 +252,3 @@ internal fun haversineKm(aLat: Double, aLng: Double, bLat: Double, bLng: Double)
     return 2 * r * Math.asin(minOf(1.0, Math.sqrt(a)))
 }
 
-/**
- * The rows of a server answer in the order the list shows them.
- *
- * When the gateway ordered them itself ([ordered]; see
- * [com.pingolin.track.data.remote.ServerGeocoder.isOrdered]) that order is
- * final and nothing here touches it. For searches for famous places from
- * far away, the gateway's ranked route puts the place first far more often
- * than Pelias's own order does, or [rankPlaces] applied to it. The gateway
- * knows what a row cannot say: that "Tour Eiffel" answers "eiffel tower"
- * through its English name, that it is a landmark, that a row was only
- * reached by allowing a typo.
- *
- * Without the mark the rows are in Pelias's own order and [rankPlaces]
- * applies.
- */
-internal fun arrangeServedPlaces(
-    rows: List<GeocodingResult>,
-    ordered: Boolean,
-    focusLat: Double?,
-    focusLng: Double?,
-    homeCountry: String?,
-    query: String,
-): List<GeocodingResult> =
-    if (ordered) rows else rankPlaces(rows, focusLat, focusLng, homeCountry, query)

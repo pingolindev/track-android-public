@@ -647,6 +647,40 @@ class RestoreRepositoryTest {
         assertTrue(notes.contains("Circle membership"))
     }
 
+    /**
+     * A photo in a file was shared by its owner when the file was written. Putting it back would share it again
+     * without being asked, so a restore never sets a photo and never sends one.
+     */
+    @Test
+    fun `a photo in the file is ignored, whatever its shape - the restore is the same without it`() = runTest {
+        val without = file {
+            add("places", JsonArray().apply { add(placeJson()) })
+            add("check_ins", JsonArray().apply { add(JsonObject()) })
+            add("preferences", JsonObject().apply { add("notifications", JsonObject().apply { addProperty("push_enabled", true) }) })
+        }
+        val expected = repo.restore(without)
+        assertEquals(1, expected.placesRestored)
+
+        for (photo in listOf(
+            """{"avatar_id":"$placeId","updated_at":"2026-11-24T10:00:00Z","photo":"data:image/jpeg;base64,/9j/2Q=="}""",
+            """{"photo":"[unavailable]"}""", "{}", "[]", "5", "\"x\"", "null",
+        )) {
+            // As text, as a picked file is read.
+            val with = without.deepCopy().apply { add("avatar", JsonParser.parseString(photo)) }.toString()
+            val read = TrackBackupFile.read(with) as TrackBackupFile.ReadResult.Ok
+            assertTrue(photo, read.file.has("avatar"))
+            assertEquals(photo, expected, repo.restore(read.file))
+        }
+
+        coVerify(exactly = 0) { api.putAvatar(any()) }
+        coVerify(exactly = 0) { api.putAvatarShare(any(), any()) }
+        coVerify(exactly = 0) { api.deleteAvatar() }
+        for (reader in listOf("RestoreRepository", "TrackBackupFile")) {
+            val src = java.io.File("src/main/java/com/pingolin/track/domain/backup/$reader.kt").readText()
+            assertFalse(reader, src.contains("AvatarRepository") || Regex("""(get|objOrNull|stringOrNull|arrayOrEmpty)\("avatar""").containsMatchIn(src))
+        }
+    }
+
     @Test
     fun `an incomplete backup warns before anything is written`() = runTest {
         val f = JsonParser.parseString(

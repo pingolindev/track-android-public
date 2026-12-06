@@ -45,8 +45,11 @@ interface MembershipStatements {
         val subjectEmail: String? = null,
     )
 
-    /** What travels: the exact bytes that were signed, and the signature. */
-    data class Signed(val statementHex: String, val signatureHex: String)
+    /**
+     * What travels: the exact bytes that were signed, and the signature, with its ML-DSA half
+     * when its signer made one.
+     */
+    data class Signed(val statementHex: String, val signatureHex: String, val signatureMldsaHex: String? = null)
 
     /** The fields, without verifying anything; null when the bytes are malformed. */
     fun parse(statementHex: String): Statement?
@@ -55,7 +58,7 @@ interface MembershipStatements {
      * True only when the statement is well-formed and its signature verifies under
      * [signerSigningKeyHex]. Pass a PINNED key, never one the server sent next to it.
      */
-    fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String): Boolean
+    fun verify(statementHex: String, signatureHex: String, signerSigningKeyHex: String, signatureMldsaHex: String? = null): Boolean
 
     /**
      * Whether THIS account signed it before a password reset, with the signing key of an
@@ -150,4 +153,23 @@ interface FirstKeys {
         confirmedSenderSigningPubkeyHex: String,
         sealedCircleName: uniffi.pingolin_mobile.EncryptedData?,
     )
+
+    /**
+     * [storeFirstCircleKey] for a first key that comes as an X-Wing seal alone (post-quantum):
+     * the seal's signature must verify under [confirmedSenderSigningPubkeyHex] and it must
+     * open with this device's root; the same name check. [pqWrapSignatureMldsaHex]: the seal
+     * signature's ML-DSA half, checked by the SDK under the sender's pinned ML-DSA key.
+     * Refused unless an implementation takes it.
+     */
+    fun storeFirstCircleKeyFromSeal(
+        circleId: String,
+        keyVersion: Int,
+        senderUserId: String,
+        recipientUserId: String,
+        pqWrapHex: String,
+        pqWrapSignatureHex: String,
+        confirmedSenderSigningPubkeyHex: String,
+        sealedCircleName: uniffi.pingolin_mobile.EncryptedData?,
+        pqWrapSignatureMldsaHex: String? = null,
+    ): Unit = throw uniffi.pingolin_mobile.MobileException.SignatureInvalid("a first key as a seal alone is not taken here")
 }

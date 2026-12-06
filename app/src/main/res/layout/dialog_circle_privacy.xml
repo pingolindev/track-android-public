@@ -648,6 +648,17 @@
         android:visibility="gone"
         style="@style/Widget.Material3.Button.OutlinedButton" />
 
+    <!-- Every member deletes their own locations in this circle (legal review M-P8). -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnEraseMyLocations"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:minHeight="48dp"
+        android:text="@string/circle_erase_mine"
+        android:textColor="?attr/colorError"
+        style="@style/Widget.Material3.Button.OutlinedButton" />
+
     <!-- Key rotation is fully automatic: any active member's client rotates in the
          background when needed. No user action is ever required, so no UI is surfaced. -->
 

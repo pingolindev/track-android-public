@@ -144,7 +144,7 @@ class ConsentIsMembershipTest {
 
         click(DialogInterface.BUTTON_POSITIVE)
         // The record names the text the person saw: the bundled copy's own version.
-        assertEquals("1.5", granted)
+        assertEquals("1.7", granted)
     }
 
     /**

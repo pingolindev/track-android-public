@@ -102,6 +102,10 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
     @Inject
     lateinit var authRepository: dagger.Lazy<com.pingolin.track.domain.repository.AuthRepository>
 
+    /** Only for the forced sign-out: the opened pictures. */
+    @Inject
+    lateinit var avatarRepository: dagger.Lazy<com.pingolin.track.domain.repository.AvatarRepository>
+
     /** That look: off the main thread, and never in a start's way. */
     private val reviewScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -270,6 +274,8 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
                 //  - A help request waiting for a connection: it never goes out,
                 //    or shows, after its account's session ended.
                 runCatching { sosDispatcher.get().forgetAccount() }
+                //  - The opened profile pictures: in memory only, so there is nothing to keep.
+                runCatching { avatarRepository.get().wipeInMemory() }
                 // Posted notifications: alert/check-in/emergency/destination pushes
                 // render DECRYPTED title and body into the status bar. They are stale
                 // the moment the session ends, and a notification tapped after a
@@ -323,6 +329,15 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
             val session = sessionManager.get()
             if (session.storeRefusal() == null && session.isLoggedIn() && !session.isRegistrationReviewRead()) {
                 reviewScope.launch { runCatching { authRepository.get().lookAtReview() } }
+            }
+        }
+
+        // The session's post-quantum readiness, said again at each start (AuthRepository
+        // .reportPqReadsAtStart): an update may have brought a bit it has not reported yet.
+        android.os.Handler(mainLooper).post {
+            val session = sessionManager.get()
+            if (session.storeRefusal() == null && session.isLoggedIn()) {
+                reviewScope.launch { runCatching { authRepository.get().reportPqReadsAtStart() } }
             }
         }
     }

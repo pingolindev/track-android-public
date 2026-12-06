@@ -71,11 +71,20 @@ class CirclesFragment : Fragment() {
     @javax.inject.Inject
     lateinit var pushRouteSharing: com.pingolin.track.util.PushRouteSharing
 
+    @javax.inject.Inject
+    lateinit var avatarRepository: com.pingolin.track.domain.repository.AvatarRepository
+
+    @javax.inject.Inject
+    lateinit var reportSender: com.pingolin.track.ui.report.ReportSender
+
     /** An answered invitation's banner leaves the shade. */
     @javax.inject.Inject
     lateinit var alertHandler: com.pingolin.track.util.AlertHandler
 
     private var _binding: FragmentCirclesBinding? = null
+
+    /** A circle whose privacy settings the map's sign asked for ([ARG_OPEN_PRIVACY]): opened once its row is here. */
+    private var openPrivacyFor: String? = null
     private val binding get() = _binding!!
 
     private val viewModel: CirclesViewModel by viewModels()
@@ -110,6 +119,9 @@ class CirclesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Once: not again when the screen is made again (a rotation), nor when the tab is opened later.
+        if (savedInstanceState == null) openPrivacyFor = arguments?.getString(ARG_OPEN_PRIVACY)
+        arguments?.remove(ARG_OPEN_PRIVACY)
 
         setupRecyclerView()
         setupUI()
@@ -267,6 +279,12 @@ class CirclesFragment : Fragment() {
             viewModel.circles.collectLatest { circles ->
                 binding.swipeRefresh.isRefreshing = false
                 circlesAdapter.submitList(circles)
+                val asked = openPrivacyFor
+                val circle = asked?.let { id -> circles.firstOrNull { it.id == id } }
+                if (circle != null) {
+                    openPrivacyFor = null
+                    showPrivacySettingsDialog(circle)
+                }
             }
         }
 
@@ -393,6 +411,12 @@ class CirclesFragment : Fragment() {
                     is CirclesUiState.Idle -> {
                         binding.progressBar.visibility = View.GONE
                     }
+                    is CirclesUiState.ParentApprovalNeeded -> {
+                        binding.progressBar.visibility = View.GONE
+                        // The screen reads /auth/me itself before anything else: a parent may have approved meanwhile.
+                        com.pingolin.track.ui.start.AwaitingParentActivity.show(requireActivity())
+                        viewModel.resetState()
+                    }
                     is CirclesUiState.Error -> {
                         binding.progressBar.visibility = View.GONE
                         // A subscription gate (402, e.g. the free circle limit)
@@ -420,6 +444,16 @@ class CirclesFragment : Fragment() {
                     is CirclesUiState.CircleLeft -> {
                         binding.progressBar.visibility = View.GONE
                         Toast.makeText(requireContext(), "Left circle", Toast.LENGTH_SHORT).show()
+                        viewModel.resetState()
+                    }
+                    is CirclesUiState.LocationsErased -> {
+                        binding.progressBar.visibility = View.GONE
+                        val line = when (state.outcome) {
+                            com.pingolin.track.domain.repository.CircleRepository.LocationErasure.DONE -> R.string.circle_erase_done
+                            com.pingolin.track.domain.repository.CircleRepository.LocationErasure.TOO_MANY -> R.string.circle_erase_too_many
+                            com.pingolin.track.domain.repository.CircleRepository.LocationErasure.FAILED -> R.string.circle_erase_failed
+                        }
+                        Toast.makeText(requireContext(), line, Toast.LENGTH_LONG).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.CircleDeleted -> {
@@ -661,7 +695,22 @@ class CirclesFragment : Fragment() {
             },
             onDeclineClick = { invite ->
                 viewModel.declineInvite(invite.id, invite.circleId)
-            }
+            },
+            onBlockClick = { invite -> confirmBlockInviter(invite) },
+            onReportClick = { invite ->
+                com.pingolin.track.ui.report.ReportDialog.show(
+                    requireContext(),
+                    viewLifecycleOwner,
+                    reportSender,
+                    com.pingolin.track.ui.report.ReportSubject(
+                        kind = com.pingolin.track.ui.report.ReportSubject.Kind.INVITATION,
+                        circleId = null,
+                        reportedUserId = null,
+                        subjectId = invite.id,
+                        copyText = invitationAsShown(invite),
+                    ),
+                )
+            },
         )
 
         dialogBinding.rvReceivedInvites.layoutManager = LinearLayoutManager(requireContext())
@@ -703,6 +752,40 @@ class CirclesFragment : Fragment() {
         }
 
         dialog.show()
+    }
+
+    /** What the invitation row shows of an invitation, for a report's copy. */
+    private fun invitationAsShown(invite: com.pingolin.track.data.remote.dto.ReceivedInviteResponse): String? {
+        val inviter = invite.inviterDisplayName?.takeIf { it.isNotBlank() }
+        val circle = invite.circleName?.takeIf { it.isNotBlank() }
+        return when {
+            inviter != null && circle != null -> "$inviter: $circle"
+            else -> inviter ?: circle
+        }
+    }
+
+    /**
+     * Block beside Decline and Join: asked first, then whoever sent it goes on Blocked people and
+     * the invitation goes. They are not told.
+     */
+    private fun confirmBlockInviter(invite: com.pingolin.track.data.remote.dto.ReceivedInviteResponse) {
+        val name = invite.inviterDisplayName?.takeIf { it.isNotBlank() }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (name != null) getString(R.string.invite_block_title, name) else getString(R.string.invite_block_title_unknown))
+            .setMessage(R.string.invite_block_body)
+            .setPositiveButton(R.string.blocked_people_block) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    when (reportSender.blockInviter(invite.id)) {
+                        com.pingolin.track.ui.report.ReportSender.BlockOutcome.BLOCKED -> viewModel.fetchReceivedInvites()
+                        com.pingolin.track.ui.report.ReportSender.BlockOutcome.LIST_FULL ->
+                            Toast.makeText(requireContext(), R.string.blocked_people_full, Toast.LENGTH_LONG).show()
+                        com.pingolin.track.ui.report.ReportSender.BlockOutcome.FAILED ->
+                            Toast.makeText(requireContext(), R.string.invite_block_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun showCreateDialog() {
@@ -765,13 +848,37 @@ class CirclesFragment : Fragment() {
     }
 
     private fun showLeaveConfirmation(circle: CircleEntity) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Leave Circle")
-            .setMessage("Are you sure you want to leave ${circle.name}?")
-            .setPositiveButton("Leave") { _, _ ->
-                viewModel.leaveCircle(circle.id)
+        val builder = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.circles_leave)
+            .setNegativeButton(android.R.string.cancel, null)
+        val question = getString(R.string.circles_leave_confirm, circle.name)
+        // An adult may also delete their locations here (legal review M-P8); a child's go anyway, and it is told so.
+        if (viewModel.isChildAccount()) {
+            builder.setMessage(question + "\n\n" + getString(R.string.circle_leave_child_erased))
+            builder.setPositiveButton(R.string.circles_leave) { _, _ -> viewModel.leaveCircle(circle.id) }
+        } else {
+            val side = (24 * resources.displayMetrics.density).toInt()
+            val alsoErase = com.google.android.material.checkbox.MaterialCheckBox(requireContext()).apply {
+                text = getString(R.string.circle_leave_also_erase)
             }
-            .setNegativeButton("Cancel", null)
+            val holder = android.widget.FrameLayout(requireContext()).apply {
+                setPadding(side, side / 3, side, 0)
+                addView(alsoErase)
+            }
+            builder.setMessage(question)
+            builder.setView(holder)
+            builder.setPositiveButton(R.string.circles_leave) { _, _ -> viewModel.leaveCircle(circle.id, eraseLocations = alsoErase.isChecked) }
+        }
+        builder.showDestructive()
+    }
+
+    /** "Delete my locations in this circle" (legal review M-P8): one line, then the member's own route. */
+    private fun showEraseMyLocationsConfirmation(circle: CircleEntity) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.circle_erase_title)
+            .setMessage(R.string.circle_erase_body)
+            .setPositiveButton(R.string.circle_erase_confirm) { _, _ -> viewModel.eraseMyLocations(circle.id) }
+            .setNegativeButton(android.R.string.cancel, null)
             .showDestructive()
     }
 
@@ -1104,6 +1211,11 @@ class CirclesFragment : Fragment() {
             dialog.dismiss()
             showPendingInvitesDialog(circle)
         }
+        // Every member, the owner included, may delete their own locations here (legal review M-P8).
+        dialogBinding.btnEraseMyLocations.setOnClickListener {
+            dialog.dismiss()
+            showEraseMyLocationsConfirmation(circle)
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.selectedCircleMembers.collectLatest { members ->
@@ -1113,6 +1225,12 @@ class CirclesFragment : Fragment() {
                         .thenBy { it.displayName }
                 ))
             }
+        }
+        // The pictures drawn in place of their initials.
+        val picturesWatch = viewLifecycleOwner.lifecycleScope.launch {
+            combine(viewModel.selectedCircleMembers, avatarRepository.pictures) { members, pictures ->
+                members.mapNotNull { member -> pictures.of(circle.id, member.userId)?.let { member.userId to it } }.toMap()
+            }.collectLatest { membersAdapter.setPictures(it) }
         }
         // "Joining…", and on owner/admin devices the people Pingolin kept out.
         viewLifecycleOwner.lifecycleScope.launch {
@@ -1270,6 +1388,7 @@ class CirclesFragment : Fragment() {
         dialog.setOnDismissListener {
             viewModel.clearOwnershipClaim()
             rightsWatch.cancel()
+            picturesWatch.cancel()
         }
         dialog.show()
     }
@@ -1521,8 +1640,17 @@ class CirclesFragment : Fragment() {
         }
         // Say what adding somebody actually hands them, before it is handed
         // over. Invite only: joining a circle discloses nothing about
-        // anyone else, so the same layout keeps this hidden on that path.
+        // anyone else, so the same layout keeps this hidden on that path. A
+        // newcomer sees the circle from when they join, unless the person
+        // shows them its past too; then the warning says how far back.
+        dialogBinding.swSharePast.visibility = View.VISIBLE
         dialogBinding.tvHistoryWarning.visibility = View.VISIBLE
+        dialogBinding.swSharePast.setOnCheckedChangeListener { _, sharePast ->
+            dialogBinding.tvHistoryWarning.setText(
+                if (sharePast) R.string.invite_history_warning else R.string.invite_history_from_join
+            )
+            dialogBinding.tvHistoryWarning.setTypeface(null, if (sharePast) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
 
         val inviteField = dialogBinding.etInviteCode.parent?.parent
             as? com.google.android.material.textfield.TextInputLayout
@@ -1551,7 +1679,7 @@ class CirclesFragment : Fragment() {
                 return@setOnClickListener
             }
             inviteField?.error = null
-            viewModel.createInviteAndRefresh(circle.id, email)
+            viewModel.createInviteAndRefresh(circle.id, email, sharePast = dialogBinding.swSharePast.isChecked)
             dialog.dismiss()
         }
     }
@@ -1735,6 +1863,11 @@ class CirclesFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        /** A circle id: open that circle's privacy settings (the map's sign, WhoCanSeeYouSheet). */
+        const val ARG_OPEN_PRIVACY = "open_privacy_circle_id"
     }
 }
 

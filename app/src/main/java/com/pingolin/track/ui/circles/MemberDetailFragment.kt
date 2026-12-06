@@ -32,10 +32,16 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.pingolin.track.R
+import com.pingolin.track.data.local.entity.CircleMemberEntity
 import com.pingolin.track.databinding.FragmentMemberDetailBinding
+import com.pingolin.track.domain.repository.AvatarRepository
 import com.pingolin.track.domain.repository.CircleRepository
+import com.pingolin.track.ui.map.MapViewModel
+import com.pingolin.track.ui.photo.MemberPicture
+import com.pingolin.track.ui.photo.initialsOf
 import com.pingolin.track.util.MemberVerificationStore
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -54,7 +60,8 @@ import javax.inject.Inject
  * cache populated during [CircleRepository.refreshMembers].
  *
  * "Mark verified" is a local-only mark (MemberVerificationStore, by
- * circle and member): the SDK keeps no verification timestamps.
+ * circle and member): the SDK keeps no verification timestamps. So is
+ * "Hide photo" (HiddenPhotoStore, by member).
  */
 @AndroidEntryPoint
 class MemberDetailFragment : Fragment() {
@@ -64,6 +71,12 @@ class MemberDetailFragment : Fragment() {
 
     @Inject
     lateinit var sessionManager: com.pingolin.track.util.SessionManager
+
+    @Inject
+    lateinit var avatarRepository: com.pingolin.track.domain.repository.AvatarRepository
+
+    @Inject
+    lateinit var reportSender: com.pingolin.track.ui.report.ReportSender
 
     private var _binding: FragmentMemberDetailBinding? = null
     private val binding get() = _binding!!
@@ -125,6 +138,15 @@ class MemberDetailFragment : Fragment() {
         // mark vouches for exactly the keys that were compared.
         binding.switchVerified.isEnabled = false
 
+        bindHidePhoto()
+        bindReport()
+
+        // Their picture, or their initials, as the map has them.
+        viewLifecycleOwner.lifecycleScope.launch {
+            combine(circleRepository.observeMembers(circleId), avatarRepository.pictures) { members, pictures -> members to pictures }
+                .collect { (members, pictures) -> renderPhoto(members, pictures) }
+        }
+
         // Resolve member display name + keys from the repo, then compute SAS.
         viewLifecycleOwner.lifecycleScope.launch {
             circleRepository.observeMembers(circleId).collect { members ->
@@ -155,6 +177,79 @@ class MemberDetailFragment : Fragment() {
         // know what to do with it.
         binding.tvSafetyNumberHint.text =
             getString(R.string.member_detail_safety_number_hint, name)
+    }
+
+    private fun renderPhoto(members: List<CircleMemberEntity>, pictures: AvatarRepository.Pictures) {
+        val index = members.indexOfFirst { it.userId == userId }
+        val member = members.getOrNull(index) ?: return
+        MemberPicture.bind(
+            view = binding.tvMemberPhoto,
+            initials = initialsOf(member.displayName),
+            color = MapViewModel.MEMBER_COLORS[index % MapViewModel.MEMBER_COLORS.size],
+            picture = pictures.of(circleId, userId),
+            live = MemberSharing.status(member, System.currentTimeMillis()) == SharingStatus.On,
+            ringDp = 3f,
+        )
+    }
+
+    /** "Hide photo": this account's own choice on this phone, about another member only. */
+    private fun bindHidePhoto() {
+        val another = !com.pingolin.track.util.AccountIds.same(userId, sessionManager.getUserId())
+        binding.switchHidePhoto.visibility = if (another) View.VISIBLE else View.GONE
+        if (!another) return
+        binding.switchHidePhoto.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            // The state first, then the listener: the other order would write it back.
+            binding.switchHidePhoto.isChecked = avatarRepository.isHidden(userId)
+            binding.switchHidePhoto.isEnabled = true
+            binding.switchHidePhoto.setOnCheckedChangeListener { _, hide -> avatarRepository.setHidden(userId, hide) }
+        }
+    }
+
+    /**
+     * "Report" and "Report photo", for another member only: what this screen shows of them (their
+     * name, their photo) is what a copy holds.
+     */
+    private fun bindReport() {
+        val another = !com.pingolin.track.util.AccountIds.same(userId, sessionManager.getUserId())
+        binding.layoutReport.visibility = if (another) View.VISIBLE else View.GONE
+        if (!another) return
+        binding.btnReportMember.setOnClickListener {
+            com.pingolin.track.ui.report.ReportDialog.show(
+                requireContext(),
+                viewLifecycleOwner,
+                reportSender,
+                com.pingolin.track.ui.report.ReportSubject(
+                    kind = com.pingolin.track.ui.report.ReportSubject.Kind.MEMBER,
+                    circleId = circleId,
+                    reportedUserId = userId,
+                    subjectId = null,
+                    copyText = binding.tvDisplayName.text?.toString(),
+                ),
+            )
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            avatarRepository.pictures.collect { pictures ->
+                val picture = pictures.of(circleId, userId)
+                binding.btnReportPhoto.visibility = if (picture != null) View.VISIBLE else View.GONE
+                binding.btnReportPhoto.setOnClickListener {
+                    val shown = pictures.of(circleId, userId) ?: return@setOnClickListener
+                    com.pingolin.track.ui.report.ReportDialog.show(
+                        requireContext(),
+                        viewLifecycleOwner,
+                        reportSender,
+                        com.pingolin.track.ui.report.ReportSubject(
+                            kind = com.pingolin.track.ui.report.ReportSubject.Kind.AVATAR,
+                            circleId = circleId,
+                            reportedUserId = userId,
+                            subjectId = shown.avatarId,
+                            copyText = binding.tvDisplayName.text?.toString(),
+                            copyImage = com.pingolin.track.ui.report.Reports.jpegOf(shown.bitmap),
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     private fun renderTechnicalDetails(sharingHex: String, signingHex: String) {

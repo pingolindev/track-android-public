@@ -302,21 +302,12 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Sync the display name from the user's profile. A null from the server is
-     * ignored rather than written through, so a locally-set name isn't wiped
-     * before it has synced up.
-     */
+    /** The account's name, as the Track profile reads it ([ProfileName.keep]). */
     private fun fetchProfile() {
         viewModelScope.launch {
             try {
                 val response = tracksApi.getProfile()
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val displayName = response.body()!!.data!!.displayName
-                    if (displayName != null) {
-                        sessionManager.setDisplayName(displayName)
-                    }
-                }
+                if (response.isSuccessful) com.pingolin.track.domain.repository.ProfileName.keep(sessionManager, response.body()?.data)
             } catch (e: Exception) {
                 // Non-critical: use existing display name
             }

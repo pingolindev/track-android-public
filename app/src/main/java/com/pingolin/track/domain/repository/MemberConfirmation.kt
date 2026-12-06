@@ -199,7 +199,7 @@ internal object MemberConfirmation {
             same(p.subjectSharingKeyHex, sharing) && same(p.subjectSigningKeyHex, signing)
 
         fun verifies(c: Candidate, key: String?) = key != null &&
-            runCatching { statements.verify(c.signed.statementHex, c.signed.signatureHex, key) }.getOrDefault(false)
+            runCatching { statements.verify(c.signed.statementHex, c.signed.signatureHex, key, c.signed.signatureMldsaHex) }.getOrDefault(false)
 
         /**
          * This account's own statement, signed before a password reset by a restored

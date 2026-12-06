@@ -37,22 +37,39 @@ class OwnNameTest {
     }
 
     @Test
-    fun `owed when nothing opens, under an older key, or as another name`() {
-        assertTrue("nothing sealed, or it doesn't open", OwnName.owed("Sam", null, holdsCurrentKey = true))
-        assertTrue("under a key this device no longer seals with", OwnName.owed("Sam", OwnName.Opened("Sam", current = false), holdsCurrentKey = true))
-        assertTrue("renamed since", OwnName.owed("Sam", OwnName.Opened("Samuel", current = true), holdsCurrentKey = true))
+    fun `none sealed - sealed at once, and the same name under an older key - sealed again`() {
+        assertEquals(OwnName.Step.SEAL, OwnName.step("Sam", null, sealedPresent = false, holdsCurrentKey = true))
+        assertEquals(OwnName.Step.SEAL, OwnName.step("Sam", OwnName.Opened("Sam", current = false), sealedPresent = true, holdsCurrentKey = true))
     }
 
     @Test
-    fun `not owed when it opens as this name under the current key`() {
-        assertFalse(OwnName.owed("Sam", OwnName.Opened("Sam", current = true), holdsCurrentKey = true))
-        assertFalse("the name compared as sealed", OwnName.owed(" Sam ", OwnName.Opened("Sam", current = true), holdsCurrentKey = true))
+    fun `another name, or one that doesn't open - the account's name is asked for first`() {
+        assertEquals("renamed somewhere", OwnName.Step.ASK_FIRST, OwnName.step("Sam", OwnName.Opened("Samuel", current = true), sealedPresent = true, holdsCurrentKey = true))
+        assertEquals(OwnName.Step.ASK_FIRST, OwnName.step("Sam", OwnName.Opened("Samuel", current = false), sealedPresent = true, holdsCurrentKey = true))
+        assertEquals("doesn't open", OwnName.Step.ASK_FIRST, OwnName.step("Sam", null, sealedPresent = true, holdsCurrentKey = true))
     }
 
     @Test
-    fun `never owed without the current key or without a name`() {
-        assertFalse(OwnName.owed("Sam", null, holdsCurrentKey = false))
-        assertFalse(OwnName.owed(null, null, holdsCurrentKey = true))
-        assertFalse(OwnName.owed("  ", null, holdsCurrentKey = true))
+    fun `nothing when it opens as this name under the current key`() {
+        assertEquals(OwnName.Step.NOTHING, OwnName.step("Sam", OwnName.Opened("Sam", current = true), sealedPresent = true, holdsCurrentKey = true))
+        assertEquals("the name compared as sealed", OwnName.Step.NOTHING, OwnName.step(" Sam ", OwnName.Opened("Sam", current = true), sealedPresent = true, holdsCurrentKey = true))
+    }
+
+    @Test
+    fun `nothing without the current key or without a name`() {
+        assertEquals(OwnName.Step.NOTHING, OwnName.step("Sam", null, sealedPresent = false, holdsCurrentKey = false))
+        assertEquals(OwnName.Step.NOTHING, OwnName.step("Sam", OwnName.Opened("Samuel", current = true), sealedPresent = true, holdsCurrentKey = false))
+        assertEquals(OwnName.Step.NOTHING, OwnName.step(null, null, sealedPresent = false, holdsCurrentKey = true))
+        assertEquals(OwnName.Step.NOTHING, OwnName.step("  ", null, sealedPresent = false, holdsCurrentKey = true))
+    }
+
+    @Test
+    fun `a profile counts only as the account's own name`() {
+        assertEquals(OwnName.Account("Sam"), OwnName.account(com.pingolin.track.data.remote.dto.ProfileResponse("Sam", nameSource = "account")))
+        assertEquals("no name: the address stands in", OwnName.Account(null), OwnName.account(com.pingolin.track.data.remote.dto.ProfileResponse(null, nameSource = "account")))
+        assertEquals(OwnName.Account(null), OwnName.account(com.pingolin.track.data.remote.dto.ProfileResponse("  ", nameSource = "account")))
+        for (source in listOf("track", "unknown", null)) {
+            assertNull(source.toString(), OwnName.account(com.pingolin.track.data.remote.dto.ProfileResponse("Sam", nameSource = source)))
+        }
     }
 }

@@ -54,4 +54,11 @@
 
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
+    <!-- The map's sign (who can see you): grey while paused, amber while the phone can't send, outlined with nobody else. -->
+    <color name="sign_paused_bg">#e5e7eb</color>
+    <color name="sign_dark_text">#374151</color>
+    <color name="sign_alert_bg">#fff7ed</color>
+    <color name="sign_alert_stroke">#fdba74</color>
+    <color name="sign_alert_text">#9a3412</color>
+    <color name="sign_none_stroke">#9ca3af</color>
 </resources>

@@ -49,7 +49,7 @@ import org.robolectric.annotation.Config
 /**
  * A phone with a version 38 database updates to this build: MIGRATION_38_39, MIGRATION_39_40,
  * MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45,
- * MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50 and MIGRATION_50_51 open the database it
+ * MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51 and MIGRATION_51_52 open the database it
  * already has, data and all, the way the app opens it (AppModule: the migrations, and a
  * destructive fallback that would wipe everything without a word if the path were missing).
  * After migrating, Room checks every table against this build's entities and refuses to open on
@@ -152,13 +152,13 @@ class TrackDatabaseUpgradeTest {
                 TrackDatabase.MIGRATION_41_42, TrackDatabase.MIGRATION_42_43, TrackDatabase.MIGRATION_43_44,
                 TrackDatabase.MIGRATION_44_45, TrackDatabase.MIGRATION_45_46, TrackDatabase.MIGRATION_46_47,
                 TrackDatabase.MIGRATION_47_48, TrackDatabase.MIGRATION_48_49, TrackDatabase.MIGRATION_49_50,
-                TrackDatabase.MIGRATION_50_51,
+                TrackDatabase.MIGRATION_50_51, TrackDatabase.MIGRATION_51_52,
             )
             .allowMainThreadQueries()
             .build()
         try {
             // Opening migrates and validates: a table Room doesn't expect throws here.
-            assertEquals(51, db.openHelper.readableDatabase.version)
+            assertEquals(52, db.openHelper.readableDatabase.version)
             assertNotEquals("the schema is this build's now", "d0d02e95edc05ee70458dffa98010ebc", identityHash(db))
 
             // What the version 38 database kept is still there (a destructive
@@ -309,6 +309,20 @@ class TrackDatabaseUpgradeTest {
             assertEquals(21 * 60, db.localInactivityEventDao().getOpen("ia-3", OTHER)!!.dueMinute)
             // The check-in rules' clean-up finds every open missed check-in, and no location lapse.
             assertEquals(setOf("l-2", "l-3"), db.localInactivityEventDao().getOpenByWatches(InactivityWatches.CHECK_IN).map { it.id }.toSet())
+
+            // MIGRATION_51_52: a member's fix keeps its privacy zone mark; a fix without one reads null.
+            val zoneFix = com.pingolin.track.data.local.entity.LocationEntity(
+                circleId = "c-1", userId = OTHER, deviceId = "d-z", latitude = 52.52, longitude = 13.405,
+                altitude = null, speed = null, heading = null, accuracy = 500.0, batteryLevel = null,
+                timestamp = 9000L, zoneLocked = true,
+            )
+            db.locationDao().insertAll(listOf(zoneFix, zoneFix.copy(deviceId = "d-n", timestamp = 9001L, zoneLocked = null)))
+            db.openHelper.readableDatabase.query("SELECT zoneLocked FROM locations WHERE deviceId IN ('d-z', 'd-n') ORDER BY timestamp").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(1, c.getInt(0))
+                assertTrue(c.moveToNext())
+                assertTrue(c.isNull(0))
+            }
         } finally {
             db.close()
         }
@@ -319,11 +333,11 @@ class TrackDatabaseUpgradeTest {
         // AppModule's list, read from its source: a migration left out of it is the destructive
         // fallback on every phone that updates.
         val module = java.io.File("src/main/java/com/pingolin/track/di/AppModule.kt").readText()
-        for (from in 38 until 51) {
+        for (from in 38 until 52) {
             assertTrue("MIGRATION_${from}_${from + 1}", module.contains("TrackDatabase.MIGRATION_${from}_${from + 1}"))
         }
         val database = java.io.File("src/main/java/com/pingolin/track/data/local/TrackDatabase.kt").readText()
-        assertTrue(database.contains("    version = 51,"))
+        assertTrue(database.contains("    version = 52,"))
     }
 
     private companion object {

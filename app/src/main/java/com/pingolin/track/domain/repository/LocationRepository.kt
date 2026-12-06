@@ -215,6 +215,9 @@ class LocationRepository @Inject constructor(
     // How wide a bubble each circle got when: a point goes no finer than the one in force when it was
     // taken. Fed by every privacy row CircleRepository stores, as the pauses are.
     private val approximateIntervals: com.pingolin.track.util.ApproximateIntervals,
+    /** The account's privacy zones: a circle is sent a zone's centre while this phone is in it. */
+    private val privacyZones: com.pingolin.track.domain.privacyzones.PrivacyZoneLock =
+        com.pingolin.track.domain.privacyzones.PrivacyZoneLock.NONE,
 ) {
     /**
      * The (circle, member, fix time) of each of [rows] whose fix is already held with alerts on its
@@ -383,9 +386,15 @@ class LocationRepository @Inject constructor(
         internal fun rejectionReregistrationDue(nowElapsedMs: Long, lastElapsedMs: Long?): Boolean =
             lastElapsedMs == null || nowElapsedMs - lastElapsedMs >= REJECTION_REREGISTRATION_COOLDOWN_MS
 
+        /** How long the fresh fix after a privacy zone change may take before it is left to the next send. */
+        const val FRESH_FIX_TIMEOUT_MS = 30_000L
         const val SELF_CIRCLE_ID = "self"
         // Nil UUID used by server for personal tracking (maps to "self" locally)
         const val SELF_CIRCLE_UUID = "00000000-0000-0000-0000-000000000000"
+
+        /** Retiring the classical copies: at most this often per process, a replacement of the personal key and a pass over the retired copies. */
+        private const val SEALS_ALONE_ROTATE_EVERY_MS = 60 * 60 * 1000L
+        private const val SEALS_ALONE_RETIRED_EVERY_MS = 6 * 60 * 60 * 1000L
 
         /** Rate limit for the automatic self-key heal. See republishSelfKeyIfHeld. */
         private const val SELF_KEY_REPUBLISH_COOLDOWN_MS = 60L * 60L * 1000L
@@ -900,6 +909,37 @@ class LocationRepository @Inject constructor(
     /** The wall clock a point is judged late by ([isLate]) and a queued copy stamped with ([PendingLocationEntity.createdAt]). Tests set it. */
     internal var wallNow: () -> Long = System::currentTimeMillis
 
+    /**
+     * Post-quantum writers: whether a published personal copy carries the SDK's seal of it to
+     * the account's own X-Wing key. Dev builds only, as the circle writers
+     * (CircleRepository.pqSealWritersEnabled).
+     */
+    internal var pqSealWritersEnabled: () -> Boolean = { com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV" }
+
+    /** Seals alone: the personal copy may go as the seal alone, where seals are written. */
+    internal var pqSealAloneWritersEnabled: () -> Boolean = { pqSealWritersEnabled() }
+
+    /** The personal copy as the seal alone when [alone] and the seal is whole; else as built. */
+    private fun com.pingolin.track.data.remote.dto.StoreSelfKeyRequest.sealAloneIf(alone: Boolean) =
+        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
+            copy(encryptedSelfKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        } else {
+            this
+        }
+
+    /** `seal_alone=1`: a personal copy that is a seal alone is asked for only with the root. */
+    private fun sealAloneParam(): Int? = if (runCatching { cryptoManager.hasPqRoot() }.getOrDefault(false)) 1 else null
+
+    /**
+     * Whether this account's own copy goes as the seal alone: every session of the account
+     * reads one (Track readiness bit 8, as /auth/me says now), and this build writes them.
+     */
+    private suspend fun accountReadsSealAlone(): Boolean {
+        if (!pqSealAloneWritersEnabled()) return false
+        val reads = runCatching { authApi.getCurrentUser().body()?.data?.pqReads?.track }.getOrNull() ?: return false
+        return (reads and 8) != 0
+    }
+
     /** When [rereadPrivacyBefore] last read the circle list again. */
     @Volatile
     private var lastPrivacyReread = 0L
@@ -959,8 +999,7 @@ class LocationRepository @Inject constructor(
         if (setting == null || !setting.sendsBubble()) return 0.0
         // Guard the documented 1-25 mile range; a 0/negative stored radius would otherwise
         // disable coarsening and silently leak the exact point despite "approximate" mode.
-        val miles = (setting.approximateRadiusMiles ?: DEFAULT_BUBBLE_RADIUS_MILES).coerceIn(1, 25)
-        return miles * METERS_PER_MILE
+        return setting.bubbleMiles() * METERS_PER_MILE
     }
 
     /**
@@ -1064,6 +1103,32 @@ class LocationRepository @Inject constructor(
             heading = null,
             accuracy = reportedAccuracy,
         )
+    }
+
+    /**
+     * One fresh fix to every circle, soon and off the caller's path, through the usual gates: after a privacy zone
+     * was saved or deleted here, so a circle shows the zone's center (or this phone again) at once rather than at
+     * the next send. Nothing while this account isn't sharing.
+     */
+    fun sendFreshFixSoon() {
+        queueScope.launch {
+            runCatching {
+                if (!sessionManager.shouldBeTracking()) return@runCatching
+                val fix = kotlinx.coroutines.withTimeoutOrNull(FRESH_FIX_TIMEOUT_MS) { locationProvider.currentLocation() }
+                    ?: return@runCatching
+                val circles = circleDao.getAll().map { it.id }.filter { it != SELF_CIRCLE_ID && it != SELF_CIRCLE_UUID }
+                if (circles.isNotEmpty()) sendEnvelopeLocation(circles, fix, null)
+            }.onFailure { Log.w(TAG, "The fresh fix after a privacy zone change didn't go: ${it.javaClass.simpleName}") }
+        }
+    }
+
+    /**
+     * Whether a recorded point of this account's may be sealed again for a circle (LastKnownReseal): only once
+     * this phone has the account's privacy zones, and never a point in one.
+     */
+    fun mayResealAt(lat: Double, lng: Double): Boolean {
+        val zones = privacyZones
+        return zones.known() && !zones.inZone(lat, lng)
     }
 
     /** Send-now's send to [circleId]: what became of it, said as it is ([SendOutcome]). */
@@ -1171,6 +1236,19 @@ class LocationRepository @Inject constructor(
                 sharesBattery = privacy.sendsBatteryLevel()
             }
 
+            // Privacy zones: a circle is sent the zone's centre while this phone is in one. Until this phone
+            // has the account's zones, the point is kept instead and goes with them applied (sendEnvelope).
+            // A circle where this account's own SOS is active gets it exact, as the SOS itself does.
+            val isSelf = circleId == SELF_CIRCLE_ID || circleId == SELF_CIRCLE_UUID
+            val exact = isSelf || currentKeyGate.ownSosActiveIn(circleId)
+            val zones = privacyZones
+            if (!exact && !zones.known() && !zones.sync()) {
+                Log.d(TAG, "sendLocation: kept for $circleId until this phone has the privacy zones")
+                queueForCircle(circleId, location, batteryLevel)
+                return Result.success(SendOutcome.QUEUED)
+            }
+            val shared = if (exact) location else zones.lockedLive(location)
+
             // Sender-side coarsening: if THIS circle shares "approximate" (bubble), snap
             // our lat/lng to a deterministic grid (cell = bubble radius) BEFORE encryption
             // so the circle's viewers only ever receive the bubble, never the exact point.
@@ -1184,9 +1262,9 @@ class LocationRepository @Inject constructor(
             // [sealedBubbleGate] samples.
             val sealedAt = wallNow()
             val (sendLat, sendLng) =
-                coarsenLocation(location.latitude, location.longitude, coarsenRadiusMeters)
+                coarsenLocation(shared.latitude, shared.longitude, coarsenRadiusMeters)
 
-            val motion = motionFieldsFor(location, coarsenRadiusMeters)
+            val motion = motionFieldsFor(shared, coarsenRadiusMeters)
             val sdkLocation = Location(
                 latitude = sendLat,
                 longitude = sendLng,
@@ -1196,7 +1274,10 @@ class LocationRepository @Inject constructor(
                 accuracy = motion.accuracy,
                 timestamp = location.time,
                 batteryLevel = if (sharesBattery) batteryLevel?.toUByte() else null,
-                isCharging = false // Will be updated by caller when available
+                isCharging = false, // Will be updated by caller when available
+                // Moved to a privacy zone's center: readers let it move no place alert. The SDK
+                // writes the mark only once every reader decodes it (ZONE_LOCKED_WRITE_ENABLED).
+                zoneLocked = if (shared !== location) true else null,
             )
 
             ensureSessionKey(circleId)
@@ -1456,22 +1537,42 @@ class LocationRepository @Inject constructor(
             val deviceId = sessionManager.getDeviceId()
 
             // Circles whose key moved on without this device get nothing: a member
-            // removed since holds the key we would seal under, unless this user
-            // has an SOS active there (mayStreamLocationTo). The point is still
+            // removed since holds the key we would seal under. The exception is a circle
+            // where this user has an SOS active (mayStreamLocationTo). The point is still
             // kept locally below, under the first target.
-            val sealable = targetIds.filter { currentKeyGate.mayStreamLocationTo(it) }
+            // Privacy zones: every circle is sent a zone's centre while this phone is in one, never where it is.
+            // Until this phone has the account's zones (PrivacyZoneRepository.known), what would go to a circle
+            // is kept instead, and goes with the zones applied once they are known: a kept point is refused here
+            // and stays kept, a liveness check-in ("here now") is not kept. The own (self) target is not a circle.
+            // A circle where this account's own SOS is active gets the live point exact, as the SOS itself does.
+            val zones = privacyZones
+            val live = !isHistoryReplay && !historyOnly
+            if (live) zones.syncIfDue()
+            val circleTargetIds = targetIds.filter { it != SELF_CIRCLE_ID && it != SELF_CIRCLE_UUID }
+            val sosTargetIds = if (live) circleTargetIds.filter { currentKeyGate.ownSosActiveIn(it) }.toSet() else emptySet()
+            val zonedTargetIds = circleTargetIds - sosTargetIds
+            val zonesKnown = zonedTargetIds.isEmpty() || zones.known() || zones.sync()
+            if (!zonesKnown) {
+                if (historyOnly) return Result.failure(Exception("Privacy zones not known yet; kept for later"))
+                if (!livenessOnly && !isHistoryReplay) for (c in zonedTargetIds) queueForCircle(c, location, batteryLevel)
+                Log.d(TAG, "sendEnvelope: ${zonedTargetIds.size} circle(s) kept until this phone has the privacy zones")
+            }
+            val zoneTargets = if (zonesKnown) targetIds else targetIds - zonedTargetIds.toSet()
+            val shared = if (historyOnly || isHistoryReplay) zones.lockedStateless(location) else zones.lockedLive(location)
+
+            val sealable = zoneTargets.filter { currentKeyGate.mayStreamLocationTo(it) }
             // What was kept for these circles while this device could not share with
             // them goes out first, as history: JUST BEFORE this live point, so this
             // point is the one that lands last, on a server that treats history as
             // live, whatever lands last is the member's position.
             if (!isHistoryReplay) sendKeptBefore(sealable)
-            if (sealable.size < targetIds.size) {
-                Log.d(TAG, "sendEnvelope: ${targetIds.size - sealable.size} circle(s) skipped — this device does not hold their current key")
+            if (sealable.size < zoneTargets.size) {
+                Log.d(TAG, "sendEnvelope: ${zoneTargets.size - sealable.size} circle(s) skipped — this device does not hold their current key")
                 // Kept on the phone for them; not a liveness check-in, which
                 // asserts "here now" and would be false later, and not a replay,
                 // which is the queue.
                 if (!livenessOnly && !isHistoryReplay) {
-                    for (skipped in targetIds - sealable.toSet()) queueForCircle(skipped, location, batteryLevel)
+                    for (skipped in zoneTargets - sealable.toSet()) queueForCircle(skipped, location, batteryLevel)
                 }
             }
 
@@ -1618,9 +1719,12 @@ class LocationRepository @Inject constructor(
                     if (isSelfTarget) 0.0 else coarsenRadiusMetersFor(targetCircleId, location.time)
                 // What a queued copy is stamped with, as in sendLocation.
                 val sealedAt = wallNow()
+                // A circle gets the privacy zone's center while this phone is in one (shared, above); the
+                // own target keeps the real point, and so does a circle with this account's own SOS active.
+                val point = if (isSelfTarget || targetCircleId in sosTargetIds) location else shared
                 val (targetLat, targetLng) =
-                    coarsenLocation(location.latitude, location.longitude, coarsenRadiusMeters)
-                val targetMotion = motionFieldsFor(location, coarsenRadiusMeters)
+                    coarsenLocation(point.latitude, point.longitude, coarsenRadiusMeters)
+                val targetMotion = motionFieldsFor(point, coarsenRadiusMeters)
                 val targetLocation = Location(
                     latitude = targetLat,
                     longitude = targetLng,
@@ -1636,7 +1740,10 @@ class LocationRepository @Inject constructor(
                     // than sent and hidden by the reader: the payload is encrypted for
                     // that circle's members, so anything included in it IS shared.
                     batteryLevel = if (targetSharesBattery) batteryLevel?.toUByte() else null,
-                    isCharging = false
+                    isCharging = false,
+                    // Moved to a privacy zone's center: readers let it move no place alert. The SDK
+                    // writes the mark only once every reader decodes it (ZONE_LOCKED_WRITE_ENABLED).
+                    zoneLocked = if (point !== location) true else null,
                 )
 
                 // The version and device pseudonym this seal goes under, read before it.
@@ -2107,7 +2214,7 @@ class LocationRepository @Inject constructor(
 
         return try {
             Log.d(TAG, "Checking server for existing self key...")
-            val response = tracksApi.getSelfKey()
+            val response = tracksApi.getSelfKey(sealAlone = sealAloneParam())
             val body = response.body()
 
             // A non-2xx is NOT "the server has no self key". Retrofit does
@@ -2133,16 +2240,26 @@ class LocationRepository @Inject constructor(
 
             val keyBundle = body.data
             if (keyBundle != null) {
+                // A copy with no classical wrap is a seal alone (post-quantum): it goes to the
+                // SDK with an empty wrap, through the same checks and failure handling. One that is
+                // neither is never minted over.
+                val sealAlone = keyBundle.encryptedCircleKey == null || keyBundle.ephemeralPublicKey == null
+                if (sealAlone && (keyBundle.pqWrap.isNullOrBlank() || keyBundle.pqWrapSignature.isNullOrBlank())) {
+                    Log.w(TAG, "The published personal copy is neither a wrap nor a seal; nothing minted over it")
+                    return false
+                }
+                val classical = keyBundle.encryptedCircleKey ?: com.pingolin.track.data.remote.dto.EncryptedPayload(nonce = "", ciphertext = "")
+                val selfEphemeral = keyBundle.ephemeralPublicKey.orEmpty()
                 Log.d(TAG, "Found self key on server, importing...")
                 // SECURITY: Only log key metadata in debug builds to prevent sensitive info leakage
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, "Ephemeral public key length: ${keyBundle.ephemeralPublicKey.length}")
-                    Log.d(TAG, "Nonce length: ${keyBundle.encryptedCircleKey.nonce.length}")
-                    Log.d(TAG, "Ciphertext length: ${keyBundle.encryptedCircleKey.ciphertext.length}")
+                    Log.d(TAG, "Ephemeral public key length: ${selfEphemeral.length}")
+                    Log.d(TAG, "Nonce length: ${classical.nonce.length}")
+                    Log.d(TAG, "Ciphertext length: ${classical.ciphertext.length}")
                 }
 
                 // Import the key from server. SDK expects hex(nonce || ciphertext)
-                val encryptedKey = "${keyBundle.encryptedCircleKey.nonce}${keyBundle.encryptedCircleKey.ciphertext}"
+                val encryptedKey = "${classical.nonce}${classical.ciphertext}"
                 Log.d(TAG, "Combined encrypted key length: ${encryptedKey.length}")
 
                 // SECURITY: Only log keypair comparison in debug builds
@@ -2189,16 +2306,37 @@ class LocationRepository @Inject constructor(
                     // verification under our key rather than pass as an
                     // unpinned stranger's first-contact wrap.
                     val selfUserId = sessionManager.getUserId().orEmpty()
-                    cryptoManager.storeCircleKey(
-                        SELF_CIRCLE_UUID,
-                        encryptedKey,
-                        keyBundle.ephemeralPublicKey,
-                        keyBundle.keyVersion,
-                        selfUserId,
-                        selfUserId,
-                        keyBundle.wrapSignature,
-                        null,
-                    )
+                    val pqWrap = keyBundle.pqWrap?.takeIf { it.isNotEmpty() }
+                    val pqWrapSignature = keyBundle.pqWrapSignature?.takeIf { it.isNotEmpty() }
+                    if (pqWrap != null && pqWrapSignature != null) {
+                        // Post-quantum: the account's own seal beside the copy. The SDK
+                        // opens it under the personal-copy context: the same key is taken,
+                        // another is refused as a tampered copy, one that doesn't open is set aside.
+                        cryptoManager.storeCircleKeyWithSeal(
+                            SELF_CIRCLE_UUID,
+                            encryptedKey,
+                            selfEphemeral,
+                            keyBundle.keyVersion,
+                            selfUserId,
+                            selfUserId,
+                            keyBundle.wrapSignature,
+                            null,
+                            pqWrap,
+                            pqWrapSignature,
+                            keyBundle.pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
+                        )
+                    } else {
+                        cryptoManager.storeCircleKey(
+                            SELF_CIRCLE_UUID,
+                            encryptedKey,
+                            selfEphemeral,
+                            keyBundle.keyVersion,
+                            selfUserId,
+                            selfUserId,
+                            keyBundle.wrapSignature,
+                            null,
+                        )
+                    }
                     // A copy that opens only through an identity from before a
                     // password reset: the SDK keeps that old key retired, for old
                     // history only, and new personal data needs a key this device
@@ -2206,7 +2344,14 @@ class LocationRepository @Inject constructor(
                     // nothing to lose: a new one is published over the copy, and
                     // nobody is asked. The server keeps the replaced copy,
                     // retired.
-                    if (runCatching { cryptoManager.personalCopySupersededByReset(encryptedKey, keyBundle.ephemeralPublicKey) }.getOrDefault(false)) {
+                    val superseded = runCatching {
+                        if (sealAlone) {
+                            cryptoManager.personalCopySupersededByResetFromSeal(keyBundle.pqWrap.orEmpty(), selfUserId, keyBundle.keyVersion)
+                        } else {
+                            cryptoManager.personalCopySupersededByReset(encryptedKey, selfEphemeral)
+                        }
+                    }.getOrDefault(false)
+                    if (superseded) {
                         Log.i(TAG, "The published personal key opens only through an identity from before a reset; publishing a new one over it")
                         return createAndUploadSelfKey(overReset = true)
                     }
@@ -2296,7 +2441,9 @@ class LocationRepository @Inject constructor(
      * published copy that opens only through an identity from before a password reset, the
      * one mint that replaces what the server holds; every other mint stays refusable.
      */
-    private suspend fun createAndUploadSelfKey(overReset: Boolean = false): Boolean {
+    private suspend fun createAndUploadSelfKey(overReset: Boolean = false, rotateForSealsAlone: Boolean = false): Boolean {
+        // Retiring the classical copies: a key minted over the account's own published copy goes as a seal alone or not at all.
+        if (rotateForSealsAlone && !(pqSealWritersEnabled() && pqSealAloneWritersEnabled() && accountReadsSealAlone())) return false
         return try {
             val creationData = cryptoManager.prepareCircleCreation()
             val selfUserId = sessionManager.getUserId().orEmpty()
@@ -2315,8 +2462,17 @@ class LocationRepository @Inject constructor(
                 ephemeralPublicKey = publishable.ephemeralPublicKey,
                 wrapSignature = publishable.wrapSignature,
                 userPseudonym = publishable.userPseudonym,
-                replace = true.takeIf { overReset },
-            )
+                replace = true.takeIf { overReset || rotateForSealsAlone },
+                pqWrap = publishable.pqWrapHex.takeIf { pqSealWritersEnabled() && !publishable.pqWrapSignatureHex.isNullOrEmpty() },
+                pqWrapSignature = publishable.pqWrapSignatureHex.takeIf { pqSealWritersEnabled() && !publishable.pqWrapHex.isNullOrEmpty() },
+                pqWrapSignatureMldsa = publishable.pqWrapSignatureMldsaHex.takeIf {
+                    pqSealWritersEnabled() && !publishable.pqWrapHex.isNullOrEmpty() && !publishable.pqWrapSignatureHex.isNullOrEmpty()
+                },
+            ).let { it.sealAloneIf(!it.pqWrap.isNullOrEmpty() && accountReadsSealAlone()) }
+            if (rotateForSealsAlone && request.encryptedSelfKey != null) {
+                Log.i(TAG, "No seal for the new personal key here; the published copy is kept")
+                return false
+            }
 
             // Publish FIRST, install only once the server has it. Installing a
             // key the server refused would make the divergence permanent:
@@ -2392,7 +2548,7 @@ class LocationRepository @Inject constructor(
         lastSelfKeySlotCheckMs = now
 
         val bundle = try {
-            tracksApi.getSelfKey().body()?.data
+            tracksApi.getSelfKey(sealAlone = sealAloneParam()).body()?.data
         } catch (e: Exception) {
             Log.d(TAG, "Self-key slot check skipped: ${e.message}")
             null
@@ -2466,9 +2622,20 @@ class LocationRepository @Inject constructor(
         recordIsOurs: Boolean = true,
         mayRepublish: Boolean = true,
     ) {
-        val encryptedKey = "${bundle.encryptedCircleKey.nonce}${bundle.encryptedCircleKey.ciphertext}"
+        val classical = bundle.encryptedCircleKey
+        val ephemeralPublicKey = bundle.ephemeralPublicKey
         val status = try {
-            cryptoManager.checkPublishedPersonalCopy(userId, encryptedKey, bundle.ephemeralPublicKey, bundle.keyVersion, bundle.wrapSignature)
+            if (classical != null && ephemeralPublicKey != null) {
+                cryptoManager.checkPublishedPersonalCopy(
+                    userId, "${classical.nonce}${classical.ciphertext}", ephemeralPublicKey, bundle.keyVersion, bundle.wrapSignature,
+                )
+            } else {
+                // A copy that is a seal alone: checked through the SDK's seal version.
+                val seal = bundle.pqWrap?.takeIf { it.isNotBlank() } ?: return
+                cryptoManager.checkPublishedPersonalCopyFromSeal(
+                    userId, seal, bundle.pqWrapSignature, bundle.keyVersion, bundle.pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
+                )
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Published personal copy not checked: ${e.message}")
             return
@@ -2477,7 +2644,12 @@ class LocationRepository @Inject constructor(
         when (status) {
             // Validly signed by this account and opening to our key: the account's genuine key.
             uniffi.pingolin_mobile.PublishedCopyStatus.OPENS ->
-                if (!recordIsOurs) recordOurPseudonym(bundle, userId)
+                if (!recordIsOurs) {
+                    recordOurPseudonym(bundle, userId)
+                } else if (mayRepublish && !takenOnTrust) {
+                    // Retiring the classical copies: the key in use is held here and published as itself.
+                    finishPersonalCopyAlone(bundle, userId)
+                }
             uniffi.pingolin_mobile.PublishedCopyStatus.UNSIGNED ->
                 if (takenOnTrust) {
                     Log.i(TAG, "Published copy unsigned; this key was taken on trust here, so it is not signed from here")
@@ -2497,13 +2669,82 @@ class LocationRepository @Inject constructor(
         }
     }
 
+    /** When [finishPersonalCopyAlone] last replaced the personal key, and last read the retired copies. */
+    @Volatile
+    private var sealsAloneRotatedAt = 0L
+
+    @Volatile
+    private var sealsAloneRetiredAt = 0L
+
+    /**
+     * Retiring classical wraps for the personal copy, for the device that holds the recorded key
+     * and was served it as the published copy ([checkPublishedCopy], OPENS). Once every session of
+     * the account reads seals alone and this build writes them: a published copy that still has a
+     * classical wrap is replaced by a new personal key sealed alone ([createAndUploadSelfKey] with
+     * `rotateForSealsAlone`; the server keeps the replaced copy, retired, and this device keeps the old
+     * key to read with); and each retired copy with a classical wrap loses it as the SDK's plan says:
+     * a seal of the same key stays, a copy without one is sealed here first. At most hourly for the
+     * replacement, six-hourly for the retired copies. The server refuses both while any session of the
+     * account does not read seals alone.
+     */
+    internal suspend fun finishPersonalCopyAlone(
+        bundle: com.pingolin.track.data.remote.dto.CircleKeyBundleResponse,
+        userId: String,
+    ) {
+        if (!pqSealWritersEnabled() || !pqSealAloneWritersEnabled() || !accountReadsSealAlone()) return
+        val now = wallNow()
+        var rotated = false
+        if (bundle.encryptedCircleKey != null && now - sealsAloneRotatedAt >= SEALS_ALONE_ROTATE_EVERY_MS) {
+            sealsAloneRotatedAt = now
+            rotated = createAndUploadSelfKey(rotateForSealsAlone = true)
+            Log.i(TAG, "Personal key replaced by one sealed alone: $rotated")
+        }
+        if (!rotated && now - sealsAloneRetiredAt < SEALS_ALONE_RETIRED_EVERY_MS) return
+        sealsAloneRetiredAt = now
+        val retired = runCatching { tracksApi.listRetiredSelfKeys(sealAlone = sealAloneParam()).body()?.data }.getOrNull() ?: return
+        var sealed = 0
+        var kept = 0
+        for (copy in retired) {
+            val classical = copy.encryptedCircleKey ?: continue
+            val ephemeral = copy.ephemeralPublicKey ?: continue
+            val plan = runCatching {
+                cryptoManager.personalCopySealAlonePlan(
+                    userId,
+                    "${classical.nonce}${classical.ciphertext}",
+                    ephemeral,
+                    copy.keyVersion,
+                    copy.wrapSignature,
+                    copy.pqWrap?.takeIf { it.isNotEmpty() },
+                    copy.pqWrapSignature?.takeIf { it.isNotEmpty() },
+                    copy.pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
+                )
+            }.getOrNull() ?: continue
+            val request = when (plan) {
+                is uniffi.pingolin_mobile.PersonalCopySealAlonePlan.Drop ->
+                    com.pingolin.track.data.remote.dto.PersonalCopySealAloneRequest(copySha256 = copyDigest(copy))
+                is uniffi.pingolin_mobile.PersonalCopySealAlonePlan.Seal ->
+                    com.pingolin.track.data.remote.dto.PersonalCopySealAloneRequest(
+                        copySha256 = copyDigest(copy),
+                        pqWrap = plan.pqWrapHex,
+                        pqWrapSignature = plan.pqWrapSignatureHex,
+                        pqWrapSignatureMldsa = plan.pqWrapSignatureMldsaHex,
+                    )
+                else -> continue
+            }
+            if (runCatching { tracksApi.sealPersonalCopyAlone(request).isSuccessful }.getOrDefault(false)) {
+                if (plan is uniffi.pingolin_mobile.PersonalCopySealAlonePlan.Seal) sealed++ else kept++
+            }
+        }
+        if (sealed + kept > 0) Log.i(TAG, "Retired personal copies as seals alone: $sealed sealed here, $kept kept their seal")
+    }
+
     /**
      * A wake from the server (`republish_requested`: another phone of this account can't use
      * the published copy): run the check now rather than at the next hourly one. The
      * holder's check decides whether anything is signed or published.
      */
     suspend fun onSilentWake() {
-        val bundle = runCatching { tracksApi.getSelfKey().body()?.data }.getOrNull() ?: return
+        val bundle = runCatching { tracksApi.getSelfKey(sealAlone = sealAloneParam()).body()?.data }.getOrNull() ?: return
         if (bundle.republishRequested) verifySelfKeySlots(force = true)
     }
 
@@ -2518,9 +2759,21 @@ class LocationRepository @Inject constructor(
         userId: String,
         recorded: String,
     ) {
-        val encryptedKey = "${bundle.encryptedCircleKey.nonce}${bundle.encryptedCircleKey.ciphertext}"
+        val classical = bundle.encryptedCircleKey
+        val ephemeralPublicKey = bundle.ephemeralPublicKey
         val verdict = try {
-            cryptoManager.adoptPersonalKey(userId, encryptedKey, bundle.ephemeralPublicKey, bundle.keyVersion, bundle.wrapSignature, recorded)
+            if (classical != null && ephemeralPublicKey != null) {
+                cryptoManager.adoptPersonalKey(
+                    userId, "${classical.nonce}${classical.ciphertext}", ephemeralPublicKey, bundle.keyVersion, bundle.wrapSignature, recorded,
+                )
+            } else {
+                // A copy that is a seal alone: adopted through the SDK's seal version.
+                val seal = bundle.pqWrap?.takeIf { it.isNotBlank() } ?: return
+                cryptoManager.adoptPersonalKeyFromSeal(
+                    userId, seal, bundle.pqWrapSignature.orEmpty(), bundle.keyVersion, recorded,
+                    bundle.pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
+                )
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Adopting the account's personal key failed: ${e.message}")
             return
@@ -2557,16 +2810,19 @@ class LocationRepository @Inject constructor(
     ) {
         val ours = runCatching { cryptoManager.deriveUserPseudonym(SELF_CIRCLE_UUID, userId) }.getOrNull() ?: return
         if (ours == bundle.userPseudonym) return
+        // The copy as read: its classical wrap, or the seal for a copy that is a seal alone.
+        val classical = bundle.encryptedCircleKey
+        val ephemeralPublicKey = bundle.ephemeralPublicKey
+        val seal = bundle.pqWrap.takeIf { classical == null }
+        if ((classical == null || ephemeralPublicKey == null) && seal.isNullOrBlank()) return
         try {
             val response = tracksApi.recordSelfPseudonym(
                 com.pingolin.track.data.remote.dto.RecordSelfPseudonymRequest(
                     keyVersion = bundle.keyVersion,
-                    encryptedCircleKey = com.pingolin.track.data.remote.dto.EncryptedBlobRequest(
-                        nonce = bundle.encryptedCircleKey.nonce,
-                        ciphertext = bundle.encryptedCircleKey.ciphertext,
-                    ),
-                    ephemeralPublicKey = bundle.ephemeralPublicKey,
+                    encryptedCircleKey = classical?.let { com.pingolin.track.data.remote.dto.EncryptedBlobRequest(nonce = it.nonce, ciphertext = it.ciphertext) },
+                    ephemeralPublicKey = ephemeralPublicKey.takeIf { classical != null },
                     userPseudonym = ours,
+                    pqWrap = seal,
                 )
             )
             when {
@@ -2626,9 +2882,14 @@ class LocationRepository @Inject constructor(
                 hex.toByteArray()
             }
         val digest = java.security.MessageDigest.getInstance("SHA-256")
-        digest.update(raw(bundle.encryptedCircleKey.ciphertext))
-        digest.update(raw(bundle.encryptedCircleKey.nonce))
-        digest.update(raw(bundle.ephemeralPublicKey))
+        // A copy that is a seal alone is named by its seal, as the server names it.
+        if (bundle.encryptedCircleKey == null) {
+            digest.update(raw(bundle.pqWrap.orEmpty()))
+        } else {
+            digest.update(raw(bundle.encryptedCircleKey.ciphertext))
+            digest.update(raw(bundle.encryptedCircleKey.nonce))
+            digest.update(raw(bundle.ephemeralPublicKey.orEmpty()))
+        }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
@@ -2645,13 +2906,16 @@ class LocationRepository @Inject constructor(
      */
     private suspend fun signServerSelfKey(bundle: com.pingolin.track.data.remote.dto.CircleKeyBundleResponse): Boolean {
         val selfUserId = sessionManager.getUserId()?.takeIf { it.isNotEmpty() } ?: return false
+        // A copy with no classical wrap (a seal alone) has nothing of the kind to sign.
+        val classical = bundle.encryptedCircleKey ?: return false
+        val ephemeralPublicKey = bundle.ephemeralPublicKey ?: return false
         val signature = try {
             cryptoManager.signOwnCircleKeyWrap(
                 SELF_CIRCLE_UUID,
                 selfUserId,
                 bundle.keyVersion,
-                "${bundle.encryptedCircleKey.nonce}${bundle.encryptedCircleKey.ciphertext}",
-                bundle.ephemeralPublicKey,
+                "${classical.nonce}${classical.ciphertext}",
+                ephemeralPublicKey,
             )
         } catch (e: Exception) {
             // Typically: the server's copy is not the key we hold. Never vouch for it.
@@ -2664,10 +2928,10 @@ class LocationRepository @Inject constructor(
                 com.pingolin.track.data.remote.dto.OwnWrapSignatureRequest(
                     keyVersion = bundle.keyVersion,
                     encryptedCircleKey = com.pingolin.track.data.remote.dto.EncryptedPayload(
-                        nonce = bundle.encryptedCircleKey.nonce,
-                        ciphertext = bundle.encryptedCircleKey.ciphertext,
+                        nonce = classical.nonce,
+                        ciphertext = classical.ciphertext,
                     ),
-                    ephemeralPublicKey = bundle.ephemeralPublicKey,
+                    ephemeralPublicKey = ephemeralPublicKey,
                     wrapSignature = signature,
                 )
             )
@@ -2819,7 +3083,12 @@ class LocationRepository @Inject constructor(
                     replace = true,
                     wrapSignature = publishable.wrapSignature,
                     userPseudonym = publishable.userPseudonym,
-                )
+                    pqWrap = publishable.pqWrapHex.takeIf { pqSealWritersEnabled() && !publishable.pqWrapSignatureHex.isNullOrEmpty() },
+                    pqWrapSignature = publishable.pqWrapSignatureHex.takeIf { pqSealWritersEnabled() && !publishable.pqWrapHex.isNullOrEmpty() },
+                    pqWrapSignatureMldsa = publishable.pqWrapSignatureMldsaHex.takeIf {
+                        pqSealWritersEnabled() && !publishable.pqWrapHex.isNullOrEmpty() && !publishable.pqWrapSignatureHex.isNullOrEmpty()
+                    },
+                ).let { it.sealAloneIf(!it.pqWrap.isNullOrEmpty() && accountReadsSealAlone()) }
             )
 
             if (response.isSuccessful && response.body()?.success == true) {
@@ -3749,8 +4018,12 @@ class LocationRepository @Inject constructor(
             val privacy = privacySettingDao.get(circleId) ?: return
             if (privacy.isSharingPausedAt() || privacy.shareRealtime == false) return
             val radius = coarsenRadiusMetersFor(circleId, location.time)
-            val (lat, lng) = coarsenLocation(location.latitude, location.longitude, radius)
-            val motion = motionFieldsFor(location, radius)
+            // In a privacy zone: its centre. Kept before the zones are known: as it is, and the zone applied
+            // when it goes (sendKept, through sendEnvelope).
+            val zones = privacyZones
+            val point = if (zones.known()) zones.lockedStateless(location) else location
+            val (lat, lng) = coarsenLocation(point.latitude, point.longitude, radius)
+            val motion = motionFieldsFor(point, radius)
             val now = System.currentTimeMillis()
             queuedCircleLocationDao.insert(
                 com.pingolin.track.data.local.entity.QueuedCircleLocationEntity(
@@ -4328,7 +4601,9 @@ class LocationRepository @Inject constructor(
                 // server's consent field. Carried onto the stored location so the
                 // evaluator judges each fix against the posture that arrived WITH it.
                 allowAlertsOnMe = dto.allowAlertsOnMe,
-                keyCurrent = keyCurrent
+                keyCurrent = keyCurrent,
+                // Inside the sealed payload: the sender moved this fix to its privacy zone's center.
+                zoneLocked = decrypted.zoneLocked.takeIf { it == true },
             ))
         } catch (e: Exception) {
             // Each field is labelled with what it actually holds: the wrapped
@@ -4513,3 +4788,11 @@ internal class KeptPointPace(private val perMinute: Int, private val now: () -> 
         sentAt.addLast(now())
     }
 }
+
+/**
+ * The bubble's radius in miles for a circle whose positions go as a bubble ([sendsBubble]): the stored radius,
+ * else the default, held to the documented 1-25. The send path coarsens with it and the map's sign shows it,
+ * so the two can't disagree.
+ */
+fun com.pingolin.track.data.local.entity.PrivacySettingEntity.bubbleMiles(): Int =
+    (approximateRadiusMiles ?: LocationRepository.DEFAULT_BUBBLE_RADIUS_MILES).coerceIn(1, LocationRepository.MAX_BUBBLE_RADIUS_MILES)

@@ -46,7 +46,7 @@ class ExportPagingTest {
 
     private val api: TrackApi = mockk()
     private val crypto: CryptoManager = mockk(relaxed = true)
-    private val repo = ExportRepository(api, crypto, mockk())
+    private val repo = ExportRepository(api, crypto, mockk(), mockk())
 
     private fun meta(
         places: Boolean = false,
@@ -100,9 +100,10 @@ class ExportPagingTest {
         places: List<PlaceExport>? = null,
         placeShares: com.google.gson.JsonArray? = null,
         blockedPeople: com.google.gson.JsonArray? = null,
+        avatar: com.google.gson.JsonElement? = null,
     ) = Response.success(ApiResponse(success = true, data = DataExportResponse(
         metadata = metadata, devices = null, circles = null, places = places,
-        checkIns = null, locations = null, placeShares = placeShares, blockedPeople = blockedPeople
+        checkIns = null, locations = null, placeShares = placeShares, blockedPeople = blockedPeople, avatar = avatar
     ), error = null))
 
     /** blocked_people rows as the server serves them: an id, the address, and when it was blocked. */
@@ -335,6 +336,56 @@ class ExportPagingTest {
         assertEquals(1759824000123L, row.get("created_at_ms").asLong)
         assertTrue(page.metadata.blockedPeopleHasMore)
         assertFalse(page.metadata.isComplete)
+    }
+
+    /**
+     * This account's own photo (format 1.10). Served only when asked for, like "Blocked people", and a singleton with
+     * no page after it. So it is asked for with the first page, and the rest say no. An account without a photo is
+     * served none, which is an answer, not a reason to ask again.
+     */
+    @Test
+    fun `the photo is asked for with the first page only, whether or not one came back, and the first page's is kept`() = runTest {
+        fun photo(id: String) = com.google.gson.JsonObject().apply { addProperty("avatar_id", id) }
+        for (served in listOf(photo("first"), null)) {
+            requests.clear()
+            var call = 0
+            val merged = repo.pageAllPlaces(fakeFetch {
+                call++
+                // The later pages serve one nobody asked for.
+                page(meta(places = call < 3), listOf(place(call)), avatar = if (call == 1) served else photo("later"))
+            }).getOrThrow()
+
+            assertEquals(listOf(true, false, false), requests.map { it.includeAvatar })
+            assertEquals(served, merged.avatar)
+            assertEquals(3, merged.places!!.size)
+        }
+    }
+
+    @Test
+    fun `the photo is read from the server's own JSON, and none, null or an odd shape costs the export nothing`() {
+        fun read(avatar: String?): DataExportResponse = com.google.gson.Gson().fromJson(
+            """
+            {"metadata":{"user_id":"u","exported_day_bucket":1,"start_day_bucket":0,"end_day_bucket":1,
+              "format_version":"1.10","location_count":0,"is_complete":true},
+             "blocked_people":[{"id":"b2"}]${avatar?.let { ",\"avatar\":$it" }.orEmpty()}}
+            """.trimIndent(),
+            DataExportResponse::class.java,
+        )
+        val row = read(
+            """{"avatar_id":"a1","ciphertext":"Y2lwaGVy","nonce":"bm9uY2U=","owner_wrapped_key":"b3duZXI=",
+                "owner_wrap_nonce":"b25vbmNl","updated_at":"2026-11-24T10:00:00Z"}""",
+        ).avatar!!.asJsonObject
+        assertEquals(
+            mapOf(
+                "avatar_id" to "a1", "ciphertext" to "Y2lwaGVy", "nonce" to "bm9uY2U=", "owner_wrapped_key" to "b3duZXI=",
+                "owner_wrap_nonce" to "b25vbmNl", "updated_at" to "2026-11-24T10:00:00Z",
+            ),
+            row.keySet().associateWith { row.get(it).asString },
+        )
+        assertNull("an older server, or no photo", read(null).avatar)
+        for (odd in listOf("null", "5", "\"x\"", "[]", "{}", "true")) {
+            assertEquals(odd, 1, read(odd).blockedPeople!!.size())
+        }
     }
 
     /** What reaches the server: the flag as the request states it, never left out. */

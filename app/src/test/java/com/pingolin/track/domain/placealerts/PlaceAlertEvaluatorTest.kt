@@ -1524,6 +1524,28 @@ class PlaceAlertEvaluatorTest {
         assertTrue("a 500m fix must not fire a 150m geofence: $posted", posted.isEmpty())
     }
 
+    /**
+     * Privacy zones: a fix its sender moved to a zone's center resolves no ring, even one bigger than
+     * its accuracy. Here a 100 m fix would resolve the 150 m ring and read as an arrival, but it is
+     * marked, so Alice stays outside until a fix from outside the zone says otherwise.
+     */
+    @Test
+    fun `a fix moved to a privacy zone's center moves no place alert, whatever the ring's size`() = runTest {
+        withAlerts(alert())
+        val evaluator = newEvaluator()
+        val now = NOW
+
+        evaluator.onLocationsPersisted(listOf(locAcc(ALICE, 37.02, now - 120_000L, 10.0)))
+        evaluator.onLocationsPersisted(listOf(locAcc(ALICE, 37.0, now - 60_000L, 100.0).copy(zoneLocked = true)))
+        assertTrue("a zone fix must not fire: $posted", posted.isEmpty())
+        assertEquals("state stays as the last real fix left it", now - 120_000L, stateDao.rows[PLACE_ID to ALICE]?.lastLocationAt)
+
+        // The same fix without the mark is an arrival (what the mark is for).
+        evaluator.onLocationsPersisted(listOf(locAcc(ALICE, 37.0, now - 30_000L, 100.0)))
+        assertEquals(1, posted.size)
+        assertEquals(AlertHandler.TYPE_PLACE_ARRIVAL, posted.single().first)
+    }
+
     @Test
     fun `a coarse fix does not advance state, so the next good fix still fires`() = runTest {
         // The reason the gate filters BEFORE reconcile rather than after: a skipped

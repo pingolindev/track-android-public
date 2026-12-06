@@ -98,10 +98,7 @@ takes on a phone without Google Play services. Place alerts are evaluated
 on-device and MapLibre is FLOSS, so
 neither changes.
 
-The `.libre` suffix lets both APKs sit on one device. It also means the libre
-application IDs are not in the `assetlinks.json` the auth host serves, so the
-`https` verify-email App Link does not autoVerify on a libre build until they are
-added there; the `track://verify-email` scheme keeps working meanwhile.
+The `.libre` suffix lets both APKs sit on one device.
 
 `debug` additionally packages the `x86_64` ABI so the app runs natively on an
 emulator; `release` is `arm64-v8a` only and is minified with R8. A release build

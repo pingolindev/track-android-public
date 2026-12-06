@@ -29,6 +29,8 @@ import com.pingolin.track.R
 import com.pingolin.track.ui.map.MapViewModel
 import com.pingolin.track.data.local.entity.CircleMemberEntity
 import com.pingolin.track.databinding.ItemCircleMemberBinding
+import com.pingolin.track.domain.repository.AvatarRepository
+import com.pingolin.track.ui.photo.MemberPicture
 
 class CircleMembersAdapter(
     private val currentUserId: String,
@@ -91,6 +93,16 @@ class CircleMembersAdapter(
         notifyDataSetChanged()
     }
 
+    /** The pictures drawn in place of initials, by user id. */
+    private var pictures: Map<String, AvatarRepository.HeldPicture> = emptyMap()
+
+    fun setPictures(pictures: Map<String, AvatarRepository.HeldPicture>) {
+        if (pictures == this.pictures) return
+        this.pictures = pictures
+        @Suppress("NotifyDataSetChanged") // a handful of rows, and any of them may change
+        notifyDataSetChanged()
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = ItemCircleMemberBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return ViewHolder(binding)
@@ -117,23 +129,29 @@ class CircleMembersAdapter(
         //
         // The initials' ink is picked by luminance (A11yInk), as on iOS: white
         // initials fail WCAG AA on all eight bubbles (worst 1.44:1 on amber).
+        val now = System.currentTimeMillis()
+        val status = MemberSharing.status(member, now)
         val name = member.displayName.ifBlank { "Unknown" }
-        b.tvMemberAvatar.text = name.split(" ")
-            .mapNotNull { it.firstOrNull() }
-            .take(2)
-            .joinToString("")
-            .uppercase()
-        val color = MapViewModel.MEMBER_COLORS[position % MapViewModel.MEMBER_COLORS.size]
-        b.tvMemberAvatar.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
-        b.tvMemberAvatar.setTextColor(com.pingolin.track.util.A11yInk.ink(color))
+        MemberPicture.bind(
+            view = b.tvMemberAvatar,
+            initials = name.split(" ")
+                .mapNotNull { it.firstOrNull() }
+                .take(2)
+                .joinToString("")
+                .uppercase(),
+            color = MapViewModel.MEMBER_COLORS[position % MapViewModel.MEMBER_COLORS.size],
+            picture = pictures[member.userId],
+            // The list holds nobody's position: here someone isn't live who has it off or paused.
+            live = status == SharingStatus.On,
+            ringDp = 2f,
+        )
 
         // "You" badge
         b.chipYou.visibility = if (isMe) View.VISIBLE else View.GONE
 
         // Why their location isn't updating, under the role: "Location sharing off",
         // "Paused until 5:00 PM", "Paused". Nothing while sharing.
-        val now = System.currentTimeMillis()
-        val sharing = MemberSharing.rowLabel(b.root.context, MemberSharing.status(member, now), now)
+        val sharing = MemberSharing.rowLabel(b.root.context, status, now)
         b.tvMemberSharing.text = sharing
         b.tvMemberSharing.visibility = if (sharing != null) View.VISIBLE else View.GONE
         // One spoken label for the row, the sharing line included.

@@ -185,12 +185,7 @@ class CityScopePickerSheet : BottomSheetDialogFragment() {
     }
 
     private fun deliver(city: CityResult) {
-        val label = listOfNotNull(
-            city.name,
-            city.admin1.takeIf { it.isNotBlank() },
-            city.countryCode.takeIf { it.isNotBlank() }
-        ).joinToString(", ")
-        listener?.onCityPicked(name = label, lat = city.lat, lng = city.lng)
+        listener?.onCityPicked(name = city.label(), lat = city.lat, lng = city.lng)
         hideKeyboard()
         dismiss()
     }

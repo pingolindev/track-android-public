@@ -186,11 +186,11 @@ class NoServerTextTest {
             boundaryRepository = mockk(relaxed = true),
             monitoringManager = mockk(relaxed = true),
             hiddenDestinations = mockk(relaxed = true),
-            geocodeTokenManager = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
             retainedTrust = mockk(relaxed = true),
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
+            avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
         )
         auth.srpSessions = { srp }
     }
@@ -270,11 +270,9 @@ class NoServerTextTest {
     fun `the email checks say what didn't happen`() = runTest {
         coEvery { authApi.getVerificationStatus() } returns refused(400)
         coEvery { authApi.resendVerification() } returns refused(400)
-        coEvery { authApi.verifyEmail(any()) } returns refused(400)
 
         assertEquals("Couldn't check your email just now.", auth.getVerificationStatus().exceptionOrNull()?.message)
         assertEquals("Couldn't send the email just now.", auth.resendVerification().exceptionOrNull()?.message)
-        assertEquals("Couldn't verify your email just now.", auth.verifyEmail("t").exceptionOrNull()?.message)
 
         coEvery { authApi.resendVerification() } returns refused(429, "rate_limited")
         assertEquals(ApiErrors.TOO_MANY, auth.resendVerification().exceptionOrNull()?.message)
@@ -488,6 +486,8 @@ class NoServerTextTest {
                 // codeOf: the code a waiting change's run decides
                 // by.
                 "fun codeOf(response: Response<*>): String? = runCatching { parse(response.errorBody()?.string())?.errorCode }.getOrNull()",
+                // isServersOwn: whether there is an envelope at all.
+                "fun isServersOwn(response: Response<*>): Boolean = runCatching { parse(response.errorBody()?.string()) }.getOrNull() != null",
             ),
         )
         val found = mutableMapOf<String, MutableList<String>>()

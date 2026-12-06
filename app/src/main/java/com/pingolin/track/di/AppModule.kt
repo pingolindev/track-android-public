@@ -69,6 +69,19 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
+    /** The privacy zones, as check-ins and arrivals ask them where a point goes. */
+    @Provides
+    fun providePrivacyZonePoint(
+        zones: com.pingolin.track.domain.privacyzones.PrivacyZoneRepository,
+    ): com.pingolin.track.domain.privacyzones.PrivacyZonePoint = zones
+
+    /** The privacy zones, as the send paths lock a fix to a zone's centre. */
+    @Provides
+    fun providePrivacyZoneLock(
+        zones: com.pingolin.track.domain.privacyzones.PrivacyZoneRepository,
+    ): com.pingolin.track.domain.privacyzones.PrivacyZoneLock = zones
+
+
     @Provides
     @Singleton
     fun provideDatabasePassphraseManager(
@@ -170,7 +183,8 @@ object AppModule {
                 TrackDatabase.MIGRATION_47_48,
                 TrackDatabase.MIGRATION_48_49,
                 TrackDatabase.MIGRATION_49_50,
-                TrackDatabase.MIGRATION_50_51
+                TrackDatabase.MIGRATION_50_51,
+                TrackDatabase.MIGRATION_51_52
             )
             .build()
     }
@@ -379,6 +393,7 @@ object AppModule {
         circuitBreakerInterceptor: CircuitBreakerInterceptor,
         connectionPool: ConnectionPool,
         trust: com.pingolin.track.util.CompromisedKeyTrustManager,
+        suspensionInterceptor: com.pingolin.track.util.TrackSuspensionInterceptor = com.pingolin.track.util.TrackSuspensionInterceptor(),
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .refusingCompromisedKeys(trust)
@@ -388,6 +403,8 @@ object AppModule {
             .addInterceptor(circuitBreakerInterceptor)
             // Handle 429 rate limiting with retry and backoff
             .addInterceptor(rateLimitInterceptor)
+            // Track access suspended after a report (TrackSuspension): read off Track's answers.
+            .addInterceptor(suspensionInterceptor)
             .addInterceptor { chain ->
                 val original = chain.request()
                 // A session store that can't be opened now fails the request as
@@ -408,9 +425,8 @@ object AppModule {
                     .replace(Regex("[^A-Za-z0-9 ._-]"), "")
                     .trim()
                     .take(60)
-                // Session-less anonymous requests (e.g. geocode token
-                // redemption, POST /geocode/reverse) opt OUT of auth via this
-                // sentinel header: they must carry NO Authorization so the
+                // A session-less anonymous request opts OUT of auth with this
+                // sentinel header: it must carry NO Authorization so the
                 // backend cannot relink the request to a user. Strip the marker
                 // so it never goes on the wire.
                 val anonymous = original.header("X-Pingolin-Anon") != null

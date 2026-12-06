@@ -18,29 +18,30 @@
 
 package com.pingolin.track.domain.repository
 
-import com.pingolin.track.util.SecurePrefs
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.google.gson.Gson
-import com.pingolin.track.data.remote.ServerGeocoder
 import com.pingolin.track.data.remote.dto.GeocodingPreferences
-import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.SecurePrefs
+import com.pingolin.track.worker.LandmarkListsWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import uniffi.pingolin_mobile.GeocodingDownloader
 import uniffi.pingolin_mobile.GeocodingResult
 import uniffi.pingolin_mobile.TileGeocoder
-import java.io.File
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Repository for offline geocoding functionality.
@@ -54,32 +55,15 @@ import javax.inject.Singleton
 class GeocodingRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val gson: Gson,
-    private val sessionManager: SessionManager,
-    private val serverGeocoder: ServerGeocoder
 ) {
     companion object {
         private const val TAG = "GeocodingRepository"
         private const val PREFS_NAME = "geocoding_prefs_encrypted"
+        /** Device-wide, kept across a sign-out: which folder the geocoding files go in. */
+        private const val FOLDER_PREFS = "geocoding_folder"
+        private const val KEY_FOLDER = "folder"
+        private const val FIRST_FOLDER = "geocoding"
         private const val KEY_PREFERENCES = "preferences"
-
-        /**
-         * Floor on how many city rows to pull out of the index before
-         * ranking. The index orders by population only, so this is the
-         * headroom [rankCities] needs to promote a nearer / same-country
-         * city that population alone would have truncated away.
-         */
-        private const val MIN_CITY_FETCH = 25
-
-        /**
-         * Shortest query that may reach the server geocoder.
-         *
-         * Three characters is where a query starts to be able to identify
-         * something. Below it the gateway returns noise anyway, so the round
-         * trip and the anonymous credit buy nothing. Two-letter brands exist
-         * ("BP"), which is why this gates the SERVER only. The on-device
-         * tiles still answer a one-character query, at no cost.
-         */
-        private const val MIN_SERVER_QUERY_LEN = 3
 
         /** Recent searches kept for the backspace-and-retype case. */
         private const val SEARCH_CACHE_MAX = 32
@@ -98,6 +82,10 @@ class GeocodingRepository @Inject constructor(
         private const val CITIES_TIER1_URL = "https://geocoding.pingolin.com/cities/cities-tier1.sqlite.zst"
         private const val CITIES_TIER2_URL = "https://geocoding.pingolin.com/cities/cities-tier2.sqlite.zst"
         private const val CITIES_TIER3_URL = "https://geocoding.pingolin.com/cities/cities-tier3.sqlite.zst"
+        /** The best-known places: popularity 15,000 and up. */
+        private const val LANDMARKS_1_URL = "https://geocoding.pingolin.com/compact-v1/landmarks/landmarks-1.sqlite.zst"
+        /** And those of popularity 10,000 to 14,999 (the California State Capitol's 13,200). */
+        private const val LANDMARKS_2_URL = "https://geocoding.pingolin.com/compact-v1/landmarks/landmarks-2.sqlite.zst"
         private const val CITIES_BY_COUNTRY_URL_PREFIX = "https://geocoding.pingolin.com/cities/by-country/"
     }
 
@@ -115,21 +103,75 @@ class GeocodingRepository @Inject constructor(
             )
         }
     }
-    private val storageDir: File by lazy {
-        File(context.filesDir, "geocoding").also { it.mkdirs() }
-    }
+    /**
+     * The folder the geocoding files go in: "geocoding" until the first sign-out, then a new one at each
+     * ([resetForSignOut]). A download the previous account started can still end after its sign-out, and the SDK
+     * makes its folder again to write it; in a folder of its own it never reaches the next account's searches, and
+     * the next sweep deletes it (iOS alike). Every other geocoding folder is swept the first time a process uses
+     * this one.
+     */
+    private val folders: SharedPreferences by lazy { context.getSharedPreferences(FOLDER_PREFS, Context.MODE_PRIVATE) }
+    private val folderName: String get() = folders.getString(KEY_FOLDER, FIRST_FOLDER) ?: FIRST_FOLDER
+    private val swept = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    private val downloader: GeocodingDownloader by lazy {
-        GeocodingDownloader(storageDir.absolutePath)
+    private val storageDir: File
+        get() {
+            if (swept.compareAndSet(false, true)) sweepFolders()
+            return File(context.filesDir, folderName).also { it.mkdirs() }
+        }
+
+    /** The folder in use, for tests. */
+    internal fun geocodingFolder(): File = storageDir
+
+    /** Every geocoding folder but the one in use: what an earlier account left, or what reached it after its sign-out. */
+    private fun sweepFolders() {
+        val keep = folderName
+        context.filesDir.listFiles { f -> f.isDirectory && f.name != keep && (f.name == FIRST_FOLDER || f.name.startsWith("$FIRST_FOLDER-")) }
+            ?.forEach { runCatching { it.deleteRecursively() } }
     }
 
     /**
      * Tile-based geocoder for on-demand tile downloads.
      * This is the PRIMARY geocoder, always available without manual region downloads.
+     * Made on first use, and made again after a sign-out ([resetForSignOut]).
      */
-    private val tileGeocoder: TileGeocoder by lazy {
-        TileGeocoder(File(storageDir, "tiles").absolutePath)
-    }
+    private val tileGeocoderHolder = Resettable { newTileGeocoder() }
+    private val tileGeocoder: TileGeocoder get() = tileGeocoderHolder.get()
+
+    /** The default network the geocoder follows for compact cells; let go at a sign-out with the geocoder. */
+    @Volatile
+    private var compactNetworkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
+    private fun newTileGeocoder(): TileGeocoder =
+        TileGeocoder(File(storageDir, "tiles").absolutePath).also { geocoder ->
+            // Area and place files as compact cells: a fifth of the download or less, the same files on disk, but
+            // slower to write on the phone than a file is to download on a good network (A50: 4.1 s against 2.6 to
+            // 3.4 s for four areas over Wi-Fi). So on a metered network, and in dev builds on any, where they are
+            // tried.
+            val dev = com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV"
+            val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+            geocoder.setCompactFiles(dev || cm?.isActiveNetworkMetered != false)
+            // The worldwide name index: which cells hold what was typed, for a search that names no town and finds
+            // nothing on the map. Dev builds first.
+            geocoder.setNameIndex(dev)
+            if (!dev && cm != null) {
+                try {
+                    val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+                        override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                            // runCatching: a geocoder closed at a sign-out answers this with an exception, on the
+                            // system's thread.
+                            runCatching {
+                                geocoder.setCompactFiles(!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+                            }
+                        }
+                    }
+                    cm.registerDefaultNetworkCallback(callback)
+                    compactNetworkCallback = callback
+                } catch (e: Exception) {
+                    Log.w(TAG, "compact files: network not followed (${e.javaClass.simpleName})")
+                }
+            }
+        }
 
     /**
      * Two-tier global city index used as a privacy-preserving "where is
@@ -138,9 +180,8 @@ class GeocodingRepository @Inject constructor(
      * itself never leaves the device. The only network traffic is the
      * static tier downloads (indistinguishable across users).
      */
-    private val cityIndex: uniffi.pingolin_mobile.CityIndex by lazy {
-        uniffi.pingolin_mobile.CityIndex(File(storageDir, "cities").absolutePath)
-    }
+    private val cityIndexHolder = Resettable { uniffi.pingolin_mobile.CityIndex(File(storageDir, "cities").absolutePath) }
+    private val cityIndex: uniffi.pingolin_mobile.CityIndex get() = cityIndexHolder.get()
 
 
     private val _preferences = MutableStateFlow<GeocodingPreferences?>(null)
@@ -151,55 +192,162 @@ class GeocodingRepository @Inject constructor(
 
 
     /**
-     * Result of a forward search, plus WHERE it came from.
-     *
-     * The source matters to the caller: tile rows are whatever happens to be
-     * cached on this device, so they need clamping to the map view or a
-     * long-dead cached city leaks into the list. Server rows are a deliberate
-     * global lookup. Clamping those to the screen throws away exactly what the
-     * user turned the feature on for.
+     * [search] over the tiles of [cells] only (tile ids at any precision): what a town's search reads, so the rest of what
+     * is loaded neither crowds the town's rows out nor hides a typo the town's own words would correct.
      */
-    data class SearchOutcome(
-        val rows: List<GeocodingResult>,
-        val fromServer: Boolean,
-        /**
-         * The server was consulted and its answer stands, whether that answer
-         * was rows or an explicit nothing. Distinct from [fromServer]: a
-         * conclusive EMPTY answer still yields local rows here, but tells the
-         * caller not to go downloading a city's worth of tiles to re-ask a
-         * question the planet index has already answered. False when the server
-         * is off or was unreachable, where the full local cascade is right.
-         */
-        val serverConclusive: Boolean = false,
-        /**
-         * The rows are the gateway's and it ordered them itself: show them as
-         * they came ([arrangeServedPlaces]). False for tile rows and for a
-         * gateway answer without the mark.
-         */
-        val serverOrdered: Boolean = false,
-    )
+    suspend fun searchIn(
+        query: String,
+        limit: Int,
+        focusLat: Double?,
+        focusLng: Double?,
+        cells: Set<String>,
+    ): List<GeocodingResult> {
+        return withContext(Dispatchers.IO) {
+            try {
+                tileGeocoder.forwardNearIn(query, limit.toUInt(), focusLat, focusLng, cells.toList())
+            } catch (e: Exception) {
+                Log.w(TAG, "searchIn failed: ${e.message}")
+                emptyList()
+            }
+        }
+    }
 
     /**
-     * Forward geocoding: search for addresses/places matching the query. Rows only,
-     * for callers that don't care about the source.
-     *
-     * Answers from downloaded regions first (the cleanest dataset, present only when
-     * the user explicitly downloaded a region), then from tile-based geocoding, which
-     * searches every tile already cached on disk by prior reverse-geocoding. That
-     * covers everywhere the user has looked at the map, at no extra bandwidth.
-     *
-     * PRIVACY: geocoding is local BY DEFAULT, so the server never learns what the user
-     * is searching for. The one exception is the opt-in, premium-gated server-side
-     * geocoder ([SessionManager.getUseServerGeocoder], default false): with it on,
-     * the query text is sent to the hosted geocoder over a session-less request
-     * carrying no account identifier. Everything else on this path stays on-device.
+     * The well-known places [query] names, best first, by the town search's rule: the list of the best known
+     * (popularity 15,000 and up, 6 MB), downloaded on first use when [download], else searched once it is on the
+     * phone. The second list (10,000 to 14,999) is 20 MB: it downloads in the background after a town's search or
+     * a search that found nothing ([fetchLandmarksAfterMiss]).
+     * [nearly]: the places nearly called it, when none is called anything like it.
      */
-    suspend fun search(
+    suspend fun searchLandmarks(
         query: String,
-        limit: Int = 10,
-        focusLat: Double? = null,
-        focusLng: Double? = null,
-    ): List<GeocodingResult> = searchWithSource(query, limit, focusLat, focusLng).rows
+        limit: Int,
+        focusLat: Double?,
+        focusLng: Double?,
+        nearly: Boolean,
+        download: Boolean,
+    ): List<uniffi.pingolin_mobile.CityResult> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.length < 3) return@withContext emptyList()
+        try {
+            if (!landmarkList(1u, download)) return@withContext emptyList()
+            val options = uniffi.pingolin_mobile.CitySearchOptions(
+                focusLat = focusLat,
+                focusLng = focusLng,
+                homeCountry = java.util.Locale.getDefault().country,
+                languages = deviceLanguages(),
+                typing = true,
+                nearly = nearly,
+            )
+            cityIndex.searchLandmarks(q, limit.toUInt(), options)
+        } catch (e: Exception) {
+            Log.w(TAG, "landmark search failed: ${e.message}")
+            emptyList()
+        }
+    }
+
+    /** Downloads of the town search's lists that no search waits for. */
+    private val listLoads = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val secondLandmarksAsked = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** One download of each list of well-known places at a time: the SDK's ensureLandmarks has no guard of its own. */
+    private val landmarkLocks = mapOf(1.toUByte() to kotlinx.coroutines.sync.Mutex(), 2.toUByte() to kotlinx.coroutines.sync.Mutex())
+
+    /**
+     * Whether list [tier] of well-known places is open: opened from the phone when it is there, on any network (a list
+     * fetched on Wi-Fi is found on mobile data after the app starts again), else downloaded when [download].
+     */
+    private suspend fun landmarkList(tier: UByte, download: Boolean): Boolean {
+        if (cityIndex.isLandmarksLoaded(tier) || cityIndex.openLandmarks(tier)) return true
+        if (!download) return false
+        landmarkLocks.getValue(tier).withLock {
+            if (!cityIndex.isLandmarksLoaded(tier) && !cityIndex.openLandmarks(tier)) {
+                cityIndex.ensureLandmarks(tier, if (tier == 1.toUByte()) LANDMARKS_1_URL else LANDMARKS_2_URL)
+            }
+        }
+        return true
+    }
+
+    /**
+     * After a search that found nothing: both lists of well-known places, downloaded in the background, as the place
+     * may be one of them and the next search then finds it ([LandmarkListsWorker]: on an unmetered network, now or
+     * when the phone is next on one). Nothing when both are on the phone.
+     */
+    suspend fun fetchLandmarksAfterMiss() = withContext(Dispatchers.IO) {
+        if (!landmarkList(1u, false) || !landmarkList(2u, false)) LandmarkListsWorker.enqueue(context)
+    }
+
+    /**
+     * After a sign-out: forget what this account looked up. AuthRepository deletes the files; this lets go of what
+     * the running app still holds of them, the opened tiles, town and place lists, recent searches and region
+     * choices, so the next account to sign in starts from nothing, not from the previous one's areas.
+     */
+    fun resetForSignOut() {
+        compactNetworkCallback?.let { callback ->
+            runCatching { context.getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+        }
+        compactNetworkCallback = null
+        listLoads.coroutineContext.cancelChildren()
+        runCatching { LandmarkListsWorker.cancel(context) }
+        tileGeocoderHolder.reset()
+        cityIndexHolder.reset()
+        // A new folder for the next account, and the old ones gone: a download still running writes into the folder
+        // it started with, which nothing reads any more.
+        folders.edit().putString(KEY_FOLDER, "$FIRST_FOLDER-${java.util.UUID.randomUUID()}").commit()
+        sweepFolders()
+        synchronized(searchCache) { searchCache.clear() }
+        secondLandmarksAsked.set(false)
+        runCatching { prefs.edit().clear().commit() }
+        _preferences.value = null
+        _downloadProgress.value = null
+    }
+
+    /** Both lists of well-known places on the phone and open; false when one could not be had (the worker tries again). */
+    suspend fun downloadLandmarkLists(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            landmarkList(1u, true) && landmarkList(2u, true)
+        } catch (e: Exception) {
+            Log.w(TAG, "landmark lists not downloaded: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * The well-known places around a point that [words] names, best first (the town search's rule on the places' names,
+     * a name that only holds the first word too): what a town's search ranks its rows by after how well the words match,
+     * as other geocoders rank by a place's prominence. From the lists here; the first (6 MB) is fetched when [download]
+     * (an unmetered network), and the second (20 MB) then begins to download for the searches after this one.
+     */
+    suspend fun landmarksIn(words: String, lat: Double, lng: Double, download: Boolean): List<uniffi.pingolin_mobile.CityResult> =
+        withContext(Dispatchers.IO) {
+            val q = words.trim()
+            if (q.length < 3) return@withContext emptyList()
+            try {
+                landmarkList(1u, download)
+                if (!landmarkList(2u, false) && download && secondLandmarksAsked.compareAndSet(false, true)) {
+                    listLoads.launch {
+                        try {
+                            landmarkList(2u, true)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "landmarks 2 load failed: ${e.message}")
+                            secondLandmarksAsked.set(false)
+                        }
+                    }
+                }
+                val options = uniffi.pingolin_mobile.CitySearchOptions(
+                    focusLat = lat,
+                    focusLng = lng,
+                    homeCountry = java.util.Locale.getDefault().country,
+                    languages = deviceLanguages(),
+                    typing = false,
+                    nearly = false,
+                )
+                cityIndex.searchLandmarks(q, 100u, options)
+            } catch (e: Exception) {
+                Log.w(TAG, "landmarks near a town: ${e.message}")
+                emptyList()
+            }
+        }
 
     /**
      * Short-lived memo of recent searches.
@@ -213,7 +361,7 @@ class GeocodingRepository @Inject constructor(
      * camera jitter still hits), the fetch size, and whether the server path
      * was on. Flipping the toggle must not serve the other tier's answer.
      */
-    private class CachedSearch(val outcome: SearchOutcome, val atElapsedMs: Long)
+    private class CachedSearch(val rows: List<GeocodingResult>, val atElapsedMs: Long)
 
     private val searchCache = object : LinkedHashMap<String, CachedSearch>(
         /* initialCapacity = */ 16,
@@ -236,91 +384,37 @@ class GeocodingRepository @Inject constructor(
         return buildString {
             append(query.trim().lowercase()); append('|')
             append(limit); append('|')
-            append(coord(focusLat)); append(','); append(coord(focusLng)); append('|')
-            append(sessionManager.getUseServerGeocoder())
+            append(coord(focusLat)); append(','); append(coord(focusLng))
         }
     }
 
-    private fun cachedSearch(key: String): SearchOutcome? = synchronized(searchCache) {
+    private fun cachedSearch(key: String): List<GeocodingResult>? = synchronized(searchCache) {
         val hit = searchCache[key] ?: return null
         val ageMs = android.os.SystemClock.elapsedRealtime() - hit.atElapsedMs
         if (ageMs > SEARCH_CACHE_TTL_MS) {
             searchCache.remove(key)
             return null
         }
-        hit.outcome
+        hit.rows
     }
 
-    private fun putCachedSearch(key: String, outcome: SearchOutcome) = synchronized(searchCache) {
-        searchCache[key] = CachedSearch(outcome, android.os.SystemClock.elapsedRealtime())
+    private fun putCachedSearch(key: String, rows: List<GeocodingResult>) = synchronized(searchCache) {
+        searchCache[key] = CachedSearch(rows, android.os.SystemClock.elapsedRealtime())
         Unit
     }
 
-    suspend fun searchWithSource(
+    /**
+     * Forward geocoding: the addresses and places matching [query] in the tiles on this phone, which hold everywhere
+     * the map has been. Nothing leaves the phone: the server never learns what is searched for.
+     */
+    suspend fun search(
         query: String,
         limit: Int = 10,
         focusLat: Double? = null,
         focusLng: Double? = null,
-    ): SearchOutcome = withContext(Dispatchers.IO) {
+    ): List<GeocodingResult> = withContext(Dispatchers.IO) {
         val cacheKey = searchCacheKey(query, limit, focusLat, focusLng)
         cachedSearch(cacheKey)?.let { return@withContext it }
-
-        // Opt-in server path first: it answers in ~100 ms against a full
-        // planet index, where the local path may have to download a city's
-        // tiles to find anything. Any failure falls through to the tiles
-        // below, so this is strictly additive.
-        var serverConclusive = false
-        // Below the threshold the server is not consulted at all. One or two
-        // characters cannot identify a place, but they DO cost a network round
-        // trip and an anonymous credit each, and the debounce does not help a
-        // slow typist, who pauses after "i" and again after "in". The local
-        // tiles still answer, so short input is not dead, just free.
-        if (sessionManager.getUseServerGeocoder() && query.trim().length >= MIN_SERVER_QUERY_LEN) {
-            val serverHits = serverGeocoder.forward(query, limit, focusLat, focusLng)
-            when {
-                // COULD NOT answer (no credit, HTTP error, unreachable). This
-                // is the ONLY case that reaches the local data while the toggle
-                // is on, and it is failover, not a blend: the query has already
-                // left the device (or failed to), so answering from tiles costs
-                // no additional privacy and beats showing nothing.
-                serverHits == null ->
-                    Log.w(TAG, "search: server unavailable, falling back to tiles")
-
-                // ANSWERED. Its answer is the answer, including an empty one.
-                //
-                // The toggle selects a SOURCE, not a preference: on means the
-                // gateway's planet index decides, off means nothing leaves the
-                // device. Do NOT blend the two, since blending makes results depend on
-                // which tiles a device happens to have cached, so the same query
-                // on two phones in the same street returns different things, and
-                // it reintroduces cross-source duplicates (the same Walmart as
-                // "2225 Plaza Pkwy" and "2225 Plaza Parkway").
-                //
-                // Trusting the server outright is only safe while it answers
-                // focused queries from /v1/autocomplete. /v1/search cannot see
-                // the three In-N-Outs in Modesto at all, and a blend is what a
-                // gateway that weak would need to compensate for.
-                else -> {
-                    val shown = arrangeServedPlaces(
-                        serverHits.rows,
-                        serverHits.ordered,
-                        focusLat,
-                        focusLng,
-                        java.util.Locale.getDefault().country,
-                        query,
-                    ).take(limit)
-                    if (serverHits.rows.isEmpty()) {
-                        Log.w(TAG, "search: server found no matches (authoritative)")
-                    }
-                    return@withContext SearchOutcome(
-                        shown,
-                        fromServer = true,
-                        serverConclusive = true,
-                        serverOrdered = serverHits.ordered,
-                    ).also { putCachedSearch(cacheKey, it) }
-                }
-            }
-        }
 
         // Fold in tile cache hits. Pass the focus point: it makes the SDK order
         // each tile's rows by distance, so `limit` returns the NEAREST matches
@@ -343,14 +437,7 @@ class GeocodingRepository @Inject constructor(
             if (seen.add(key(r))) combined.add(r)
         }
 
-        // Local-only path: the server either was not consulted or could not
-        // answer. Ranking still applies. Region and tile rows are two sources
-        // and proximity should decide between them.
-        SearchOutcome(
-            combined.take(limit),
-            fromServer = false,
-            serverConclusive = serverConclusive,
-        ).also { putCachedSearch(cacheKey, it) }
+        combined.take(limit).also { putCachedSearch(cacheKey, it) }
     }
 
     /**
@@ -367,12 +454,21 @@ class GeocodingRepository @Inject constructor(
      * Returns an empty list if both tiers fail to load (offline first
      * launch). UI should fall back to local tile cache + the pick-on-map
      * affordance in that case.
+     *
+     * The rows are best first: how well a name of the town matches, against its
+     * size, its distance from the focus and the device's own country. The SDK
+     * orders them (`CityIndex.searchRanked`), as the web's search does; callers
+     * show them, and try them, in this order.
+     *
+     * [typing]: the last word may be unfinished. False for a town taken out of an
+     * address.
      */
     suspend fun searchCities(
         query: String,
         limit: Int = 10,
         focusLat: Double? = null,
         focusLng: Double? = null,
+        typing: Boolean = true,
     ): List<uniffi.pingolin_mobile.CityResult> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
@@ -389,39 +485,42 @@ class GeocodingRepository @Inject constructor(
         // ...but the country file must not be the ONLY thing consulted for a
         // query that names a city. Return early on any country-file hit and
         // "delhi" from a US device matches Delhi, CA, tier 1 never downloads,
-        // and Delhi, IN is unreachable. Likewise London, Dublin, Berlin.
+        // and Delhi, IN is unreachable; likewise London, Dublin, Berlin.
         // A 1-2 token query is city-shaped: pay the one-time tier-1 download
-        // and let the candidates compete on population (CityIndex.search ranks
-        // across every loaded tier). Address-shaped input (3+ tokens) keeps the
-        // cheap path, since it is peeled by buildSmartCandidates before it gets here.
+        // and let the candidates compete (CityIndex.searchRanked orders the rows
+        // of every loaded tier together). Address-shaped input (3+ tokens) keeps
+        // the cheap path: it is peeled by buildSmartCandidates before it gets
+        // here.
         val cityShaped = q.split(Regex("\\s+")).count { it.isNotEmpty() } <= 2
         if (cityShaped) ensureTier1Loaded()
 
-        // Over-fetch. CityIndex::search can only order by population, so it
-        // truncates on the one signal [rankCities] is about to overrule. Ask
-        // for `limit` and the nearby, smaller, same-country city the user
-        // actually meant is dropped before the ranker ever sees it. Same
-        // truncate-before-rank trap the address path over-fetches for.
-        val fetch = maxOf(limit * 5, MIN_CITY_FETCH)
-        fun hits(tier: String): List<uniffi.pingolin_mobile.CityResult> = try {
-            cityIndex.search(q, fetch.toUInt())
+        // A misspelling of another town only once no list still to be fetched can
+        // have one called it: Fellbach, in tier 1, is nearly Ferlach, in tier 2.
+        val options = uniffi.pingolin_mobile.CitySearchOptions(
+            focusLat = focusLat,
+            focusLng = focusLng,
+            homeCountry = country,
+            languages = deviceLanguages(),
+            typing = typing,
+            nearly = false,
+        )
+        fun hits(tier: String, nearly: Boolean = false): List<uniffi.pingolin_mobile.CityResult> = try {
+            cityIndex.searchRanked(q, limit.toUInt(), options.copy(nearly = nearly))
         } catch (e: Exception) {
             android.util.Log.w("GeocodingRepository", "CityIndex $tier search failed: ${e.message}")
             emptyList()
         }
-        fun ranked(rows: List<uniffi.pingolin_mobile.CityResult>) =
-            rankCities(rows, focusLat, focusLng, country).take(limit)
 
         // Short-circuit on any hit. For a city-shaped query tier 1 is loaded
         // by now, so these hits are ranked against the global index rather
         // than being the locale file's opinion alone. Tiers 2/3 stay
         // unfetched; they are the sub-5K-population long tail.
         val localeHits = hits("locale")
-        if (localeHits.isNotEmpty()) return@withContext ranked(localeHits)
+        if (localeHits.isNotEmpty()) return@withContext localeHits
 
         ensureTier1Loaded()
         val tier1Hits = hits("tier1")
-        if (tier1Hits.size >= limit) return@withContext ranked(tier1Hits)
+        if (tier1Hits.size >= limit) return@withContext tier1Hits
 
         // Only pay for tier 2 when tier 1 has nothing (or has space). This
         // is the bandwidth-saving payoff of the two-tier design. Most
@@ -429,14 +528,23 @@ class GeocodingRepository @Inject constructor(
         // download.
         ensureTier2Loaded()
         val withTier2 = hits("tier2")
-        if (withTier2.isNotEmpty()) return@withContext ranked(withTier2)
+        if (withTier2.isNotEmpty()) return@withContext withTier2
 
         // Tier 3: small unincorporated communities (≥500 pop). Lazy-
         // fetched only after tier 2 missed because the long tail
         // shouldn't cost every user bandwidth they'll never use.
         ensureTier3Loaded()
-        val withTier3 = hits("tier3")
-        if (withTier3.isNotEmpty()) ranked(withTier3) else ranked(tier1Hits)
+        val tier3Hits = hits("tier3")
+        if (tier3Hits.isNotEmpty()) return@withContext tier3Hits
+
+        // No town anywhere is called it: the ones nearly called it.
+        hits("nearly", nearly = true)
+    }
+
+    /** The languages the person uses, the first preferred: names of towns in these are their names. */
+    private fun deviceLanguages(): List<String> {
+        val locales = android.os.LocaleList.getDefault()
+        return (0 until locales.size()).map { locales[it].toLanguageTag() }
     }
 
     private suspend fun ensureTier1Loaded() = withContext(Dispatchers.IO) {
@@ -522,12 +630,90 @@ class GeocodingRepository @Inject constructor(
         }
 
     /**
+     * Download + load several tiles by manifest tile_id, each with its POI tile, four at a time in
+     * the SDK: a town's index tiles, a shard's tiles. Ids the manifest doesn't hold are soft misses,
+     * and a tile asked for elsewhere at the same moment is fetched once. Returns how many are loaded.
+     */
+    suspend fun ensureTilesLoadedByIds(tileIds: List<String>): Int =
+        withContext(Dispatchers.IO) {
+            try {
+                tileGeocoder.ensureTilesLoadedByIds(tileIds).toInt()
+            } catch (e: Exception) {
+                android.util.Log.w(
+                    "GeocodingRepository",
+                    "ensureTilesLoadedByIds(${tileIds.size}) failed: ${e.message}",
+                )
+                0
+            }
+        }
+
+    /**
+     * [ensureTilesLoadedByIds], downloading no part larger than [maxBytes]: the name index's cells for a search on a
+     * metered network, as [ensureTileForCoordsLoadedWithin] for the area on the map. How many are loaded.
+     */
+    suspend fun ensureTilesLoadedByIdsWithin(tileIds: List<String>, maxBytes: Long): Int =
+        withContext(Dispatchers.IO) {
+            try {
+                tileGeocoder.ensureTilesLoadedByIdsWithin(tileIds, maxBytes.coerceIn(0L, UInt.MAX_VALUE.toLong()).toUInt()).toInt()
+            } catch (e: Exception) {
+                Log.w(TAG, "ensureTilesLoadedByIdsWithin(${tileIds.size}) failed: ${e.message}")
+                0
+            }
+        }
+
+    /**
+     * The cells the worldwide name index names for [query], best first, at most [limit]: for a search that
+     * names no town and finds nothing on the map. The phone's region comes first for a postcode. Empty while
+     * the index is off (on in dev builds), could not be read, or holds none of it.
+     */
+    suspend fun nameIndexCells(query: String, focusLat: Double?, focusLng: Double?, limit: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val home = java.util.Locale.getDefault().country.takeIf { it.length == 2 }
+                tileGeocoder.nameIndexCells(query, focusLat, focusLng, home, limit.coerceAtLeast(0).toUInt())
+            } catch (e: Exception) {
+                // Neither the query nor the place in the log: Log.w survives release builds.
+                Log.w(TAG, "nameIndexCells failed: ${e.javaClass.simpleName}")
+                emptyList()
+            }
+        }
+
+    /**
+     * A postcode searched for alone ("94133", "SW1A 2AA"), placed from the loaded [cells]: the middle of the
+     * addresses that carry it, in the town most of them are in. Null when none of the cells holds it.
+     */
+    suspend fun postcodeArea(postcode: String, cells: List<String>): GeocodingResult? =
+        withContext(Dispatchers.IO) {
+            try {
+                tileGeocoder.postcodeArea(postcode, cells)
+            } catch (e: Exception) {
+                Log.w(TAG, "postcodeArea failed: ${e.javaClass.simpleName}")
+                null
+            }
+        }
+
+    /**
      * Download + load ONLY the single tile covering `(lat, lng)`, no
      * neighbors. Surgical primitive for defaulting a search scope to the
      * current city/viewport: one precision-4 tile (~760 km²) covers the
      * whole city. Returns true iff a tile was loaded. Callers gate this on
      * an unmetered connection. A dense-metro tile can be tens of MB.
      */
+    /**
+     * [ensureTileForCoordsLoaded], downloading no part (the area file, its places file) larger than [maxBytes]: the
+     * area on the map on a metered network. False, with nothing loaded, when the area part does not fit.
+     */
+    suspend fun ensureTileForCoordsLoadedWithin(lat: Double, lng: Double, maxBytes: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                tileGeocoder.ensureTileForCoordsLoadedWithin(lat, lng, maxBytes.coerceIn(0L, UInt.MAX_VALUE.toLong()).toUInt())
+            } catch (e: Exception) {
+                // No coordinates in the log: Log.w survives release builds.
+                Log.w(TAG, "ensureTileForCoordsLoadedWithin failed: ${e.message}")
+                false
+            }
+        }
+
     suspend fun ensureTileForCoordsLoaded(lat: Double, lng: Double): Boolean =
         withContext(Dispatchers.IO) {
             try {
@@ -569,40 +755,19 @@ class GeocodingRepository @Inject constructor(
      * The nearest street address to a point, what a POI needs to show a full
      * address when its own record carries no street.
      *
-     * NOT reverseGeocode(): an unrestricted reverse at a venue's coordinates
-     * answers with the venue itself, which has no street, so it can never
-     * supply the missing piece. The server path asks Pelias for the address
-     * layer specifically; the on-device tile geocoder already derives a street
-     * from the nearest address in the cell, so it is the natural fallback.
+     * The on-device tile geocoder derives a street from the nearest address in the cell.
      */
-    suspend fun nearestAddress(lat: Double, lng: Double): GeocodingResult? =
-        withContext(Dispatchers.IO) {
-            if (sessionManager.getUseServerGeocoder()) {
-                serverGeocoder.nearestAddress(lat, lng)?.let { return@withContext it }
-            }
-            reverseGeocode(lat, lng)
-        }
+    suspend fun nearestAddress(lat: Double, lng: Double): GeocodingResult? = reverseGeocode(lat, lng)
 
     /**
      * Reverse geocoding: the address for a coordinate. Answers from downloaded
      * regions first (local, no network, full coverage), then from
      * tile-based geocoding, which auto-downloads tiles on demand.
      *
-     * PRIVACY: local unless the opt-in server geocoder below is enabled; with it off,
-     * the server never learns which locations the user is looking up.
+     * PRIVACY: the server never learns which locations the user is looking up.
      */
     suspend fun reverseGeocode(lat: Double, lng: Double): GeocodingResult? = withContext(Dispatchers.IO) {
-        // Opt-in server-side path. Falls back silently to local geocoders
-        // on any failure (no subscription, server down, network error), so
-        // the user still gets an answer instead of an error.
-        if (sessionManager.getUseServerGeocoder()) {
-            val serverResult = serverGeocoder.reverse(lat, lng)
-            if (serverResult != null) {
-                return@withContext serverResult
-            }
-        }
-
-        // Fall back to tile-based geocoding (auto-downloads on demand)
+        // Tile-based geocoding (downloads tiles on demand)
         try {
             tileGeocoder.reverse(lat, lng)
         } catch (e: Exception) {
@@ -664,33 +829,17 @@ class GeocodingRepository @Inject constructor(
     }
 
     /**
-     * Check if LOCAL geocoding data is available. Tiles download on demand, so
+     * Check if geocoding data is available. Tiles download on demand, so
      * this is really "do we have a manifest yet".
-     *
-     * Callers deciding whether to attempt a lookup want [canGeocode] instead.
-     * This one answers a narrower question than its name suggests.
      */
     fun hasGeocodingData(): Boolean {
         return tileGeocoder.hasManifest()
     }
 
-    /**
-     * Can we resolve an address at all, by any route?
-     *
-     * Callers ask this, not [hasGeocodingData], which asks only about local
-     * tiles: with the server geocoder ON and no manifest yet,
-     * [reverseGeocode] answers from the server without touching local data.
-     * That is exactly the case the server geocoder exists for: a fresh
-     * install or login before the manifest lands, or someone who enabled it
-     * precisely to avoid carrying map data.
-     *
-     * It lives here rather than at the call sites because this class owns the
-     * dispatch; callers that each reason about geocoder availability on their
-     * own get it wrong the same way.
-     */
-    fun canGeocode(): Boolean {
-        return tileGeocoder.hasManifest() || sessionManager.getUseServerGeocoder()
-    }
+    /** Whether an address can be resolved: only from the data on this phone, so when its manifest is here. */
+    fun canGeocode(): Boolean = hasGeocodingData()
+
+
 
 
     /**
@@ -723,6 +872,7 @@ class GeocodingRepository @Inject constructor(
                 android.util.Log.i("GeocodingRepository", "Tile geocoder initialization attempt $attempt/$maxRetries...")
                 val result = tileGeocoder.fetchManifest()
                 android.util.Log.i("GeocodingRepository", "Tile manifest fetch returned: $result, hasManifest=${tileGeocoder.hasManifest()}")
+                followTownListsVersion()
                 return@withContext // Success, exit
             } catch (e: Exception) {
                 if (attempt == maxRetries) {
@@ -736,6 +886,18 @@ class GeocodingRepository @Inject constructor(
                     delayMs *= 2 // Exponential backoff
                 }
             }
+        }
+    }
+
+    /**
+     * Town lists published since the ones here were checked are asked about at their next search, not up to a week
+     * later: the manifest names the lists' version (the web fetches its lists again on it).
+     */
+    private fun followTownListsVersion() {
+        try {
+            cityIndex.followListsVersion(tileGeocoder.citiesVersion())
+        } catch (e: Exception) {
+            Log.w(TAG, "town lists version: ${e.message}")
         }
     }
 

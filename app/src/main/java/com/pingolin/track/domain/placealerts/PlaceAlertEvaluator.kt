@@ -256,7 +256,7 @@ class PlaceAlertEvaluator @Inject constructor(
                 // usable fix would be judged against a position we never believed.
                 // Filtering here (not inside reconcile) is what keeps the
                 // lastLocationAt watermark advancing only over points actually used.
-                val usable = points.filter { PlaceAlertRules.canResolve(geofence, it.accuracy) }
+                val usable = points.filter { PlaceAlertRules.canResolve(geofence, it.accuracy, it.zoneLocked == true) }
                 if (usable.size != points.size && userId == selfUserId) {
                     goneDark += placeId
                 }

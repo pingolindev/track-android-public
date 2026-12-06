@@ -103,7 +103,6 @@ open class SessionManager @Inject constructor(
         private const val KEY_LAST_HISTORY_SENT_AT = "last_history_sent_at"
         private const val KEY_LAST_SELF_KEY_REPUBLISH_AT = "last_self_key_republish_at"
         private const val KEY_UNUSABLE_SELF_KEY_COPY = "unusable_self_key_copy"
-        private const val KEY_USE_SERVER_GEOCODER = "use_server_geocoder"
         private const val KEY_FORCE_AUTH_NEXT_LAUNCH = "force_auth_next_launch"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DISTANCE_UNIT = "distance_unit"
@@ -275,6 +274,9 @@ open class SessionManager @Inject constructor(
         private const val KEY_REGISTRATION_PENDING = "registration_pending"
         private const val KEY_REGISTRATION_REJECTED = "registration_rejected"
         private const val KEY_REGISTRATION_REVIEW_READ = "registration_review_read"
+        private const val KEY_MINOR_STATE = "minor_state"
+        private const val KEY_MINOR_AGE_GROUP = "minor_age_group"
+        private const val KEY_MINOR_APPROVED_BY = "minor_approved_by"
         private const val KEY_GUARDIAN_HANDOVER_DATE = "guardian_handover_date"
 
         // Language/Time/Date format defaults
@@ -440,6 +442,41 @@ open class SessionManager @Inject constructor(
             .putBoolean(KEY_REGISTRATION_REVIEW_READ, true)
             .apply()
         if (pending || rejected) TrackingStop.all(context)
+    }
+
+    /**
+     * A child's account no parent has approved yet, as /auth/me last said (its `minor`, in any state but
+     * approved, one this app doesn't know included): Track's start shows the screen that asks for a parent,
+     * and nothing of Track's runs.
+     */
+    fun isAwaitingParent(): Boolean = ParentApproval.holdsBack(prefs.getString(KEY_MINOR_STATE, null))
+
+    /** This account's `minor` state as /auth/me last said it; null for an adult's account. */
+    fun getMinorState(): String? = prefs.getString(KEY_MINOR_STATE, null)
+
+    /** A child's account, approved or not, as /auth/me last said. */
+    fun isMinor(): Boolean = prefs.getString(KEY_MINOR_STATE, null) != null
+
+    /** The child's age group as /auth/me last said ("under_13", "13_15", "16_17"), or null. */
+    fun getMinorAgeGroup(): String? = prefs.getString(KEY_MINOR_AGE_GROUP, null)
+
+    /** Who approved this child's account, as /auth/me last said it, or null. */
+    fun getMinorApprovedBy(): String? = prefs.getString(KEY_MINOR_APPROVED_BY, null)
+
+    /** Held back, by an admin ([isRegistrationUnapproved]) or until a parent approves ([isAwaitingParent]): nothing of Track's runs. */
+    fun isHeldBack(): Boolean = isRegistrationUnapproved() || isAwaitingParent()
+
+    /**
+     * Keeps what /auth/me last said of this account's `minor` ([state] null: an adult). An account that awaits a
+     * parent stops as one an admin holds back does ([keepRegistrationReview]): a sign-out's stop, wiping nothing.
+     */
+    fun keepMinor(state: String?, ageGroup: String?, approvedBy: String?) {
+        val edit = prefs.edit()
+        for ((key, value) in listOf(KEY_MINOR_STATE to state, KEY_MINOR_AGE_GROUP to ageGroup, KEY_MINOR_APPROVED_BY to approvedBy)) {
+            if (value == null) edit.remove(key) else edit.putString(key, value)
+        }
+        edit.apply()
+        if (ParentApproval.holdsBack(state)) TrackingStop.all(context)
     }
 
     /**
@@ -1145,6 +1182,9 @@ open class SessionManager @Inject constructor(
             .remove(KEY_REGISTRATION_PENDING)
             .remove(KEY_REGISTRATION_REJECTED)
             .remove(KEY_REGISTRATION_REVIEW_READ)
+            .remove(KEY_MINOR_STATE)
+            .remove(KEY_MINOR_AGE_GROUP)
+            .remove(KEY_MINOR_APPROVED_BY)
             .remove(KEY_EMAIL)
             .remove(KEY_DISPLAY_NAME)
             .remove(KEY_PUBLIC_KEY)
@@ -1409,19 +1449,6 @@ open class SessionManager @Inject constructor(
         prefs.edit().apply {
             if (copy == null) remove(KEY_UNUSABLE_SELF_KEY_COPY) else putString(KEY_UNUSABLE_SELF_KEY_COPY, copy)
         }.apply()
-    }
-
-    // ===== Opt-in server-side geocoder =====
-    // Off by default; flipping it routes reverse-geocode through the server's
-    // /api/v1/geocode/* proxy (premium feature: credits are issued against the
-    // JWT and subscription, see GeocodeTokenManager). The on-device SQLite
-    // geocoder remains the fallback if the toggle is off or the server returns
-    // 4xx/5xx.
-
-    fun getUseServerGeocoder(): Boolean = prefs.getBoolean(KEY_USE_SERVER_GEOCODER, false)
-
-    fun setUseServerGeocoder(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_USE_SERVER_GEOCODER, enabled).apply()
     }
 
     /**
@@ -1820,10 +1847,10 @@ open class SessionManager @Inject constructor(
      * about what "should be tracking" means. An account an admin hasn't approved
      * yet, or turned down, isn't tracked: Track refuses its every call, so a
      * restart (the sharing-stop keep-alive's among them) would only bring back a
-     * 401 loop.
+     * 401 loop. Nor is a child's account no parent has approved ([isHeldBack]).
      */
     open fun shouldBeTracking(): Boolean =
-        isLoggedIn() && isTrackingEnabled() && !isTrackingPaused() && !isRegistrationUnapproved()
+        isLoggedIn() && isTrackingEnabled() && !isTrackingPaused() && !isHeldBack()
 
     /** Stamped on every accepted fix. */
     open fun recordLocationFix(atMs: Long = System.currentTimeMillis()) {

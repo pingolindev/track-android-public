@@ -466,6 +466,15 @@ class AlertHandlerTest {
                 "Someone joined a circle you are in. They can see its location history.",
             alertHandler.memberJoinedCopy(emptyMap()),
         )
+        // The row's own sentence for a newcomer shown the circle from when they joined.
+        assertEquals(
+            "Ana joined Family. They can see its locations from now on." to
+                "Ana joined a circle you are in. They can see its locations from now on.",
+            alertHandler.memberJoinedCopy(mapOf(
+                "user_name" to "Ana", "circle_name" to "Family",
+                "body" to "Someone joined a circle you are in. They can see its locations from now on.",
+            )),
+        )
     }
 
     @Test

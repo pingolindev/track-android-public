@@ -293,30 +293,6 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Verify email with token from deep link or manual entry.
-     */
-    fun verifyEmail(token: String) {
-        if (token.isBlank()) {
-            _uiState.value = AuthUiState.Error("Invalid verification token")
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.value = AuthUiState.Loading
-
-            authRepository.verifyEmail(token).fold(
-                onSuccess = {
-                    stopVerificationPolling()
-                    onEmailVerified()
-                },
-                onFailure = { e ->
-                    _uiState.value = AuthUiState.Error(e.plainText("Email verification failed"))
-                }
-            )
-        }
-    }
-
     override fun onCleared() {
         super.onCleared()
         clearPending2fa()

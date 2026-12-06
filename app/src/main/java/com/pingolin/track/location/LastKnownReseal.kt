@@ -61,6 +61,11 @@ class LastKnownReseal(
     /** How coarse a point taken now goes to the circle, in metres (LocationRepository.coarsenRadiusMetersFor). */
     private val coarsenRadiusNow: suspend (circleId: String) -> Double,
     private val now: () -> Long = System::currentTimeMillis,
+    /**
+     * Whether a recorded point may go under a new key: false while this phone doesn't have the account's
+     * privacy zones, or the point is in one (LocationRepository.mayResealAt).
+     */
+    private val mayResealAt: (lat: Double, lng: Double) -> Boolean = { _, _ -> true },
 ) {
     enum class Outcome { NOT_DUE, NO_MATCH, RESEALED, ADOPTED, REFUSED, FAILED }
 
@@ -111,6 +116,9 @@ class LastKnownReseal(
         // Never finer than the circle gets now: not tried, so a return to exact can still re-seal it. A
         // record that doesn't say how coarse it was sealed counts as exact.
         if ((record.coarsenRadiusMeters ?: 0.0) < coarsenRadiusNow(circleId)) return Outcome.NOT_DUE
+        // Nor a point in a privacy zone, put under a key members who joined since could open: one recorded before
+        // the zone was made is exact. Not tried either, so it can go once the zone is gone.
+        if (!mayResealAt(record.latitude, record.longitude)) return Outcome.NOT_DUE
 
         if (latest == null) {
             val read = api.getLatestLocationsAsServed(circleId)

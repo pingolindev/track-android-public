@@ -77,6 +77,9 @@ class SettingsViewModelTest {
     @MockK
     private lateinit var restoreRepository: com.pingolin.track.domain.backup.RestoreRepository
 
+    @MockK(relaxUnitFun = true)
+    private lateinit var circleRepository: com.pingolin.track.domain.repository.CircleRepository
+
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -92,6 +95,7 @@ class SettingsViewModelTest {
         viewModel = SettingsViewModel(
             authRepository, exportRepository, restoreRepository, tracksApi,
             sessionManager, premiumStatusRefresher, com.pingolin.track.testutil.quietPendingChanges(),
+            circleRepository,
         )
     }
 
@@ -217,6 +221,8 @@ class SettingsViewModelTest {
         assertTrue(state is SettingsUiState.DisplayNameUpdated)
         assertEquals("New Name", (state as SettingsUiState.DisplayNameUpdated).newName)
         verify { sessionManager.setDisplayName("New Name") }
+        // Members see only the sealed name: sealed again in every circle, at once.
+        coVerify { circleRepository.uploadEncryptedDisplayNames() }
     }
 
     @Test
@@ -276,6 +282,25 @@ class SettingsViewModelTest {
     // =============================================================================
     // SUBSCRIPTION TIER
     // =============================================================================
+
+    @Test
+    fun `fetchDisplayName - an account with no name has none here either, and only the account's name counts`() = runTest {
+        every { sessionManager.setDisplayName(any()) } just Runs
+        coEvery { tracksApi.getProfile() } returns Response.success(
+            ApiResponse(success = true, data = ProfileResponse(displayName = null, nameSource = "account"), error = null)
+        )
+        viewModel.fetchDisplayName()
+        advanceUntilIdle()
+        verify { sessionManager.setDisplayName(null) }
+
+        io.mockk.clearMocks(sessionManager, answers = false, recordedCalls = true)
+        coEvery { tracksApi.getProfile() } returns Response.success(
+            ApiResponse(success = true, data = ProfileResponse(displayName = null, nameSource = "unknown"), error = null)
+        )
+        viewModel.fetchDisplayName()
+        advanceUntilIdle()
+        verify(exactly = 0) { sessionManager.setDisplayName(any()) }
+    }
 
     @Test
     fun `fetchSubscriptionTier mirrors the refreshed tier into screen state`() = runTest {

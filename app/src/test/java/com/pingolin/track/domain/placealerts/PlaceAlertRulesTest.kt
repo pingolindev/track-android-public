@@ -601,6 +601,17 @@ class PlaceAlertRulesTest {
     }
 
     @Test
+    fun `canResolve lets a fix moved to a privacy zone's center resolve no ring of any size`() {
+        val small = geo(radius = 100)
+        val big = geo(radius = 25_000)
+        assertFalse(PlaceAlertRules.canResolve(big, 500.0, zoneLocked = true))
+        assertFalse(PlaceAlertRules.canResolve(small, 5.0, zoneLocked = true))
+        assertFalse(PlaceAlertRules.canResolve(small, null, zoneLocked = true))
+        assertTrue(PlaceAlertRules.canResolve(big, 500.0, zoneLocked = false))
+        assertTrue(PlaceAlertRules.canResolve(big, 500.0))
+    }
+
+    @Test
     fun `canResolve accepts a fix at or inside the radius`() {
         val g = geo(radius = 100)
         assertTrue(PlaceAlertRules.canResolve(g, 100.0))

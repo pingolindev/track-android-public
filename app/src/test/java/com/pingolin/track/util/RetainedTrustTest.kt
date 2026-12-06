@@ -126,6 +126,30 @@ class RetainedTrustTest {
         assertTrue(verifiedAt("alice") == 0L)
     }
 
+    @Test
+    fun `whose photo an account hides is kept across its own sign-out, dropped for another account and forgotten with it`() {
+        val originalHides = HiddenPhotoStore.prefsFor
+        HiddenPhotoStore.prefsFor = { it.getSharedPreferences("hides-test", Context.MODE_PRIVATE) }
+        try {
+            val trust = trust()
+            fun hidden(owner: String) = HiddenPhotoStore.hidden(context, owner)
+            HiddenPhotoStore.setHidden(context, "alice", "bob", hide = true, nowMs = 1_000L)
+
+            trust.onSignOut("alice")
+            trust.onSignIn("alice", "alice@x.test")
+            assertEquals(setOf("bob"), hidden("alice"))
+
+            trust.onSignIn("mallory", "mallory@x.test")
+            assertEquals(emptySet<String>(), hidden("alice"))
+
+            HiddenPhotoStore.setHidden(context, "mallory", "bob", hide = true, nowMs = 1_000L)
+            trust.forget("mallory")
+            assertEquals(emptySet<String>(), hidden("mallory"))
+        } finally {
+            HiddenPhotoStore.prefsFor = originalHides
+        }
+    }
+
     // ---- member pins (SDK export/import) -----------------------------------------
 
     @Test

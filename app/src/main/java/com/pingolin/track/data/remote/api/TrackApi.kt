@@ -113,18 +113,20 @@ interface TrackApi {
     @POST("api/v1/circles")
     suspend fun createCircle(@Body request: CreateCircleRequest): Response<ApiResponse<CircleResponse>>
 
+    /** [sealAlone] = 1: copies that are an X-Wing seal alone come too (post-quantum). */
     @GET("api/v1/circles")
-    suspend fun getCircles(): Response<ApiResponse<PaginatedResponse<CircleResponse>>>
+    suspend fun getCircles(@Query("seal_alone") sealAlone: Int? = null): Response<ApiResponse<PaginatedResponse<CircleResponse>>>
 
     @GET("api/v1/circles")
     suspend fun getCirclesPaginated(
         @Query("cursor") cursor: String? = null,
-        @Query("limit") limit: Int = 20
+        @Query("limit") limit: Int = 20,
+        @Query("seal_alone") sealAlone: Int? = null,
     ): Response<ApiResponse<PaginatedResponse<CircleResponse>>>
 
-    /** Fetch all circle keys for oblivious key distribution */
+    /** Fetch all circle keys for oblivious key distribution; [sealAlone] as for the list. */
     @GET("api/v1/circles/keys")
-    suspend fun getCircleKeys(): Response<ApiResponse<List<CircleKeyBundleResponse>>>
+    suspend fun getCircleKeys(@Query("seal_alone") sealAlone: Int? = null): Response<ApiResponse<List<CircleKeyBundleResponse>>>
 
     @GET("api/v1/circles/{id}")
     suspend fun getCircle(@Path("id") id: String): Response<ApiResponse<CircleResponse>>
@@ -236,8 +238,28 @@ interface TrackApi {
     @POST("api/v1/invites/unblock")
     suspend fun unblockPerson(@Body request: BlockPersonRequest): Response<ApiResponse<Unit>>
 
+    /**
+     * The Block beside Decline and Join: whoever sent invitation [inviteId] goes on Blocked
+     * people. The invitation goes, and they are not told.
+     */
+    @POST("api/v1/invites/{id}/block")
+    suspend fun blockInviter(@Path("id") inviteId: String): Response<ApiResponse<Unit>>
+
+    // ===== Reports =====
+
+    @POST("api/v1/reports")
+    suspend fun createReport(@Body request: CreateReportRequest): Response<ApiResponse<CreateReportResponse>>
+
+    /** Leave; `eraseLocations` true also deletes this account's locations in the circle (sent only when asked). */
     @DELETE("api/v1/circles/{id}/leave")
-    suspend fun leaveCircle(@Path("id") circleId: String): Response<ApiResponse<Unit>>
+    suspend fun leaveCircle(
+        @Path("id") circleId: String,
+        @Query("erase_locations") eraseLocations: Boolean? = null,
+    ): Response<ApiResponse<Unit>>
+
+    /** Deletes this account's own locations in one circle (legal review M-P8): 200, 429 past 20 an hour, 404 not a member. */
+    @DELETE("api/v1/users/me/circles/{id}/locations")
+    suspend fun eraseMyLocations(@Path("id") circleId: String): Response<ApiResponse<com.pingolin.track.data.remote.dto.LocationErasureResponse>>
 
     @POST("api/v1/circles/{id}/transfer-ownership")
     suspend fun transferOwnership(
@@ -317,6 +339,16 @@ interface TrackApi {
     @GET("api/v1/circles/{id}/member-public-keys")
     suspend fun getMemberPublicKeys(@Path("id") circleId: String): Response<ApiResponse<List<MemberPublicKeyResponse>>>
 
+    /**
+     * [getMemberPublicKeys] with each member's ML-DSA key and account statement (post-quantum
+     * signatures): about 10 KB of hex a member, asked for by MlDsaPinPass only.
+     */
+    @GET("api/v1/circles/{id}/member-public-keys")
+    suspend fun getMemberPublicKeysWithMldsa(
+        @Path("id") circleId: String,
+        @Query("include_mldsa") includeMldsa: Int = 1,
+    ): Response<ApiResponse<List<MemberPublicKeyResponse>>>
+
     @GET("api/v1/circles/{id}/members")
     suspend fun getCircleMembers(
         @Path("id") circleId: String,
@@ -390,6 +422,39 @@ interface TrackApi {
         @Path("circleId") circleId: String,
         @Body request: @JvmSuppressWildcards Map<String, Any>
     ): Response<ApiResponse<Unit>>
+
+    // ===== Profile pictures (E2EE) =====
+    //
+    // Ciphertext only: a picture has its own key, wrapped for its owner and for each of the owner's
+    // circles (domain/repository/AvatarRepository.kt).
+
+    /** Replaces any earlier picture. At most 50 shares; the rest go with [putAvatarShare]. */
+    @PUT("api/v1/avatar")
+    suspend fun putAvatar(@Body request: PutAvatarRequest): Response<ApiResponse<Unit>>
+
+    @DELETE("api/v1/avatar")
+    suspend fun deleteAvatar(): Response<ApiResponse<Unit>>
+
+    /** This account's own picture and the circles it is shared with; 404 when there is none. */
+    @GET("api/v1/avatar")
+    suspend fun getOwnAvatar(): Response<ApiResponse<OwnAvatarResponse>>
+
+    /** 409 `avatar_share_stale` when a share under a newer version stands. */
+    @PUT("api/v1/circles/{id}/avatar-share")
+    suspend fun putAvatarShare(
+        @Path("id") circleId: String,
+        @Body request: PutAvatarShareRequest
+    ): Response<ApiResponse<Unit>>
+
+    /** Every member's current share in the circle. */
+    @GET("api/v1/circles/{id}/avatars")
+    suspend fun getCircleAvatars(@Path("id") circleId: String): Response<ApiResponse<List<CircleAvatarResponse>>>
+
+    @GET("api/v1/circles/{id}/members/{userId}/avatar")
+    suspend fun getMemberAvatar(
+        @Path("id") circleId: String,
+        @Path("userId") userId: String
+    ): Response<ApiResponse<AvatarBlobResponse>>
 
     // ===== Session Keys =====
 
@@ -693,9 +758,22 @@ interface TrackApi {
         @Path("circleId") circleId: String
     ): Response<ApiResponse<List<BoundaryStateResponse>>>
 
+    // ===== Privacy zones (sealed with the personal key, synced between the account's devices) =====
+    @GET("api/v1/users/me/privacy-zones")
+    suspend fun getPrivacyZones(): Response<ApiResponse<com.pingolin.track.data.remote.dto.PrivacyZonesBlob?>>
+
+    /** Replaces the sealed list only while the stored revision is [SavePrivacyZonesRequest.expectedRevision]: 409 otherwise. */
+    @PUT("api/v1/users/me/privacy-zones")
+    suspend fun savePrivacyZones(
+        @Body request: com.pingolin.track.data.remote.dto.SavePrivacyZonesRequest,
+    ): Response<ApiResponse<com.pingolin.track.data.remote.dto.SavedPrivacyZones>>
+
     // ===== Self Key (Personal Tracking) =====
     @GET("api/v1/users/me/self-key")
-    suspend fun getSelfKey(): Response<ApiResponse<CircleKeyBundleResponse?>>
+    suspend fun getSelfKey(
+        /** 1: a personal copy that is an X-Wing seal alone comes too (post-quantum). */
+        @Query("seal_alone") sealAlone: Int? = null,
+    ): Response<ApiResponse<CircleKeyBundleResponse?>>
 
     /**
      * This device cannot use the personal copy it was served (the SDK's adoption check said
@@ -707,6 +785,23 @@ interface TrackApi {
     suspend fun reportSelfKeyUnreadable(
         @Body request: com.pingolin.track.data.remote.dto.SelfKeyUnreadableRequest,
     ): Response<ApiResponse<com.pingolin.track.data.remote.dto.SelfKeyUnreadableResponse>>
+
+    /** The account's retired personal copies, newest first; `seal_alone=1`: those that are a seal alone too. */
+    @GET("api/v1/users/me/self-key/retired")
+    suspend fun listRetiredSelfKeys(
+        @Query("seal_alone") sealAlone: Int? = null,
+    ): Response<ApiResponse<List<CircleKeyBundleResponse>>>
+
+    /**
+     * Drop the classical wrap of one of this account's personal copies, the stored one
+     * or a retired one, named by the wrap's sha256; a copy without a seal takes the one
+     * sent. 409 `key_seals_alone_not_read` while not every session of the account reads
+     * seals alone.
+     */
+    @POST("api/v1/users/me/self-key/seal-alone")
+    suspend fun sealPersonalCopyAlone(
+        @Body request: com.pingolin.track.data.remote.dto.PersonalCopySealAloneRequest,
+    ): Response<ApiResponse<com.pingolin.track.data.remote.dto.PersonalCopySealAloneResponse>>
 
     /**
      * The account's record names another pseudonym (or none) than the key the stored copy
@@ -840,6 +935,8 @@ interface TrackApi {
         @Query("include_blocked_people") includeBlockedPeople: Boolean? = null,
         @Query("cursor_blocked_person_created_at_ms") cursorBlockedPersonCreatedAtMs: Long? = null,
         @Query("cursor_blocked_person_id") cursorBlockedPersonId: String? = null,
+        // Format 1.10, this account's own photo. Served only when asked for, too.
+        @Query("include_avatar") includeAvatar: Boolean? = null,
         @Query("cursor_invite_created_at_ms") cursorInviteCreatedAtMs: Long? = null,
         @Query("cursor_invite_id") cursorInviteId: String? = null,
         @Query("cursor_alert_event_triggered_at_ms") cursorAlertEventTriggeredAtMs: Long? = null,
@@ -1075,64 +1172,5 @@ interface TrackApi {
 
     @PUT("api/v1/notifications/preferences")
     suspend fun updateNotificationPreferences(@Body prefs: @JvmSuppressWildcards Map<String, Any>): Response<ApiResponse<Unit>>
-
-    // ---- Privacy-preserving geocode tokens (Privacy-Pass-style VOPRF) --------
-    // Splits identity from location: mint anonymous single-use credits while
-    // authenticated (issuance), then spend one per reverse-geocode on a
-    // session-less endpoint that carries no identity. See GeocodeTokenManager.
-
-    /**
-     * Public: fetch + pin the current VOPRF public key + key_id so the client
-     * can verify issuance DLEQ proofs and detect rotation. Flat JSON (not
-     * ApiResponse-wrapped). 503 if the token flow is unconfigured.
-     *
-     * ANONYMOUS: the pinned key is the same public value every user sees, so this
-     * fetch must carry NO identity. The `X-Pingolin-Anon` header tells AppModule's
-     * auth interceptor to send no Authorization, otherwise the bearer would link
-     * this device to the subsequent session-less redemptions it pins the key for.
-     */
-    @Headers("X-Pingolin-Anon: 1")
-    @GET("api/v1/geocode/token-key")
-    suspend fun geocodeTokenKey(): Response<GeocodeTokenKeyResponse>
-
-    /**
-     * Authenticated + premium-gated: BlindEvaluate a batch of client-blinded
-     * elements into anonymous single-use credits (with DLEQ proofs). 402 without
-     * a subscription, 429 over the issuance rate limit, 503 if unconfigured.
-     */
-    @POST("api/v1/geocode/tokens")
-    suspend fun geocodeIssueTokens(
-        @Body request: GeocodeIssueRequest
-    ): Response<ApiResponse<GeocodeIssueResponse>>
-
-    /**
-     * SESSION-LESS redemption: spend one credit to reverse-geocode. The
-     * `X-Pingolin-Anon` header tells AppModule's auth interceptor to send NO
-     * Authorization, this request must carry no identity. Returns the raw
-     * Pelias GeoJSON FeatureCollection.
-     */
-    @Headers("X-Pingolin-Anon: 1")
-    @POST("api/v1/geocode/reverse")
-    suspend fun geocodeRedeemReverse(
-        @Body request: GeocodeRedeemRequest
-    ): Response<okhttp3.ResponseBody>
-
-    /**
-     * SESSION-LESS redemption: spend one credit to run a forward/text search.
-     * Same no-identity contract as [geocodeRedeemReverse], the `X-Pingolin-Anon`
-     * header suppresses the Authorization header, so the request carries the
-     * search string but nothing that ties it to an account. Returns the raw
-     * Pelias GeoJSON FeatureCollection.
-     *
-     * [language] is ONE language code ("de"), or null to send no header at all:
-     * see [com.pingolin.track.data.remote.ServerGeocoder.anonymousLanguage] for
-     * what it is for and why it is no more than that.
-     */
-    @Headers("X-Pingolin-Anon: 1")
-    @POST("api/v1/geocode/search")
-    suspend fun geocodeRedeemSearch(
-        @Header("Accept-Language") language: String?,
-        @Body request: GeocodeSearchRequest
-    ): Response<okhttp3.ResponseBody>
 
 }

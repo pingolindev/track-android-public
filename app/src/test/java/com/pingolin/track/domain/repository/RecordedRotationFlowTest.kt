@@ -101,7 +101,7 @@ class RecordedRotationFlowTest {
                     memberKeys = included.map { MemberKeyRotationEntry(it, MemberKeyBundle(EncryptedData("n-$it", "c-$it"), "e-$it", "s-$it")) },
                     keyChainLink = KeyChainLinkData(4, 3, "ek", "nk"),
                 ),
-                SignedRefreshRecord("record-hex", "record-sig"),
+                SignedRefreshRecord("record-hex", "record-sig", "record-half"),
             )
         }
         coEvery { h.tracksApi.refreshRecords(any()) } returns
@@ -128,7 +128,7 @@ class RecordedRotationFlowTest {
             entries,
         )
         with(sent.captured) {
-            assertEquals(RefreshRecordPayload("record-hex", "record-sig"), refreshRecord)
+            assertEquals(RefreshRecordPayload("record-hex", "record-sig", "record-half"), refreshRecord)
             assertEquals("the version the record moves from", 3, expectedKeyVersion)
             assertEquals(listOf("me", "alice"), memberKeys.map { it.userId })
             assertEquals(setOf("bob", "carol"), pendingMembers.orEmpty().toSet())
@@ -145,7 +145,7 @@ class RecordedRotationFlowTest {
         h.heldKeyVersion = 4 // the list still says v3; this device holds v4, and its record goes to v5
         every { h.cryptoManager.prepareRecordedRotation("c-1", "me", any(), any(), any(), any(), any()) } returns RecordedRotationBundle(
             KeyRotationBundle(5, EncryptedData("nn", "cc"), emptyList(), KeyChainLinkData(5, 4, "ek", "nk")),
-            SignedRefreshRecord("record-hex", "record-sig"),
+            SignedRefreshRecord("record-hex", "record-sig", "record-half"),
         )
         val sent = h.rotationAccepted()
 
@@ -177,7 +177,7 @@ class RecordedRotationFlowTest {
             ),
             entries,
         )
-        assertEquals(RefreshRecordPayload("record-hex", "record-sig"), sent.captured.refreshRecord)
+        assertEquals(RefreshRecordPayload("record-hex", "record-sig", "record-half"), sent.captured.refreshRecord)
         assertEquals(listOf("carol"), sent.captured.pendingMembers)
     }
 
@@ -259,7 +259,7 @@ class RecordedRotationFlowTest {
         with(sent.captured) {
             assertEquals("bob", ejectUserId)
             assertEquals(4, newKeyVersion)
-            assertEquals(RefreshRecordPayload("record-hex", "record-sig"), refreshRecord)
+            assertEquals(RefreshRecordPayload("record-hex", "record-sig", "record-half"), refreshRecord)
             assertEquals(listOf("me", "alice"), memberWraps.map { it.userId })
             assertEquals("never the member removed", listOf("carol"), pendingMembers)
             assertEquals(mapOf("from_version" to 4, "to_version" to 3, "encrypted_key" to "ek", "nonce" to "nk"), keyChainLink)
@@ -277,7 +277,7 @@ class RecordedRotationFlowTest {
         val (kind, entries) = built.single()
         assertEquals(RefreshRecordKind.TRANSITION, kind)
         assertEquals(listOf("me", "alice", "carol"), entries.map { it.userId })
-        assertEquals(RefreshRecordPayload("record-hex", "record-sig"), sent.captured.refreshRecord)
+        assertEquals(RefreshRecordPayload("record-hex", "record-sig", "record-half"), sent.captured.refreshRecord)
         assertEquals(listOf("carol"), sent.captured.pendingMembers)
     }
 
@@ -345,7 +345,7 @@ class RecordedRotationFlowTest {
                     memberKeys = included.map { MemberKeyRotationEntry(it, MemberKeyBundle(EncryptedData("n-$it", "c-$it"), "e-$it", "s-$it")) },
                     keyChainLink = KeyChainLinkData(5, 3, "ek", "nk"),
                 ),
-                SignedRefreshRecord("record-hex", "record-sig"),
+                SignedRefreshRecord("record-hex", "record-sig", "record-half"),
             )
         }
     }
@@ -441,7 +441,7 @@ class RecordedRotationFlowTest {
         advanceUntilIdle()
 
         assertEquals(listOf(CircleRole.OWNER, null), built.map { (_, entries) -> entries.single { it.userId == "me" }.role })
-        assertEquals(RefreshRecordPayload("record-hex", "record-sig"), sent.captured.refreshRecord)
+        assertEquals(RefreshRecordPayload("record-hex", "record-sig", "record-half"), sent.captured.refreshRecord)
     }
 
     @Test
@@ -936,7 +936,7 @@ class RecordedRotationFlowTest {
         advanceUntilIdle()
 
         assertEquals(RefreshRecordKind.REPAIR, built.single().first)
-        assertEquals(RefreshRecordPayload("record-hex", "record-sig"), sent.captured.refreshRecord)
+        assertEquals(RefreshRecordPayload("record-hex", "record-sig", "record-half"), sent.captured.refreshRecord)
         assertEquals(setOf(3), h.repairBudget.repaired("c-1"))
         assertFalse("once per rejected version", h.repository.rotationDue(h.circle))
     }
@@ -979,7 +979,7 @@ class RecordedRotationFlowTest {
                     memberKeys = included.map { MemberKeyRotationEntry(it, MemberKeyBundle(EncryptedData("n-$it", "c-$it"), "e-$it", "s-$it")) },
                     keyChainLink = KeyChainLinkData(4, 3, "ek", "nk"),
                 ),
-                SignedRefreshRecord("record-hex", "record-sig"),
+                SignedRefreshRecord("record-hex", "record-sig", "record-half"),
             )
         }
     }

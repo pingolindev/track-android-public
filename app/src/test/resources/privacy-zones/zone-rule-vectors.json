@@ -1,0 +1,799 @@
+{
+  "format": 1,
+  "earth_radius_m": 6371008.8,
+  "singles": [
+    {
+      "name": "outside every zone",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.52,
+        "lng": 13.4183017,
+        "accuracy_m": 8.0
+      },
+      "expect": null
+    },
+    {
+      "name": "inside Home, near its centre",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.518651,
+        "lng": 13.4067736,
+        "accuracy_m": 6.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 500.0
+      }
+    },
+    {
+      "name": "inside Home, 10 m inside its edge",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.52,
+        "lng": 13.397758,
+        "accuracy_m": 12.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 500.0
+      }
+    },
+    {
+      "name": "10 m outside Home, no lock before",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.52,
+        "lng": 13.3974624,
+        "accuracy_m": 12.0
+      },
+      "expect": null
+    },
+    {
+      "name": "in Home only: accuracy above the radius is kept",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.5182014,
+        "lng": 13.405,
+        "accuracy_m": 650.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 650.0
+      }
+    },
+    {
+      "name": "in Home only: no accuracy gives the radius",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.5182014,
+        "lng": 13.4051478,
+        "accuracy_m": null
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 500.0
+      }
+    },
+    {
+      "name": "inside Inner and Home: the smaller wins",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.5211799,
+        "lng": 13.405,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000003",
+        "lat": 52.521,
+        "lng": 13.405,
+        "accuracy_m": 200.0
+      }
+    },
+    {
+      "name": "inside Inner and Twin, same size: the lower id wins",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000000",
+          "name": "Twin",
+          "lat": 52.521,
+          "lng": 13.4055,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.521,
+        "lng": 13.4052513,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000000",
+        "lat": 52.521,
+        "lng": 13.4055,
+        "accuracy_m": 200.0
+      }
+    },
+    {
+      "name": "stateless, 30 m outside Home: not locked",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.5247664,
+        "lng": 13.405,
+        "accuracy_m": 5.0
+      },
+      "expect": null
+    },
+    {
+      "name": "locked to Home before, 30 m outside: still Home",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000001",
+      "fix": {
+        "lat": 52.5152336,
+        "lng": 13.405,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 500.0
+      }
+    },
+    {
+      "name": "locked to Home before, 60 m outside: free",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000001",
+      "fix": {
+        "lat": 52.5149638,
+        "lng": 13.405,
+        "accuracy_m": 5.0
+      },
+      "expect": null
+    },
+    {
+      "name": "locked to a zone no longer listed: chosen again",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-0000000000ff",
+      "fix": {
+        "lat": 52.5304497,
+        "lng": 13.38,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000002",
+        "lat": 52.53,
+        "lng": 13.38,
+        "accuracy_m": 200.0
+      }
+    },
+    {
+      "name": "locked to Home, now inside Inner too: stays Home",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000001",
+      "fix": {
+        "lat": 52.521,
+        "lng": 13.405,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 500.0
+      }
+    },
+    {
+      "name": "Office, 200 m: margin is 50 m, 40 m outside still locked",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000002",
+      "fix": {
+        "lat": 52.53,
+        "lng": 13.3835479,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000002",
+        "lat": 52.53,
+        "lng": 13.38,
+        "accuracy_m": 200.0
+      }
+    },
+    {
+      "name": "Office, 200 m: 60 m outside free",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000002",
+      "fix": {
+        "lat": 52.53,
+        "lng": 13.3838436,
+        "accuracy_m": 5.0
+      },
+      "expect": null
+    },
+    {
+      "name": "no zones",
+      "zones": [],
+      "locked_before": null,
+      "fix": {
+        "lat": 52.52,
+        "lng": 13.405,
+        "accuracy_m": 5.0
+      },
+      "expect": null
+    },
+    {
+      "name": "a 5 km zone: margin 500 m, 450 m outside still locked",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000009",
+          "name": "Big",
+          "lat": 52.5,
+          "lng": 13.3,
+          "radius_m": 5000
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000009",
+      "fix": {
+        "lat": 52.549013,
+        "lng": 13.3,
+        "accuracy_m": 5.0
+      },
+      "expect": {
+        "zone_id": "0f1e2d3c-0000-4000-8000-000000000009",
+        "lat": 52.5,
+        "lng": 13.3,
+        "accuracy_m": 5000.0
+      }
+    },
+    {
+      "name": "a 5 km zone: 550 m outside free",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000009",
+          "name": "Big",
+          "lat": 52.5,
+          "lng": 13.3,
+          "radius_m": 5000
+        }
+      ],
+      "locked_before": "0f1e2d3c-0000-4000-8000-000000000009",
+      "fix": {
+        "lat": 52.5499123,
+        "lng": 13.3,
+        "accuracy_m": 5.0
+      },
+      "expect": null
+    }
+  ],
+  "walks": [
+    {
+      "name": "walking home and out again",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "steps": [
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4168237,
+            "accuracy_m": 10.0
+          },
+          "expect": null
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4126854,
+            "accuracy_m": 10.0
+          },
+          "expect": null
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4120942,
+            "accuracy_m": 10.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.406478,
+            "accuracy_m": 10.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4126854,
+            "accuracy_m": 10.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4130549,
+            "accuracy_m": 10.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4132766,
+            "accuracy_m": 10.0
+          },
+          "expect": null
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.4126854,
+            "accuracy_m": 10.0
+          },
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "from Home into Inner and back",
+      "zones": [
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000001",
+          "name": "Home",
+          "lat": 52.52,
+          "lng": 13.405,
+          "radius_m": 500
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000002",
+          "name": "",
+          "lat": 52.53,
+          "lng": 13.38,
+          "radius_m": 200
+        },
+        {
+          "id": "0f1e2d3c-0000-4000-8000-000000000003",
+          "name": "Inner",
+          "lat": 52.521,
+          "lng": 13.405,
+          "radius_m": 200
+        }
+      ],
+      "steps": [
+        {
+          "fix": {
+            "lat": 52.5182014,
+            "lng": 13.405,
+            "accuracy_m": 5.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.521,
+            "lng": 13.405,
+            "accuracy_m": 5.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.5218993,
+            "lng": 13.405,
+            "accuracy_m": 5.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        },
+        {
+          "fix": {
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 5.0
+          },
+          "expect": {
+            "zone_id": "0f1e2d3c-0000-4000-8000-000000000001",
+            "lat": 52.52,
+            "lng": 13.405,
+            "accuracy_m": 500.0
+          }
+        }
+      ]
+    }
+  ]
+}

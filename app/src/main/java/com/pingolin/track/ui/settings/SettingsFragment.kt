@@ -28,6 +28,7 @@ import android.widget.CompoundButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.appcompat.app.AlertDialog
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -44,9 +45,15 @@ import com.pingolin.track.BuildConfig
 import com.pingolin.track.R
 import com.pingolin.track.TrackApplication
 import com.pingolin.track.databinding.FragmentSettingsBinding
+import com.pingolin.track.domain.repository.AvatarRepository
+import com.pingolin.track.domain.repository.OwnName
 import com.pingolin.track.domain.repository.deletionNotice
 import com.pingolin.track.ui.auth.AuthActivity
 import com.pingolin.track.ui.main.MainViewModel
+import com.pingolin.track.ui.photo.MemberPicture
+import com.pingolin.track.ui.photo.OwnPhotoViewModel
+import com.pingolin.track.ui.photo.initialsOf
+import com.pingolin.track.ui.photo.showPhotoProblem
 import com.pingolin.track.util.AccountRecovery
 import com.pingolin.track.util.BatteryOptimizationHelper
 import com.pingolin.track.util.BiometricAuthManager
@@ -60,6 +67,7 @@ import com.pingolin.track.util.plainText
 import com.pingolin.track.util.showDestructive
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -73,6 +81,7 @@ class SettingsFragment : Fragment() {
     private val viewModel: SettingsViewModel by viewModels()
     private val mainViewModel: MainViewModel by activityViewModels()
     private val geocodingViewModel: GeocodingViewModel by viewModels()
+    private val ownPhoto: OwnPhotoViewModel by activityViewModels()
 
     @Inject
     lateinit var sessionManager: SessionManager
@@ -108,6 +117,10 @@ class SettingsFragment : Fragment() {
 
     @Inject
     lateinit var locationRepository: com.pingolin.track.domain.repository.LocationRepository
+
+    /** A child's account's "I'm 18 now" (bindParentRows). */
+    @Inject
+    lateinit var authRepository: com.pingolin.track.domain.repository.AuthRepository
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -167,6 +180,7 @@ class SettingsFragment : Fragment() {
         }
 
         setupDisplayName()
+        setupOwnPhoto()
         setupThemeSelection()
         setupAppLock()
         sessionManager.migrateTrackingModel()
@@ -185,6 +199,11 @@ class SettingsFragment : Fragment() {
             findNavController().navigate(R.id.action_settings_to_devices)
         }
 
+        bindParentRows()
+
+        binding.btnPrivacyZones.setOnClickListener {
+            findNavController().navigate(R.id.action_settings_to_privacy_zones)
+        }
         binding.btnBlockedPeople.setOnClickListener {
             findNavController().navigate(R.id.action_settings_to_blocked_people)
         }
@@ -195,7 +214,6 @@ class SettingsFragment : Fragment() {
         binding.btnNotificationCategories.setOnClickListener { showNotificationCategoriesDialog() }
         binding.btnNotificationDetail.setOnClickListener { showNotificationDetailDialog() }
 
-        setupGeocoding()
         setupCrashReporting()
 
         binding.btnLogout.setOnClickListener {
@@ -239,6 +257,7 @@ class SettingsFragment : Fragment() {
 
         // The pages the iPhone's purchase sheet and policy link to.
         binding.cardPrivacyPolicy.setOnClickListener { openUrl(PRIVACY_POLICY_URL) }
+        binding.cardUsPrivacyNotice.setOnClickListener { openUrl(US_PRIVACY_NOTICE_URL) }
         binding.cardTermsOfService.setOnClickListener { openUrl(TERMS_URL) }
 
         binding.cardTrackingDiagnostics.setOnClickListener {
@@ -384,6 +403,44 @@ class SettingsFragment : Fragment() {
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
+    }
+
+    /**
+     * A child's account a parent approved: who approved it,
+     * what happens to their location (the account site's page for their age group), and "I'm 18 now", which
+     * accepts the Terms as an adult once the Terms are one tap away. As /auth/me last said; hidden for an adult.
+     */
+    private fun bindParentRows() {
+        val minor = sessionManager.isMinor() && !sessionManager.isAwaitingParent()
+        binding.parentRows.visibility = if (minor) View.VISIBLE else View.GONE
+        if (!minor) return
+        val approvedBy = sessionManager.getMinorApprovedBy()
+        binding.tvApprovedBy.visibility = if (approvedBy.isNullOrBlank()) View.GONE else View.VISIBLE
+        binding.tvApprovedBy.text = getString(R.string.parent_approved_by, approvedBy.orEmpty())
+        val about = com.pingolin.track.util.ParentApproval.aboutUrl(BuildConfig.ACCOUNT_BASE_URL, sessionManager.getMinorAgeGroup())
+        binding.btnParentWhatHappens.visibility = if (about == null) View.GONE else View.VISIBLE
+        binding.btnParentWhatHappens.setOnClickListener { about?.let(::openUrl) }
+        binding.btnGrownUp.setOnClickListener { confirmGrownUp() }
+    }
+
+    private fun confirmGrownUp() {
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.parent_grown_up)
+            .setMessage(R.string.parent_grown_up_confirm)
+            .setNeutralButton(R.string.settings_terms, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.parent_grown_up) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    if (authRepository.grownUp()) {
+                        bindParentRows()
+                    } else {
+                        Toast.makeText(requireContext(), R.string.parent_try_again, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .show()
+        // The Terms open without closing the question: they're what "I'm 18 now" accepts.
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { openUrl(TERMS_URL) }
     }
 
     /** Same hand-off the sign-up screen's "Request a reviewed account" link uses. */
@@ -726,6 +783,60 @@ class SettingsFragment : Fragment() {
     private fun setupDisplayName() {
         binding.layoutDisplayName.setOnClickListener {
             showEditDisplayNameDialog()
+        }
+    }
+
+    /** The system's photo picker: no photo permission, and only the photo picked can be read. */
+    private val pickPhoto = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) ownPhoto.choose(uri) }
+
+    private fun setupOwnPhoto() {
+        binding.btnChoosePhoto.setOnClickListener {
+            try {
+                pickPhoto.launch(
+                    PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            } catch (e: android.content.ActivityNotFoundException) {
+                Log.w("SettingsFragment", "No photo picker on this phone")
+            }
+        }
+        binding.btnRemovePhoto.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.photo_remove_title)
+                .setMessage(R.string.photo_remove_body)
+                .setPositiveButton(R.string.remove) { _, _ -> ownPhoto.remove() }
+                .setNegativeButton(R.string.cancel, null)
+                .showDestructive()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                combine(ownPhoto.state, ownPhoto.pictures) { _, _ -> }.collect { renderOwnPhoto() }
+            }
+        }
+    }
+
+    /** This account's photo, or its initials, and what there is to do about it. */
+    private fun renderOwnPhoto() {
+        val b = _binding ?: return
+        val state = ownPhoto.state.value
+        val own = ownPhoto.pictures.value.own as? AvatarRepository.OwnPicture.Has
+        MemberPicture.bind(
+            view = b.tvOwnPhoto,
+            initials = initialsOf(OwnName.of(viewModel.userDisplayName, viewModel.userEmail).orEmpty()),
+            color = MaterialColors.getColor(b.tvOwnPhoto, androidx.appcompat.R.attr.colorPrimary),
+            picture = own?.picture,
+            live = true,
+            ringDp = 0f,
+        )
+        b.btnChoosePhoto.isEnabled = !state.opening
+        b.btnRemovePhoto.visibility = if (own != null) View.VISIBLE else View.GONE
+        b.btnRemovePhoto.isEnabled = !state.removing
+        showPhotoProblem(b.tvPhotoProblem, state.rowProblem(hasPhoto = own != null))
+        if (state.photo != null && findNavController().currentDestination?.id == R.id.settingsFragment) {
+            findNavController().navigate(R.id.action_settings_to_photo_crop)
         }
     }
 
@@ -1229,55 +1340,6 @@ class SettingsFragment : Fragment() {
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun setupGeocoding() {
-        // SessionManager is the source of truth for the server-geocoder toggle:
-        // ServerGeocoder reads the very same key, so this control must never keep
-        // its own copy of the state.
-        binding.switchServerGeocoderMain.isChecked = sessionManager.getUseServerGeocoder()
-        updateGeocodingPrivacyNote(sessionManager.getUseServerGeocoder())
-        binding.switchServerGeocoderMain.setOnCheckedChangeListener { _, isChecked ->
-            sessionManager.setUseServerGeocoder(isChecked)
-            updateGeocodingPrivacyNote(isChecked)
-        }
-        binding.layoutServerGeocoderMain.setOnClickListener {
-            binding.switchServerGeocoderMain.toggle()
-        }
-        binding.btnServerGeocoderInfoMain.setOnClickListener {
-            androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                .setTitle(R.string.geocoding_server_title)
-                .setMessage(R.string.geocoding_server_description)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-        }
-
-        // Gate the server-side geocoder on effective premium (own OR
-        // circle-derived). Non-premium users can't enable it (the server rejects
-        // with 402 anyway); disable + dim so the control reflects that.
-        viewLifecycleOwner.lifecycleScope.launch {
-            sessionManager.effectivePremium.collect { premium ->
-                binding.switchServerGeocoderMain.isEnabled = premium
-                binding.layoutServerGeocoderMain.isEnabled = premium
-                binding.layoutServerGeocoderMain.alpha = if (premium) 1f else 0.5f
-            }
-        }
-
-    }
-
-    /**
-     * Keep the privacy note honest: it MUST track the server-geocoder switch
-     * directly above it.
-     *
-     * A fixed "All address lookups are performed locally on your device" states
-     * the exact opposite of the truth once the server geocoder is on, one row
-     * below the control that made it false.
-     */
-    private fun updateGeocodingPrivacyNote(serverEnabled: Boolean) {
-        _binding?.tvGeocodingPrivacyNote?.setText(
-            if (serverEnabled) R.string.geocoding_privacy_note_server
-            else R.string.geocoding_privacy_note
-        )
     }
 
     private fun setupCrashReporting() {
@@ -2191,6 +2253,7 @@ class SettingsFragment : Fragment() {
                     is SettingsUiState.DisplayNameUpdated -> {
                         binding.progressBar.visibility = View.GONE
                         binding.tvDisplayName.text = state.newName
+                        renderOwnPhoto()
                         Toast.makeText(requireContext(), "Display name updated", Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
@@ -2359,6 +2422,8 @@ class SettingsFragment : Fragment() {
         // we already have first, rather than leaving the row stale until it lands.
         viewModel.fetchDisplayName()
         binding.tvDisplayName.text = getDisplayNameOrDefault()
+        // The photo can be changed on another device too.
+        ownPhoto.settingsShown()
         // The recovery address is ONLY ever changed on web, so the common path
         // is coming back from the portal having just added one, and the info
         // dialog reads this value, so it has to be fresh before it is opened.
@@ -2369,6 +2434,8 @@ class SettingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        // A photo that was still opening is let go, but for a turn of the phone.
+        if (activity?.isChangingConfigurations != true) ownPhoto.settingsLeft()
         _binding = null
     }
 
@@ -2378,6 +2445,9 @@ class SettingsFragment : Fragment() {
 
         /** The website's own pages, the same ones the iPhone links to (StoreKitManager.Legal). */
         internal const val PRIVACY_POLICY_URL = "https://pingolin.com/privacy"
+
+        /** California's notice at collection: a link straight to its section of the policy, not the top (11 CCR 7012(f)-(g)). */
+        internal const val US_PRIVACY_NOTICE_URL = "https://pingolin.com/privacy#us-privacy-notice"
         internal const val TERMS_URL = "https://pingolin.com/terms"
         // There is deliberately no free-tier history-days constant here: the
         // server sends that number as history_days on every quota response, and

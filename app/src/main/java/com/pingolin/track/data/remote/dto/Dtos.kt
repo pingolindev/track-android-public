@@ -91,7 +91,9 @@ data class QuotaDto(
 
 /** Auth service configuration, currently just the Turnstile site key. */
 data class AuthConfigResponse(
-    @SerializedName("turnstileSiteKey") val turnstileSiteKey: String?
+    @SerializedName("turnstileSiteKey") val turnstileSiteKey: String?,
+    /** The Terms in force, which "I'm 18 now" sends back (any other version is refused). */
+    @SerializedName("termsVersion") val termsVersion: String? = null,
 )
 
 // ===== Auth DTOs =====
@@ -247,6 +249,10 @@ data class UserResponse(
      * token then carries no Track audience, so every Track call is refused until it is approved.
      */
     @SerializedName("registration_status") val registrationStatus: String? = null,
+    /** A child's account; null for an adult. */
+    @SerializedName("minor") val minor: MinorResponse? = null,
+    /** What every active session of the account reads (post-quantum): Track bit 8 = seals alone. */
+    @SerializedName("pq_reads") val pqReads: AccountPqReads? = null,
 ) {
     /** True if user has any active or trialing subscription */
     val isPremium: Boolean
@@ -273,7 +279,9 @@ data class UpdateProfileRequest(
 /** Display name lives in track, not auth: it identifies a member within a
  *  circle, and auth deliberately holds no circle context. */
 data class ProfileResponse(
-    @SerializedName("display_name") val displayName: String?
+    @SerializedName("display_name") val displayName: String?,
+    /** "account": the account's own name (null: none). "track": a name of Track's own from before. "unknown": auth didn't answer. */
+    @SerializedName("name_source") val nameSource: String? = null,
 )
 
 data class UpdateTracksProfileRequest(
@@ -287,10 +295,6 @@ data class ChangePasswordRequest(
 
 data class PasswordResetRequest(
     val email: String
-)
-
-data class VerifyEmailRequest(
-    val token: String
 )
 
 data class ResendVerificationRequest(
@@ -343,14 +347,21 @@ data class SrpStep1Response(
 data class SrpStep2Request(
     @SerializedName("session_id") val sessionId: String,
     @SerializedName("client_public") val clientPublic: String,
-    @SerializedName("client_proof") val clientProof: String
+    @SerializedName("client_proof") val clientProof: String,
+    /**
+     * The login key beside the proof. A key the server has on file signs in without SRP
+     * (no `server_proof` in the answer); otherwise the proof decides and the server stores
+     * the key. Absent from the JSON when null.
+     */
+    @SerializedName("login_key") val loginKey: String? = null,
 )
 
 /**
  * SRP Step 2 Response: Server proof and login data
  */
 data class SrpStep2Response(
-    @SerializedName("server_proof") val serverProof: String,
+    /** Absent after a sign-in with the login key: see AuthRepository.loginSrp. */
+    @SerializedName("server_proof") val serverProof: String?,
     val user: SrpUserResponse?,
     @SerializedName("kdf_params") val kdfParams: KdfParamsResponse?,
     @SerializedName("encrypted_keys") val encryptedKeys: EncryptedKeysResponse?,
@@ -427,8 +438,9 @@ data class EncryptedBlobRequest(
 )
 
 data class StoreSelfKeyRequest(
-    @SerializedName("encrypted_self_key") val encryptedSelfKey: EncryptedBlobRequest,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
+    /** Null, with the ephemeral key, for a copy that is a seal alone (post-quantum). */
+    @SerializedName("encrypted_self_key") val encryptedSelfKey: EncryptedBlobRequest?,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String?,
     /**
      * True only when re-publishing a key this device already holds, which is the one
      * overwrite that is safe, or minting over a copy that opens only through an identity
@@ -452,6 +464,11 @@ data class StoreSelfKeyRequest(
      * Omitted when null.
      */
     @SerializedName("user_pseudonym") val userPseudonym: String? = null,
+    /** Post-quantum: the same key sealed to the account's own X-Wing key, and its signature (hex). */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
 
 /**
@@ -459,6 +476,20 @@ data class StoreSelfKeyRequest(
  * over the raw bytes ciphertext ‖ nonce ‖ ephemeral public key, hex.
  */
 data class SelfKeyUnreadableRequest(@SerializedName("copy_sha256") val copySha256: String)
+
+/**
+ * Body of POST users/me/self-key/seal-alone: one of this account's personal copies by its
+ * wrap's sha256, and a seal only for a copy that has none.
+ */
+data class PersonalCopySealAloneRequest(
+    @SerializedName("copy_sha256") val copySha256: String,
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
+)
+
+/** Which copy now stands as a seal alone: `current` or `retired`. */
+data class PersonalCopySealAloneResponse(@SerializedName("copy") val copy: String? = null)
 
 data class SelfKeyUnreadableResponse(
     val requested: Boolean = false,
@@ -475,9 +506,11 @@ data class SelfKeyUnreadableResponse(
  */
 data class RecordSelfPseudonymRequest(
     @SerializedName("key_version") val keyVersion: Int,
-    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedBlobRequest,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
+    /** The copy as read: its classical wrap, or the seal for a copy that is a seal alone. */
+    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedBlobRequest?,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String?,
     @SerializedName("user_pseudonym") val userPseudonym: String,
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
 )
 
 data class RecordSelfPseudonymResponse(val recorded: Boolean = false)
@@ -562,6 +595,11 @@ data class CreateCircleRequest(
     /** The id reserve-id gave this account, and the genesis record that binds it. Together or neither. */
     @SerializedName("circle_id") val circleId: String? = null,
     val genesis: RefreshRecordPayload? = null,
+    /** Post-quantum: the creator's own copy sealed to its X-Wing key, and its signature (hex). */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
 
 /** `POST /api/v1/circles/reserve-id`: an id for a circle this account is about to create. */
@@ -575,6 +613,8 @@ data class ReservedCircleIdResponse(
 data class RefreshRecordPayload(
     val record: String,
     val signature: String,
+    /** The signature's ML-DSA half, hex, when the SDK made one. */
+    @SerializedName("signature_mldsa") val signatureMldsa: String? = null,
 )
 
 /** Accepting an invitation IS agreeing to share with the circle. */
@@ -603,6 +643,11 @@ data class CircleResponse(
      *  the sender's locally-pinned signing key. Null on legacy wraps → the SDK
      *  grace-accepts. */
     @SerializedName("wrap_signature") val wrapSignature: String? = null,
+    /** Post-quantum: the same key sealed to this account's X-Wing key, and its signature. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** That signature's ML-DSA half, when its signer made one. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
     /** The caller's OWN privacy posture in this circle: the same object
      *  GET /api/v1/privacy/circles/{id} returns (the server builds both from one
      *  column list and one serializer). Absent from older servers, and absent when
@@ -651,13 +696,19 @@ data class CircleResponse(
  */
 data class CircleKeyBundleResponse(
     @SerializedName("circle_id") val circleId: String,
-    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
+    /** The classical wrap; absent (with the ephemeral key) on a copy that is a seal alone. */
+    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload? = null,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String? = null,
     @SerializedName("key_version") val keyVersion: Int,
     @SerializedName("key_chain") val keyChain: List<KeyChainLinkResponse>? = null,
     @SerializedName("sender_user_id") val senderUserId: String? = null,
     @SerializedName("recipient_user_id") val recipientUserId: String? = null,
     @SerializedName("wrap_signature") val wrapSignature: String? = null,
+    /** Post-quantum: the same key sealed to this account's X-Wing key, and its signature. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** That signature's ML-DSA half, when its signer made one. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
     @SerializedName("sender_signing_pubkey") val senderSigningPubkey: String? = null,
     /**
      * SELF KEY ONLY: the self-tracking pseudonym the server has recorded, i.e.
@@ -708,6 +759,8 @@ data class ServedRefreshRecord(
     val version: Int,
     val record: String,
     val signature: String,
+    /** The signature's ML-DSA half, hex, when its signer made one. */
+    @SerializedName("signature_mldsa") val signatureMldsa: String? = null,
 )
 
 /** An account head as served: the 69 signed bytes and the signature, both hex. */
@@ -715,12 +768,16 @@ data class ServedCircleHead(
     @SerializedName("user_id") val userId: String,
     val head: String,
     val signature: String,
+    /** The signature's ML-DSA half, hex, when its signer made one. */
+    @SerializedName("signature_mldsa") val signatureMldsa: String? = null,
 )
 
 /** `PUT /api/v1/circles/{id}/head`: this account's head, hex. */
 data class PutHeadRequest(
     val head: String,
     val signature: String,
+    /** The signature's ML-DSA half, hex, when the SDK made one. */
+    @SerializedName("signature_mldsa") val signatureMldsa: String? = null,
 )
 
 data class PutHeadResponse(
@@ -748,12 +805,38 @@ data class InviteRequest(
      */
     val statement: String? = null,
     @SerializedName("statement_signature") val statementSignature: String? = null,
+    /** The signature's ML-DSA half (hex), when made. */
+    @SerializedName("statement_signature_mldsa") val statementSignatureMldsa: String? = null,
     /**
      * A change waiting to sync sends its own id: the server answers a resend with the first
      * row, or 409 `request_already_done`, and creates nothing. A tap sends none.
      */
-    @SerializedName("client_request_id") val clientRequestId: String? = null
+    @SerializedName("client_request_id") val clientRequestId: String? = null,
+    /** The person shows the newcomer the circle's past too; null (not sent) unless they chose it. */
+    @SerializedName("share_past") val sharePast: Boolean? = null,
+    /** Post-quantum: the wrap sealed to the invitee's X-Wing key, and its signature (hex); only with the wrap. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
+
+/** The account's privacy zones, sealed with its personal key; null data when none was ever saved (track migration 200). */
+data class PrivacyZonesBlob(
+    val revision: Long,
+    /** Hex, as the SDK's EncryptedData carries it. */
+    val nonce: String,
+    val ciphertext: String,
+)
+
+/** A save of the sealed list, naming the revision it was made from (0 for the first). */
+data class SavePrivacyZonesRequest(
+    @SerializedName("expected_revision") val expectedRevision: Long,
+    val nonce: String,
+    val ciphertext: String,
+)
+
+data class SavedPrivacyZones(val revision: Long)
 
 data class UserPublicKeyResponse(
     val email: String,
@@ -765,7 +848,14 @@ data class UserPublicKeyResponse(
     // on a re-invite of an already-pinned member is caught (fail closed). Both are
     // absent for unmigrated accounts / no-match emails.
     @SerializedName("user_id") val userId: String? = null,
-    @SerializedName("signing_public_key") val signingPublicKey: String? = null
+    @SerializedName("signing_public_key") val signingPublicKey: String? = null,
+    /** Post-quantum: the account's X-Wing key and its statement's signature (hex), when it
+     *  published one; an invitation's seal goes to it (SDK sealCircleKeyForMember checks the
+     *  statement under the signing key confirmed here). */
+    @SerializedName("kem_public_key") val kemPublicKey: String? = null,
+    @SerializedName("kem_key_signature") val kemKeySignature: String? = null,
+    /** The account's Track readiness, listed with its X-Wing key (bit 8: reads a seal alone). */
+    @SerializedName("pq_reads") val pqReads: Int? = null,
 )
 
 /**
@@ -847,6 +937,8 @@ data class PendingInviteResponse(
     @SerializedName("target_user_id") val targetUserId: String? = null,
     val statement: String? = null,
     @SerializedName("statement_signature") val statementSignature: String? = null,
+    /** The signature's ML-DSA half (hex), when made. */
+    @SerializedName("statement_signature_mldsa") val statementSignatureMldsa: String? = null,
     @SerializedName("key_version") val keyVersion: Int? = null,
     /** The invitee's app found it does not name them as they are now (or the accept said so). */
     @SerializedName("renewal_requested") val renewalRequested: Boolean = false,
@@ -857,10 +949,18 @@ data class PendingInviteResponse(
 data class RenewInvitationRequest(
     val statement: String,
     @SerializedName("statement_signature") val statementSignature: String,
+    /** The signature's ML-DSA half (hex), when made. */
+    @SerializedName("statement_signature_mldsa") val statementSignatureMldsa: String? = null,
     /** The circle's copy for the keys shown in the question; kind 1 only, optional. */
     @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload? = null,
     @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String? = null,
     @SerializedName("wrap_signature") val wrapSignature: String? = null,
+    /** Post-quantum: the new wrap sealed to the invitee's X-Wing key, and its signature (hex);
+     *  only with the wrap. A renewal without one clears the seal the invitation held. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
 
 data class RenewInvitationResponse(
@@ -926,6 +1026,8 @@ data class ReceivedInviteResponse(
     /** The signed invitation, checked against this account before accepting. */
     val statement: String? = null,
     @SerializedName("statement_signature") val statementSignature: String? = null,
+    /** The signature's ML-DSA half (hex), when made. */
+    @SerializedName("statement_signature_mldsa") val statementSignatureMldsa: String? = null,
     /**
      * It waits to be renewed: it no longer names this account as it is now, and the
      * circle has been asked to confirm it's them.
@@ -950,6 +1052,28 @@ data class BlockedPersonResponse(
 
 /** `POST api/v1/invites/block`, and `POST api/v1/invites/unblock`: the address, in the body. */
 data class BlockPersonRequest(val email: String)
+
+// ===== Reports =====
+
+/**
+ * `POST api/v1/reports`: a member, a check-in, a place, a profile picture or an invitation. The copy
+ * (`content_*`) is what this phone shows, sent only while "Send a copy" is on. Nulls are left out.
+ */
+data class CreateReportRequest(
+    val kind: String,
+    @SerializedName("circle_id") val circleId: String? = null,
+    @SerializedName("reported_user_id") val reportedUserId: String? = null,
+    @SerializedName("subject_id") val subjectId: String? = null,
+    val category: String,
+    val details: String? = null,
+    @SerializedName("include_content") val includeContent: Boolean = false,
+    @SerializedName("content_text") val contentText: String? = null,
+    /** Base64 of the JPEG, for a profile picture only. */
+    @SerializedName("content_image") val contentImage: String? = null,
+)
+
+/** The report's reference ("TR-ABCD-EF23"), shown to the reporter. */
+data class CreateReportResponse(val id: String, val reference: String)
 
 /**
  * The client generates the new key locally and wraps it for every current
@@ -989,9 +1113,15 @@ data class RotateKeysRequest(
  */
 data class MemberKeyUpdate(
     @SerializedName("user_id") val userId: String,
-    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
-    @SerializedName("wrap_signature") val wrapSignature: String? = null
+    /** Null, with the ephemeral key, for a copy that is a seal alone. */
+    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload?,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String?,
+    @SerializedName("wrap_signature") val wrapSignature: String? = null,
+    /** Post-quantum: the same key sealed to the member's X-Wing key, and this account's signature over it. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
 
 /**
@@ -1010,6 +1140,15 @@ data class MemberPublicKeyResponse(
     @SerializedName("key_version") val keyVersion: Int? = null,
     /** Only for members owed the current key: for the "Give <name> access?" prompt. */
     val email: String? = null,
+    /** The member's X-Wing key and their signature over it, as auth lists them (post-quantum). Last, so positional callers keep their meaning. */
+    @SerializedName("kem_public_key") val kemPublicKey: String? = null,
+    @SerializedName("kem_key_signature") val kemKeySignature: String? = null,
+    /** The member's Track readiness, listed with their X-Wing key (bit 8: reads a seal alone). */
+    @SerializedName("pq_reads") val pqReads: Int? = null,
+    /** With include_mldsa=1 only: their ML-DSA key and account statement (MlDsaPinPass). Last, as above. */
+    @SerializedName("mldsa_public_key") val mldsaPublicKey: String? = null,
+    @SerializedName("pq_keys_signature") val pqKeysSignature: String? = null,
+    @SerializedName("pq_keys_mldsa_signature") val pqKeysMldsaSignature: String? = null,
 )
 
 /**
@@ -1060,10 +1199,16 @@ data class EjectAndRotateRequest(
 
 data class EjectMemberWrap(
     @SerializedName("user_id") val userId: String,
-    @SerializedName("encrypted_circle_key") val encryptedCircleKey: String,
-    @SerializedName("circle_key_nonce") val circleKeyNonce: String,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
-    @SerializedName("wrap_signature") val wrapSignature: String? = null
+    /** Null, with the nonce and the ephemeral key, for a copy that is a seal alone. */
+    @SerializedName("encrypted_circle_key") val encryptedCircleKey: String?,
+    @SerializedName("circle_key_nonce") val circleKeyNonce: String?,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String?,
+    @SerializedName("wrap_signature") val wrapSignature: String? = null,
+    /** Post-quantum: the same key sealed to the member's X-Wing key, and this account's signature over it. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
 
 /**
@@ -1164,6 +1309,8 @@ data class MemberResponse(
      * Null from an older server, which means "on".
      */
     @SerializedName("history_sharing") val historySharing: String? = null,
+    /** The picture this member shares with the circle ([CircleAvatarResponse]); null for none. Never stored. */
+    @SerializedName("avatar_id") val avatarId: String? = null,
 )
 
 /** `POST /circles/{id}/members/{user_id}/update-request`. */
@@ -1177,6 +1324,8 @@ data class MemberUpdateRequestResponse(
 data class MembershipStatementDto(
     val statement: String,
     val signature: String,
+    /** The signature's ML-DSA half (hex), when its signer made one. */
+    @SerializedName("signature_mldsa") val signatureMldsa: String? = null,
     /** Who the server says signed it; the statement names its signer, and that is what counts. */
     @SerializedName("signer_user_id") val signerUserId: String? = null
 )
@@ -1184,9 +1333,15 @@ data class MembershipStatementDto(
 /** `PUT /circles/{id}/members/{user_id}/access`: hand a member the circle's CURRENT copy. */
 data class DeliverAccessRequest(
     @SerializedName("key_version") val keyVersion: Int,
-    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
-    @SerializedName("wrap_signature") val wrapSignature: String
+    /** Null, with the ephemeral key and the signature, for a copy that is a seal alone. */
+    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload?,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String?,
+    @SerializedName("wrap_signature") val wrapSignature: String?,
+    /** Post-quantum: the same key sealed to the member's X-Wing key, and this account's signature over it. */
+    @SerializedName("pq_wrap") val pqWrap: String? = null,
+    @SerializedName("pq_wrap_signature") val pqWrapSignature: String? = null,
+    /** The seal signature's ML-DSA half, when made. */
+    @SerializedName("pq_wrap_signature_mldsa") val pqWrapSignatureMldsa: String? = null,
 )
 
 data class DeliverAccessResponse(
@@ -1202,7 +1357,9 @@ data class AccessRequestResponse(
 /** `PUT /circles/{id}/members/{user_id}/statement`: an owner/admin's admission (kind 3). */
 data class StoreStatementRequest(
     val statement: String,
-    @SerializedName("statement_signature") val statementSignature: String
+    @SerializedName("statement_signature") val statementSignature: String,
+    /** The signature's ML-DSA half (hex), when made. */
+    @SerializedName("statement_signature_mldsa") val statementSignatureMldsa: String? = null,
 )
 
 data class StoreStatementResponse(
@@ -2054,6 +2211,28 @@ data class UserPreferencesResponse(
 /**
  * Request to update user preferences.
  */
+/**
+ * The account's X-Wing public key and its signature by the account's signing key,
+ * base64 both (PUT /api/v1/auth/kem-key).
+ */
+/** `PUT /api/v1/auth/session/pq-reads`: what this session's client reads (post-quantum readiness). */
+data class PqReadsRequest(
+    @SerializedName("reads") val reads: Int,
+    @SerializedName("client") val client: String,
+)
+
+data class KemKeyRequest(
+    @SerializedName("kem_public_key") val kemPublicKey: String,
+    @SerializedName("kem_key_signature") val kemKeySignature: String,
+)
+
+/** The body of PUT /api/v1/auth/mldsa-key, as the SDK's accountMldsaKeyPublication makes it. */
+data class MldsaKeyRequest(
+    @SerializedName("mldsa_public_key") val mldsaPublicKey: String,
+    @SerializedName("pq_keys_signature") val pqKeysSignature: String,
+    @SerializedName("pq_keys_mldsa_signature") val pqKeysMldsaSignature: String,
+)
+
 data class UpdatePreferencesRequest(
     val language: String? = null,
     @SerializedName("time_format") val timeFormat: String? = null,
@@ -2142,7 +2321,11 @@ data class DataExportResponse(
     @SerializedName("circle_activity") val circleActivity: com.google.gson.JsonArray? = null,
     /** Format 1.9, "Blocked people": the addresses whose owners may not invite this account to a
      *  circle, as its own list shows them. Served only when asked for. */
-    @SerializedName("blocked_people") val blockedPeople: com.google.gson.JsonArray? = null
+    @SerializedName("blocked_people") val blockedPeople: com.google.gson.JsonArray? = null,
+    /** Format 1.10, this account's own photo, still sealed: opened for the file, never written as it is.
+     *  Served only when asked for, and absent when there is none. Any shape, so an odd one costs the export
+     *  nothing else. */
+    val avatar: com.google.gson.JsonElement? = null
 )
 
 /**
@@ -3050,6 +3233,12 @@ data class PreviousIdentityDto(
      * again. Absent until the portal has written it.
      */
     @SerializedName("app_sealed_private_key_v2") val appSealedPrivateKeyV2: SealedPreviousIdentityDto? = null,
+    /**
+     * The identity's post-quantum root, sealed under a key from this account's root: what
+     * opens the X-Wing seals made for it before the reset.
+     * Absent for a restore from before it.
+     */
+    @SerializedName("app_sealed_pq_root") val appSealedPqRoot: SealedPreviousIdentityDto? = null,
 ) {
     /** What the SDK is given for this identity: v2 when present, else v1. */
     val sealedForThisApp: SealedPreviousIdentityDto? get() = appSealedPrivateKeyV2 ?: appSealedPrivateKey
@@ -3083,3 +3272,33 @@ data class ArchivedRecoveryEntryDto(
 data class RevocationStatusResponse(
     val enforcing: Boolean = true,
 )
+
+// ===== Parent-approved accounts =====
+
+/** /auth/me `minor`: the child's age group and whether a parent has approved the account. */
+/** What `DELETE /api/v1/users/me/circles/{id}/locations` answers: deleted up to `erased_through`. */
+data class LocationErasureResponse(
+    @SerializedName("erased_through") val erasedThrough: String? = null,
+    @SerializedName("complete") val complete: Boolean? = null,
+)
+
+data class MinorResponse(
+    @SerializedName("age_group") val ageGroup: String? = null,
+    @SerializedName("state") val state: String? = null,
+    @SerializedName("approved_by") val approvedBy: String? = null,
+    @SerializedName("approved_at") val approvedAt: String? = null,
+    @SerializedName("pending_request") val pendingRequest: Boolean = false,
+)
+
+data class AskParentRequest(@SerializedName("parent_email") val parentEmail: String)
+
+data class RedeemParentCodeRequest(@SerializedName("code") val code: String)
+
+data class GrownUpRequest(@SerializedName("terms_version") val termsVersion: String)
+
+/** A redeem's or "I'm 18 now"'s answer: the account's `minor` now (null: an adult). */
+data class MinorAnswer(@SerializedName("minor") val minor: MinorResponse? = null)
+
+/** `/auth/me`'s `pq_reads`: what every active session of the account reads, per product. */
+data class AccountPqReads(val track: Int = 0, val note: Int = 0)
+

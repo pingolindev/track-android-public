@@ -53,6 +53,14 @@ open class RefusedException(
 ) : Exception(message)
 
 /**
+ * Track refused a circle create or an invitation accept because this child's account awaits a parent (403
+ * `parent_approval_needed`). Not a plan's limit: the app shows
+ * the screen that asks for a parent, never the premium prompt.
+ */
+class ParentApprovalNeededException(message: String) :
+    RefusedException(message, 403, com.pingolin.track.util.ParentApproval.PARENT_APPROVAL_NEEDED)
+
+/**
  * Carries a backend quota/premium 402 up the `Result` chain so the UI can
  * show the premium prompt (see [com.pingolin.track.ui.dialogs.TrackPremiumBottomSheet])
  * instead of a bland Toast. [errorCode] is the canonical code
@@ -185,6 +193,10 @@ object ApiErrors {
         // (`place_already_exists`) and would otherwise be dressed up as a
         // QuotaException, which is what the premium prompt keys off.
         if (response.code() == 409) return AlreadyExistsException(message, parsed?.errorCode)
+        // Checked before the quota arm too: it carries an `error_code`, and isn't a plan's limit.
+        if (parsed?.errorCode == com.pingolin.track.util.ParentApproval.PARENT_APPROVAL_NEEDED) {
+            return ParentApprovalNeededException(message)
+        }
         return if (response.code() == 402 || parsed?.errorCode != null || parsed?.quota != null) {
             QuotaException(message, parsed?.errorCode, parsed?.quota, response.code())
         } else {
@@ -203,6 +215,12 @@ object ApiErrors {
 
     /** The refusal's `error_code`, for a decision; never its words. Consumes the error body. */
     fun codeOf(response: Response<*>): String? = runCatching { parse(response.errorBody()?.string())?.errorCode }.getOrNull()
+
+    /**
+     * Whether a refusal is the server's own answer, in its envelope, and not a proxy's in front of it (a pod
+     * restarting, a route that isn't there). Consumes the error body.
+     */
+    fun isServersOwn(response: Response<*>): Boolean = runCatching { parse(response.errorBody()?.string()) }.getOrNull() != null
 }
 
 /**

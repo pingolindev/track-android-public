@@ -101,47 +101,30 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.Track" />
 
-        <!-- Authentication Activity -->
+        <!-- In place of the app while Track access is suspended after a report -->
+        <activity
+            android:name=".ui.start.TrackSuspendedActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Track" />
+
+        <!-- In place of the app for a child's account no parent has approved yet -->
+        <activity
+            android:name=".ui.start.AwaitingParentActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Track" />
+
+        <!-- Authentication Activity. No link filters: the verification email
+             opens the account site, and the app learns the address is verified
+             by asking auth. Exported only because the e2e drivers start it with
+             `am start -n`. -->
         <activity
             android:name=".ui.auth.AuthActivity"
             android:exported="true"
             android:label="@string/auth_title"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Track">
-            <!-- Deep link for email verification.
-
-                 api-auth.<domain>, NOT auth.<domain>. The verify-email link is
-                 served by the auth API host, which is the published host and
-                 the one the assetlinks.json behind /.well-known/assetlinks.json
-                 is served from; autoVerify against a host that serves no
-                 assetlinks.json silently fails and the link opens in the browser
-                 instead of the app.
-
-                 The host comes from the per-flavour ${authDeepLinkHost}
-                 placeholder (app/build.gradle.kts) so it always matches that
-                 flavour's AUTH_BASE_URL. This file is app/src/main, shared by
-                 BOTH environment flavours, so listing the two hosts here as two
-                 hard-coded filters would ship an autoVerify App Link for
-                 api-auth.pingolindev.com inside the PROD APK. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="${authDeepLinkHost}"
-                    android:pathPrefix="/verify-email" />
-            </intent-filter>
-            <!-- Custom scheme for app links -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="track"
-                    android:host="verify-email" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Theme.Track" />
 
         <!-- Location Tracking Service -->
         <service

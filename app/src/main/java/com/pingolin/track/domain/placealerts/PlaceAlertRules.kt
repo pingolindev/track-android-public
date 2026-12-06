@@ -364,8 +364,12 @@ object PlaceAlertRules {
      * distribution takes a real phone with network location enabled, moving
      * indoors to outdoors, on a debuggable build.
      */
-    fun canResolve(geofence: PlaceGeofence, accuracyMeters: Double?): Boolean =
-        accuracyMeters == null || accuracyMeters <= geofence.radiusMeters.toDouble()
+    fun canResolve(geofence: PlaceGeofence, accuracyMeters: Double?, zoneLocked: Boolean = false): Boolean =
+        // A fix moved to a privacy zone's center says where the zone is, not where the member is,
+        // so it resolves no ring of ANY size: the member's state stays what it was until a fix from
+        // outside the zone. Rings smaller than the zone are already out on accuracy; this covers
+        // the larger ones, which can hold the center while the member is outside them.
+        !zoneLocked && (accuracyMeters == null || accuracyMeters <= geofence.radiusMeters.toDouble())
 
     /**
      * Whether a point counts as inside the geofence, given what we believed a

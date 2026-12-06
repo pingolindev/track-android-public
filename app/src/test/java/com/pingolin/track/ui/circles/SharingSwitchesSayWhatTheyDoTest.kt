@@ -73,7 +73,7 @@ class SharingSwitchesSayWhatTheyDoTest {
         assertEquals(
             listOf(
                 "Share location history",
-                "When it's off, members see only where you are now. Track still keeps your history, and turning it back on shows them all of it, including the time it was off.",
+                "When it's off, members see only where you are now. Track still keeps your history, and turning it on shows them all of it, including the time it was off.",
             ),
             row(R.id.switchShareHistory),
         )

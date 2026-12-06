@@ -55,6 +55,9 @@ class DestinationRepository @Inject constructor(
     private val circleRepository: CircleRepository,
     /** Where a destination or an arrival made while this phone is behind waits. */
     private val pendingChanges: PendingChanges,
+    /** An arrival in a privacy zone carries the zone's centre; none while the zones aren't known here. */
+    private val zonePoint: com.pingolin.track.domain.privacyzones.PrivacyZonePoint =
+        com.pingolin.track.domain.privacyzones.PrivacyZonePoint.NONE,
 ) {
     companion object {
         /** GET /api/v1/destinations returns at most this many rows. */
@@ -477,7 +480,9 @@ class DestinationRepository @Inject constructor(
             (privacy.approximateRadiusMiles ?: LocationRepository.DEFAULT_BUBBLE_RADIUS_MILES)
                 .coerceIn(1, 25) * LocationRepository.METERS_PER_MILE
         }
-        return LocationRepository.coarsenLocation(latitude, longitude, radiusMeters)
+        // In a privacy zone: its centre (the arrival still notifies). Before this phone has the zones: no position.
+        val (lat, lng) = if (isSelf) latitude to longitude else zonePoint.forCircle(latitude, longitude) ?: return null
+        return LocationRepository.coarsenLocation(lat, lng, radiusMeters)
     }
 
     /**

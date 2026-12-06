@@ -70,6 +70,7 @@ class TopLeftStackTest {
         assertTrue(setup.contains(
             "topLeftStack = TopLeftStack(\n" +
                 "            selector = binding.cardCircleSelector,\n" +
+                "            whoCanSee = binding.btnWhoCanSee,\n" +
                 "            guardianLine = binding.tvGuardianManaged,\n" +
                 "            syncError = binding.tvSyncError,\n" +
                 "            controls = binding.mapControlsLeft,\n" +
@@ -118,6 +119,44 @@ class TopLeftStackTest {
         val guardian = map.substring(map.indexOf("private fun bindGuardianDisclosure()"))
         assertTrue(guardian.contains("val managed = sessionManager.isGuardianManaged()"))
         assertTrue(guardian.contains("val handoverDue = sessionManager.isGuardianHandoverDue()"))
+    }
+
+    /**
+     * The sign (who can see you) is the column's second view, right under the selector with the selector's
+     * slot as its floor (it is narrow and never reaches the bell); the lines and the controls go under it.
+     */
+    @Test
+    fun `the sign sits right under the selector and moves the lines and the controls down`() {
+        fun tops5(vararg heights: Int?) =
+            topLeftStackTops(baseTop = 100, heights = heights.toList(), floors = listOf(100, 156, 164, 164, 156), gapPx = 8)
+        assertEquals("the selector, the sign, the line, the sync error, the controls", listOf(100, 156, 212, 254, 254), tops5(48, 48, 34, null, 184))
+        assertEquals("no sign yet: the column as before", listOf(100, 156, 164, 206, 206), tops5(48, null, 34, null, 184))
+
+        val stack = source("java/com/pingolin/track/ui/map/TopLeftStack.kt")
+        assertTrue(stack.contains("val column = listOf(selector, whoCanSee, guardianLine, syncError, controls)"))
+        assertTrue(stack.contains("floors = listOf(base, slot, underBell, underBell, slot)"))
+        val map = source("java/com/pingolin/track/ui/map/MapFragment.kt")
+        // The location line goes under the sign too, and the sign is placed again whenever it changes.
+        assertTrue(map.contains("val above = listOf(b.btnWhoCanSee, b.tvGuardianManaged, b.tvSyncError)"))
+        assertTrue(map.contains("WhoCanSeeYouPill.show(b.btnWhoCanSee, sign.state)\n                    topLeftStack?.place()"))
+        // It says "Not sending" exactly while the sharing line has something to say.
+        assertTrue(map.contains("whoCanSeeYou.setCanSend(line == null)"))
+    }
+
+    @Test
+    fun `the sign is 48dp to tap and drawn 36dp tall`() {
+        val layout = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = true }
+            .newDocumentBuilder()
+            .parse(File("src/main/res/layout/fragment_map.xml"))
+        val android = "http://schemas.android.com/apk/res/android"
+        val buttons = layout.getElementsByTagName("com.google.android.material.button.MaterialButton")
+        val sign = (0 until buttons.length).map { buttons.item(it) as org.w3c.dom.Element }
+            .single { it.getAttributeNS(android, "id") == "@+id/btnWhoCanSee" }
+        assertEquals("48dp", sign.getAttributeNS(android, "minHeight"))
+        assertEquals("6dp", sign.getAttributeNS(android, "insetTop"))
+        assertEquals("6dp", sign.getAttributeNS(android, "insetBottom"))
+        assertEquals("gone until the first read", "gone", sign.getAttributeNS(android, "visibility"))
     }
 
     @Test

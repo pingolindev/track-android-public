@@ -130,6 +130,26 @@ class RefreshRecordsTest {
         assertEquals("a counted name is no reason", 5, repairs(setOf("ann")))
     }
 
+    /** The ML-DSA halves served beside signatures reach the SDK as served. */
+    @Test
+    fun `the ML-DSA halves beside records, heads and statements go to the SDK as served`() {
+        val circle = CircleRefreshRecords(
+            circleId = "c",
+            records = listOf(ServedRefreshRecord(2, "rec-2", "sig-2", "half-2"), ServedRefreshRecord(3, "rec-3", "sig-3")),
+        )
+        assertEquals(listOf("half-2", null), RefreshRecords.signed(circle).map { it.signatureMldsaHex })
+
+        val heads = listOf(ServedCircleHead("me", "head-me", "sig-me", "half-me"), head("alice"))
+        assertEquals("half-me", RefreshRecords.ownHead(heads, "me")!!.signatureMldsaHex)
+        assertEquals(listOf("half-me", null), RefreshRecords.memberHeads(heads, confirmed = setOf("me", "alice")).map { it.head.signatureMldsaHex })
+
+        val served = row("bob").copy(
+            invitation = MembershipStatementDto("inv-bob", "inv-sig-bob", signatureMldsa = "inv-half"),
+            vouches = listOf(MembershipStatementDto("adm-bob", "adm-sig-bob")),
+        )
+        assertEquals(listOf("inv-half", null), RefreshRecords.statements(served).map { it.signatureMldsaHex })
+    }
+
     private fun row(id: String, role: String = "member", keyVersion: Int? = 3, withStatements: Boolean = false, keyless: Boolean = false) = MemberResponse(
         userId = id,
         displayName = id,

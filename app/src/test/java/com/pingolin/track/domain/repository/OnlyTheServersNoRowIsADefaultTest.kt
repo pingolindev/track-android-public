@@ -104,6 +104,7 @@ class OnlyTheServersNoRowIsADefaultTest {
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
         )
     }
 

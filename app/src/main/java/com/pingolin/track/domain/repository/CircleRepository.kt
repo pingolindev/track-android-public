@@ -236,6 +236,8 @@ class InviteeChangedException(
     val signingKeyHex: String,
     /** Their number (the security code) with the new details; null when it could not be computed. */
     val number: String?,
+    /** The invitation showed them the circle's past too: kept for "It's them". */
+    val sharePast: Boolean = false,
 ) : Exception(
     "This account changed since it was last in this circle, for example after a password reset, " +
         "so Pingolin didn't send the invitation."
@@ -282,6 +284,8 @@ class CircleRepository @Inject constructor(
     private val pauseIntervals: com.pingolin.track.util.PauseIntervals,
     /** How wide a bubble each circle got when: every privacy row stored here feeds it too. */
     private val approximateIntervals: com.pingolin.track.util.ApproximateIntervals,
+    /** Profile pictures: whose the member lists name, and the circles this account's own is shared with. */
+    private val avatars: dagger.Lazy<AvatarRepository>,
 ) {
     /** Why a refresh imports keys. Null from [keyImportReason] means it does not. */
     internal enum class KeyImportReason(val rateLimited: Boolean) {
@@ -293,6 +297,8 @@ class CircleRepository @Inject constructor(
     }
 
     companion object {
+        /** How long a row that keeps showing another name waits before the account's name is asked for again. */
+        internal const val OWN_NAME_ASK_GAP_MS = 10 * 60 * 1000L
         /** Which circles' privacy the circle list itself carries, and which still need the per-circle GET. */
         internal data class PrivacyMirrorPlan(
             val embedded: List<PrivacySettingsResponse>,
@@ -330,6 +336,12 @@ class CircleRepository @Inject constructor(
         }
 
         private const val TAG = "CircleRepository"
+
+        /** The classical wraps' signature domains; a seal is signed under the same with `.xwing`. */
+        private const val ROTATION_WRAP_DOMAIN = "pingolin.sig.v1.rotation_member_wrap"
+        private const val MEMBER_WRAP_DOMAIN = "pingolin.sig.v1.circle_member_wrap"
+        /** Track readiness bit 8 (auth TRACK_XWING_ALONE): every session reads a seal alone. */
+        private const val READS_SEAL_ALONE = 8
         // Nil UUID used by server for personal tracking, maps to "self" locally
         private const val SELF_CIRCLE_UUID = "00000000-0000-0000-0000-000000000000"
         private const val SELF_CIRCLE_ID = "self"
@@ -719,6 +731,141 @@ class CircleRepository @Inject constructor(
     /** This device's pins, read without recording anything; tests swap in a stand-in. */
     internal var memberPins: MemberPins = SdkMembership(cryptoManager)
 
+    /**
+     * Post-quantum writers: whether this build seals circle keys to members' X-Wing keys
+     * beside the classical wraps. Dev builds only, until writers are turned on for the store
+     * builds.
+     */
+    internal var pqSealWritersEnabled: () -> Boolean = { com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV" }
+
+    /**
+     * Seals alone: whether this build writes a copy as the seal alone, with no classical wrap, to
+     * a recipient every one of whose sessions reads one (Track readiness bit 8, as the lookups
+     * list it). Only where seals are written at all.
+     */
+    internal var pqSealAloneWritersEnabled: () -> Boolean = { pqSealWritersEnabled() }
+
+    /** A member's listed X-Wing key and its statement's signature, and whether they read a seal alone. */
+    internal data class ListedKem(val kem: String, val signature: String, val readsAlone: Boolean = false)
+
+    /** Whether [userId]'s copy goes as the seal alone: they read one, and this build writes them. */
+    private fun readsAlone(kems: Map<String, ListedKem>?, userId: String): Boolean =
+        pqSealAloneWritersEnabled() && kems?.get(userId.lowercase())?.readsAlone == true
+
+    private fun com.pingolin.track.data.remote.dto.DeliverAccessRequest.sealAloneIf(alone: Boolean) =
+        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
+            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        } else {
+            this
+        }
+
+    private fun MemberKeyUpdate.sealAloneIf(alone: Boolean) =
+        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
+            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        } else {
+            this
+        }
+
+    private fun com.pingolin.track.data.remote.dto.EjectMemberWrap.sealAloneIf(alone: Boolean) =
+        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
+            copy(encryptedCircleKey = null, circleKeyNonce = null, ephemeralPublicKey = null, wrapSignature = null)
+        } else {
+            this
+        }
+
+    private fun InviteRequest.sealAloneIf(alone: Boolean) =
+        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
+            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        } else {
+            this
+        }
+
+    private fun com.pingolin.track.data.remote.dto.RenewInvitationRequest.sealAloneIf(alone: Boolean) =
+        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
+            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        } else {
+            this
+        }
+
+    /**
+     * The members' listed X-Wing keys (key, statement signature) by lower-case id when this build
+     * writes seals; null when it does not. A list that can't be had is empty: own copies still
+     * get theirs, and everyone else's classical wrap goes alone.
+     */
+    private suspend fun memberKemKeys(circleId: String): Map<String, ListedKem>? {
+        if (!pqSealWritersEnabled()) return null
+        return runCatching { kemKeysOf(tracksApi.getMemberPublicKeys(circleId).body()?.data.orEmpty()) }.getOrElse {
+            Log.w(TAG, "no X-Wing keys for this change; classical wraps only: ${it.message}")
+            emptyMap()
+        }
+    }
+
+    /** [memberKemKeys] from a member-public-keys list the caller already read (an eject's). */
+    private fun kemKeysOf(listed: List<MemberPublicKeyResponse>): Map<String, ListedKem>? {
+        if (!pqSealWritersEnabled()) return null
+        return listed.mapNotNull { m ->
+            val kem = m.kemPublicKey
+            val signature = m.kemKeySignature
+            if (kem.isNullOrBlank() || signature.isNullOrBlank()) {
+                null
+            } else {
+                m.userId.lowercase() to ListedKem(kem, signature, readsAlone = ((m.pqReads ?: 0) and READS_SEAL_ALONE) != 0)
+            }
+        }.toMap()
+    }
+
+    /**
+     * A member's seal beside the classical wrap of [circleId]'s key at [version] (SDK
+     * sealCircleKeyForMember: only to a key their statement signs under the keys confirmed here),
+     * or null. [sharingHex]/[signingHex]: the keys the classical wrap went to; this device's pins
+     * when not given.
+     */
+    private fun sealFor(
+        circleId: String,
+        version: Int,
+        selfUserId: String,
+        userId: String,
+        domain: String,
+        kems: Map<String, ListedKem>?,
+        sharingHex: String? = null,
+        signingHex: String? = null,
+    ): uniffi.pingolin_mobile.CircleKeySeal? {
+        if (kems == null || selfUserId.isBlank()) return null
+        val listed = kems[userId.lowercase()]
+        return runCatching {
+            cryptoManager.sealCircleKeyForMember(
+                circleId, version, selfUserId, userId, domain,
+                sharingHex ?: memberPins.pinnedSharingKey(circleId, userId),
+                signingHex ?: memberPins.pinnedSigningKey(circleId, userId),
+                listed?.kem, listed?.signature,
+            )
+        }.getOrNull()
+    }
+
+    /**
+     * Post-quantum: an invitation's seal beside its classical wrap of [circleId]'s key at
+     * [version], to the X-Wing key the invitee's directory entry lists ([kem], [kemSignature]).
+     * The SDK seals only when that key's statement verifies under [signingHex] and names
+     * [sharingHex], the keys the wrap went to. Null when this build writes no seals, the
+     * invitee published no key, or the version moved since the wrap was made (a rotation here
+     * meanwhile): the wrap then goes alone.
+     */
+    private fun inviteeSeal(
+        circleId: String,
+        version: Int,
+        selfUserId: String,
+        userId: String,
+        sharingHex: String?,
+        signingHex: String?,
+        kem: String?,
+        kemSignature: String?,
+    ): uniffi.pingolin_mobile.CircleKeySeal? {
+        if (!pqSealWritersEnabled() || version <= 0 || kem.isNullOrBlank() || kemSignature.isNullOrBlank()) return null
+        if (sharingHex.isNullOrBlank() || signingHex.isNullOrBlank()) return null
+        if (runCatching { cryptoManager.getActiveVersion(circleId) }.getOrDefault(-1) != version) return null
+        return sealFor(circleId, version, selfUserId, userId, MEMBER_WRAP_DOMAIN, mapOf(userId.lowercase() to ListedKem(kem, kemSignature)), sharingHex, signingHex)
+    }
+
     /** A circle's first key from a confirmed member only; tests swap in a stand-in. */
     internal var firstKeys: FirstKeys = SdkMembership(cryptoManager)
 
@@ -803,6 +950,7 @@ class CircleRepository @Inject constructor(
             accessOpen = { sessionManager.shouldBeTracking() },
             // Never finer than the circle gets now.
             coarsenRadiusNow = { locationRepository.get().coarsenRadiusMetersFor(it, System.currentTimeMillis()) },
+            mayResealAt = { lat, lng -> locationRepository.get().mayResealAt(lat, lng) },
         )
     }
 
@@ -981,10 +1129,13 @@ class CircleRepository @Inject constructor(
                 Log.i(TAG, "Own wrap for ${bundle.circleId} v${bundle.keyVersion} not signed: the key was taken on trust")
                 continue
             }
-            val encryptedKey = "${bundle.encryptedCircleKey.nonce}${bundle.encryptedCircleKey.ciphertext}"
+            // Only copies with a classical wrap are listed here (importCircleKeys).
+            val classical = bundle.encryptedCircleKey ?: continue
+            val ephemeralPublicKey = bundle.ephemeralPublicKey ?: continue
+            val encryptedKey = "${classical.nonce}${classical.ciphertext}"
             val signature = try {
                 cryptoManager.signOwnCircleKeyWrap(
-                    bundle.circleId, selfUserId, bundle.keyVersion, encryptedKey, bundle.ephemeralPublicKey,
+                    bundle.circleId, selfUserId, bundle.keyVersion, encryptedKey, ephemeralPublicKey,
                 )
             } catch (e: Exception) {
                 // Most often: this wrap does not open to the key we hold, which is
@@ -992,9 +1143,7 @@ class CircleRepository @Inject constructor(
                 Log.w(TAG, "Own wrap for ${bundle.circleId} v${bundle.keyVersion} not signed: ${e.message}")
                 null
             } ?: continue
-            uploadOwnWrapSignature(
-                bundle.circleId, bundle.keyVersion, bundle.encryptedCircleKey, bundle.ephemeralPublicKey, signature,
-            )
+            uploadOwnWrapSignature(bundle.circleId, bundle.keyVersion, classical, ephemeralPublicKey, signature)
         }
     }
 
@@ -1045,6 +1194,13 @@ class CircleRepository @Inject constructor(
     }
 
     /**
+     * `seal_alone=1` (post-quantum): copies that are an X-Wing seal with no classical
+     * wrap are asked for only by a device that holds the account root, which opens
+     * them (storeCopy).
+     */
+    private fun sealAloneParam(): Int? = if (runCatching { cryptoManager.hasPqRoot() }.getOrDefault(false)) 1 else null
+
+    /**
      * Store a copy of [circleId]'s key. The FIRST copy this device takes for a circle comes
      * only from a member confirmed here: its wrap must verify under that member's pinned key,
      * and when the circle's name is sealed at this version the key must open it. With nobody
@@ -1064,13 +1220,20 @@ class CircleRepository @Inject constructor(
         recipientUserId: String,
         wrapSignature: String?,
         senderSigningHint: String?,
+        // Post-quantum: the same key sealed to this account's X-Wing key and its signature,
+        // beside the classical wrap. A first copy (storeFirstCircleKey) is taken on the
+        // classical wrap alone. The signature's ML-DSA half is checked by the SDK under the
+        // sender's pinned ML-DSA key.
+        pqWrap: String? = null,
+        pqWrapSignature: String? = null,
+        pqWrapSignatureMldsa: String? = null,
     ) {
         if (personalSlot(circleId, "copy")) throw NotACircle(circleId)
         val hasKey = runCatching { cryptoManager.hasCircleKey(circleId) }.getOrDefault(true)
         if (hasKey || senderUserId.equals(recipientUserId, ignoreCase = true)) {
-            cryptoManager.storeCircleKey(
+            storeWrap(
                 circleId, encryptedKey, ephemeralPublicKey, keyVersion, senderUserId, recipientUserId,
-                wrapSignature, senderSigningHint,
+                wrapSignature, senderSigningHint, pqWrap, pqWrapSignature, pqWrapSignatureMldsa,
             )
             return
         }
@@ -1079,14 +1242,21 @@ class CircleRepository @Inject constructor(
             .firstOrNull { it.equals(senderUserId, ignoreCase = true) }
             ?.takeUnless { snapshot.result.receiveOnly(it) }
         val confirmedKey = confirmedSender?.let { memberPins.pinnedSigningKey(circleId, it) }
+        val sealedName = sealedNames[circleId]
+            ?.takeIf { (_, sealedAt) -> sealedAt == keyVersion }
+            ?.first?.let { EncryptedData(nonce = it.nonce, ciphertext = it.ciphertext) }
         when {
             confirmedKey != null && !wrapSignature.isNullOrBlank() -> {
-                val sealedName = sealedNames[circleId]
-                    ?.takeIf { (_, sealedAt) -> sealedAt == keyVersion }
-                    ?.first?.let { EncryptedData(nonce = it.nonce, ciphertext = it.ciphertext) }
                 firstKeys.storeFirstCircleKey(
                     circleId, encryptedKey, ephemeralPublicKey, keyVersion, senderUserId, recipientUserId,
                     wrapSignature, confirmedKey, sealedName,
+                )
+            }
+            // Post-quantum, seals alone: the first copy is the seal, from a confirmed member.
+            confirmedKey != null && encryptedKey.isEmpty() && !pqWrap.isNullOrBlank() && !pqWrapSignature.isNullOrBlank() -> {
+                firstKeys.storeFirstCircleKeyFromSeal(
+                    circleId, keyVersion, senderUserId, recipientUserId, pqWrap, pqWrapSignature, confirmedKey, sealedName,
+                    pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
                 )
             }
             !snapshot.result.anchored -> {
@@ -1098,13 +1268,44 @@ class CircleRepository @Inject constructor(
                     Log.w(TAG, "$circleId: this account's invitation names another address than the one here; its first copy waits")
                     throw FirstCopyNotYet(circleId)
                 }
-                cryptoManager.storeCircleKey(
+                storeWrap(
                     circleId, encryptedKey, ephemeralPublicKey, keyVersion, senderUserId, recipientUserId,
-                    wrapSignature, senderSigningHint,
+                    wrapSignature, senderSigningHint, pqWrap, pqWrapSignature, pqWrapSignatureMldsa,
                 )
                 firstKeySenders[circleId] = senderUserId
             }
             else -> throw MobileException.SignatureInvalid("first copy of $circleId is not from a member confirmed here")
+        }
+    }
+
+    /**
+     * A copy with a post-quantum seal beside it is stored with the SDK's storeCircleKeyWithSeal,
+     * which checks the seal under the signer the classical wrap verified under; a copy without
+     * one is stored exactly as before.
+     */
+    private fun storeWrap(
+        circleId: String,
+        encryptedKey: String,
+        ephemeralPublicKey: String,
+        keyVersion: Int,
+        senderUserId: String,
+        recipientUserId: String,
+        wrapSignature: String?,
+        senderSigningHint: String?,
+        pqWrap: String?,
+        pqWrapSignature: String?,
+        pqWrapSignatureMldsa: String?,
+    ) {
+        if (pqWrap.isNullOrEmpty() || pqWrapSignature.isNullOrEmpty()) {
+            cryptoManager.storeCircleKey(
+                circleId, encryptedKey, ephemeralPublicKey, keyVersion, senderUserId, recipientUserId,
+                wrapSignature, senderSigningHint,
+            )
+        } else {
+            cryptoManager.storeCircleKeyWithSeal(
+                circleId, encryptedKey, ephemeralPublicKey, keyVersion, senderUserId, recipientUserId,
+                wrapSignature, senderSigningHint, pqWrap, pqWrapSignature, pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
+            )
         }
     }
 
@@ -1122,7 +1323,7 @@ class CircleRepository @Inject constructor(
             // unwrap and the circles go silent with their data intact.
             previousIdentityLoader.ensureLoaded()
 
-            val response = tracksApi.getCircleKeys()
+            val response = tracksApi.getCircleKeys(sealAlone = sealAloneParam())
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 val keyBundles = response.body()!!.data!!
                 // The version each circle is sealed under before this import: one that moves takes
@@ -1149,10 +1350,13 @@ class CircleRepository @Inject constructor(
                     var count = 0
                     for (bundle in keyBundles) {
                     try {
-                        // Skip bundles with empty keys (member hasn't completed E2EE key exchange)
-                        if (bundle.ephemeralPublicKey.isNullOrBlank() ||
-                            bundle.encryptedCircleKey.nonce.isNullOrBlank() ||
-                            bundle.encryptedCircleKey.ciphertext.isNullOrBlank()) {
+                        // Skip bundles with empty keys (member hasn't completed E2EE key exchange).
+                        // A copy that is a seal alone has no classical wrap, and is no gap.
+                        val sealAlone = bundle.encryptedCircleKey == null && bundle.ephemeralPublicKey == null &&
+                            !bundle.pqWrap.isNullOrBlank() && !bundle.pqWrapSignature.isNullOrBlank()
+                        if (!sealAlone && (bundle.ephemeralPublicKey.isNullOrBlank() ||
+                            bundle.encryptedCircleKey?.nonce.isNullOrBlank() ||
+                            bundle.encryptedCircleKey?.ciphertext.isNullOrBlank())) {
                             android.util.Log.d("CircleRepository", "Skipping circle ${bundle.circleId}: incomplete key exchange")
                             continue
                         }
@@ -1188,10 +1392,12 @@ class CircleRepository @Inject constructor(
                         // For the records import after this one: the links it walks.
                         lastKeyChains[circleId] = bundle.keyChain.orEmpty()
 
-                        // Always attempt to store, storeCircleKey handles version
+                        // Always attempt to store: storeCircleKey handles version
                         // updates and is idempotent for the same key.
-                        // SDK expects hex(nonce || ciphertext), concatenate without separator
-                        val encryptedKey = "${bundle.encryptedCircleKey.nonce}${bundle.encryptedCircleKey.ciphertext}"
+                        // SDK expects hex(nonce || ciphertext): concatenate without separator
+                        // Empty, with the ephemeral key, for a copy that is a seal alone.
+                        val encryptedKey = bundle.encryptedCircleKey?.let { "${it.nonce}${it.ciphertext}" }.orEmpty()
+                        if (encryptedKey.isEmpty() && (bundle.pqWrap.isNullOrBlank() || bundle.pqWrapSignature.isNullOrBlank())) continue
                         // Verify-on-store. Resolve the sender's signing key from our
                         // own locally-pinned member directory, NOT the
                         // server-supplied `bundle.senderSigningPubkey`. Verifying
@@ -1211,14 +1417,18 @@ class CircleRepository @Inject constructor(
                             storeCopy(
                                 circleId,
                                 encryptedKey,
-                                bundle.ephemeralPublicKey,
+                                bundle.ephemeralPublicKey.orEmpty(),
                                 bundle.keyVersion,
                                 senderUserId,
                                 recipientUserId,
                                 bundle.wrapSignature,
                                 senderSigningPubkey,
+                                bundle.pqWrap,
+                                bundle.pqWrapSignature,
+                                bundle.pqWrapSignatureMldsa,
                             )
-                            if (senderUserId == recipientUserId && bundle.wrapSignature.isNullOrBlank()) {
+                            // A seal alone has no classical wrap to sign; its seal is signed already.
+                            if (senderUserId == recipientUserId && bundle.wrapSignature.isNullOrBlank() && bundle.encryptedCircleKey != null) {
                                 unsignedOwnWraps += bundle
                             }
                         } catch (e: FirstCopyNotYet) {
@@ -1304,6 +1514,8 @@ class CircleRepository @Inject constructor(
                     scheduleLastKnownReseal(moved)
                     // And its name, which a newcomer can't open under the older key.
                     scheduleOwnNameSeal(moved)
+                    // And its picture's key; the pictures there that didn't open are tried again.
+                    runCatching { avatars.get().keysMoved(moved) }
                     // Another member's SOS there that waited on this key is judged again now.
                     runCatching { sosRepository.get().keysMoved(moved) }
                 }
@@ -1353,7 +1565,7 @@ class CircleRepository @Inject constructor(
         while (page.hasMore) {
             val cursor = page.cursor ?: break
             if (++pages > MAX_CIRCLE_PAGES) break
-            val next = runCatching { tracksApi.getCirclesPaginated(cursor = cursor, limit = CIRCLE_PAGE_SIZE) }.getOrNull()
+            val next = runCatching { tracksApi.getCirclesPaginated(cursor = cursor, limit = CIRCLE_PAGE_SIZE, sealAlone = sealAloneParam()) }.getOrNull()
             page = next?.body()?.takeIf { next.isSuccessful && it.success }?.data ?: break
             later += page.items
         }
@@ -1438,7 +1650,7 @@ class CircleRepository @Inject constructor(
             val known = (stored - respelled.toSet()).associateBy { it.id }
 
             Log.d(TAG, "refreshCircles: Calling API getCircles")
-            val response = tracksApi.getCircles()
+            val response = tracksApi.getCircles(sealAlone = sealAloneParam())
 
             Log.d(TAG, "refreshCircles: Response code=${response.code()}, isSuccessful=${response.isSuccessful}")
             Log.d(TAG, "refreshCircles: Response body success=${response.body()?.success}, data=${response.body()?.data?.items?.size} circles")
@@ -1558,6 +1770,7 @@ class CircleRepository @Inject constructor(
             // rest are fetched, in the background (see mirrorPrivacy). Local-only.
             mirrorPrivacy(dtos)
 
+            scheduleAvatarShares()
 
             Result.success(circles)
         } catch (e: Exception) {
@@ -1633,7 +1846,7 @@ class CircleRepository @Inject constructor(
             // refresh.
             val known = runCatching { circleDao.getAll() }.getOrDefault(emptyList())
                 .associateBy { it.id }
-            val response = tracksApi.getCirclesPaginated(cursor = null, limit = PAGE_SIZE)
+            val response = tracksApi.getCirclesPaginated(cursor = null, limit = PAGE_SIZE, sealAlone = sealAloneParam())
 
             if (!response.isSuccessful) {
                 val errorBody = response.errorBody()?.string()
@@ -1697,6 +1910,8 @@ class CircleRepository @Inject constructor(
             // background send reads it (see refreshCircles). Local-only.
             mirrorPrivacy(paginatedData.items)
 
+            scheduleAvatarShares()
+
             Result.success(circles)
         } catch (e: Exception) {
             Log.e(TAG, "loadInitialCircles: Exception", e)
@@ -1726,7 +1941,8 @@ class CircleRepository @Inject constructor(
         return try {
             val response = tracksApi.getCirclesPaginated(
                 cursor = currentState.cursor,
-                limit = PAGE_SIZE
+                limit = PAGE_SIZE,
+                sealAlone = sealAloneParam(),
             )
 
             if (!response.isSuccessful) {
@@ -1770,6 +1986,8 @@ class CircleRepository @Inject constructor(
             // Sync privacy for the newly paged-in circles too, so users with more
             // than one page don't fail-open on page 2+ circles. Local-only.
             mirrorPrivacy(paginatedData.items)
+
+            scheduleAvatarShares()
 
             Result.success(circles)
         } catch (e: Exception) {
@@ -2105,8 +2323,10 @@ class CircleRepository @Inject constructor(
         val leftBehind = wrapVersion < circleVersion
         var refused = false
         return try {
-            // A wrapped key rides along with the circle, so store it via ECDH first.
-            if (dto.encryptedKey != null && dto.ephemeralPublicKey != null) {
+            // A wrapped key rides along with the circle, so store it via ECDH first. A copy that is
+            // a seal alone (asked for with seal_alone=1) comes with no classical wrap.
+            val sealAlone = dto.encryptedKey == null && !dto.pqWrap.isNullOrBlank() && !dto.pqWrapSignature.isNullOrBlank()
+            if ((dto.encryptedKey != null && dto.ephemeralPublicKey != null) || sealAlone) {
                 Log.d(TAG, "decryptCircleName: Storing key for circle ${dto.id}, version=${dto.keyVersion}")
                 val recipientUserId = sessionManager.getUserId().orEmpty()
                 // Verify the wrap against the SENDER'S LOCALLY-PINNED signing key
@@ -2118,13 +2338,16 @@ class CircleRepository @Inject constructor(
                 try {
                     storeCopy(
                         dto.id,
-                        "${dto.encryptedKey.nonce}${dto.encryptedKey.ciphertext}",
-                        dto.ephemeralPublicKey,
+                        dto.encryptedKey?.let { "${it.nonce}${it.ciphertext}" }.orEmpty(),
+                        dto.ephemeralPublicKey.orEmpty(),
                         wrapVersion,
                         ownSlotSender(dto.senderUserId, recipientUserId),
                         recipientUserId,
                         dto.wrapSignature,
                         senderSigningPubkey,
+                        dto.pqWrap,
+                        dto.pqWrapSignature,
+                        dto.pqWrapSignatureMldsa,
                     )
                 } catch (e: FirstCopyNotYet) {
                     Log.i(TAG, "decryptCircleName: first copy of ${dto.id} waits for its member list")
@@ -2296,6 +2519,8 @@ class CircleRepository @Inject constructor(
             Log.d(TAG, "createCircle: Key and genesis prepared for ${recorded.circleId}")
 
             val encryptedName = cryptoManager.encryptDataV2(recorded.circleId, name, "name")
+            // Post-quantum: the creator's own copy sealed to its X-Wing key beside the wrap.
+            val ownSeal = if (pqSealWritersEnabled()) sealFor(recorded.circleId, 1, selfUserId, selfUserId, MEMBER_WRAP_DOMAIN, emptyMap()) else null
 
             val response = tracksApi.createCircle(
                 CreateCircleRequest(
@@ -2312,7 +2537,10 @@ class CircleRepository @Inject constructor(
                         clientNoticeVersion = noticeVersion,
                     ),
                     circleId = recorded.circleId,
-                    genesis = RefreshRecordPayload(recorded.genesis.recordHex, recorded.genesis.signatureHex),
+                    genesis = RefreshRecordPayload(recorded.genesis.recordHex, recorded.genesis.signatureHex, recorded.genesis.signatureMldsaHex),
+                    pqWrap = ownSeal?.pqWrapHex,
+                    pqWrapSignature = ownSeal?.pqWrapSignatureHex,
+                    pqWrapSignatureMldsa = ownSeal?.pqWrapSignatureMldsaHex,
                 )
             )
 
@@ -2370,6 +2598,7 @@ class CircleRepository @Inject constructor(
 
                 // E2EE: Upload encrypted display name for this circle
                 try { uploadEncryptedDisplayNames() } catch (_: Exception) {}
+                scheduleAvatarShares()
 
                 // A fresh position goes to the new circle now. The person's earlier personal
                 // history does not: the location notice covers sharing from here on, and the
@@ -2412,7 +2641,9 @@ class CircleRepository @Inject constructor(
         email: String,
         keepIfBehind: Boolean = false,
         pendingRun: com.pingolin.track.domain.pending.PendingRun? = null,
-    ): Result<InviteResponse> = invite(circleId, email, keepIfBehind, pendingRun, confirmed = null)
+        /** Off unless the person asks: a newcomer sees the circle from when they join. */
+        sharePast: Boolean = false,
+    ): Result<InviteResponse> = invite(circleId, email, keepIfBehind, pendingRun, confirmed = null, sharePast = sharePast)
 
     /**
      * [inviteToCircle]; after "It's them" ([confirmInviteeAndInvite]) only to [confirmed]'s
@@ -2424,6 +2655,7 @@ class CircleRepository @Inject constructor(
         keepIfBehind: Boolean,
         pendingRun: com.pingolin.track.domain.pending.PendingRun?,
         confirmed: InviteeChangedException?,
+        sharePast: Boolean,
     ): Result<InviteResponse> {
         Log.d(TAG, "inviteToCircle: circleId=$circleId email=$email")
         if (personalSlot(circleId, "invitation")) return Result.failure(Exception(INVITE_NOT_SENT))
@@ -2435,7 +2667,7 @@ class CircleRepository @Inject constructor(
                 pendingChanges.circleName(circleId), email.trim().lowercase(),
                 confirmedUserId = confirmed?.userId, confirmedSharingKey = confirmed?.sharingKeyHex,
                 confirmedSigningKey = confirmed?.signingKeyHex, addressCheck = addressCheck,
-                tapVersion = heldVersion(circleId),
+                tapVersion = heldVersion(circleId), sharePast = sharePast,
             ),
         )
         return try {
@@ -2555,14 +2787,14 @@ class CircleRepository @Inject constructor(
                     // Nothing to wrap yet, invitee exposes no sharing key (or no
                     // account matched). The newcomer is handed the circle when they join.
                     Log.d(TAG, "Recipient has no public key, sending invite without pre-encrypted key")
-                    InviteRequest(email = email, circleName = nameForInvitee)
+                    InviteRequest(email = email, circleName = nameForInvitee, sharePast = sharePast.takeIf { it })
                 } else if (recipientUserId.isNullOrBlank()) {
                     // SEND-SIDE TOFU (invite): we have a sharing key but no
                     // user_id to key the pin on. NEVER pre-wrap the LIVE circle
                     // key to a key we can't pin/re-check, a malicious server
                     // could substitute it.
                     Log.w(TAG, "Invite lookup returned a sharing key with no user_id — skipping pre-wrap (fail-safe, lazy delivery)")
-                    InviteRequest(email = email, circleName = nameForInvitee)
+                    InviteRequest(email = email, circleName = nameForInvitee, sharePast = sharePast.takeIf { it })
                 } else {
                     // SEND-SIDE TOFU (invite): if we already pinned this account (this
                     // circle's pin, else the identity one), BOTH looked-up keys MUST match or
@@ -2587,6 +2819,7 @@ class CircleRepository @Inject constructor(
                         throw InviteeChangedException(
                             circleId, email, recipientUserId, publicKey, signing,
                             computeSafetyNumber(recipientUserId, publicKey, signing),
+                            sharePast = sharePast,
                         )
                     }
                     if (!pinned) {
@@ -2604,9 +2837,11 @@ class CircleRepository @Inject constructor(
                         // The key an invitation carries is a delivery: without it the
                         // invitee waits, and the late-joiner question applies.
                         Log.i(TAG, "Invite to $circleId goes without the circle's key: this account isn't an owner or admin in its chain")
-                        InviteRequest(email = email, circleName = nameForInvitee)
+                        InviteRequest(email = email, circleName = nameForInvitee, sharePast = sharePast.takeIf { it })
                     } else {
                         Log.d(TAG, "Pre-encrypting circle key for invite recipient")
+                        // The version the SDK wraps at (its active one), for the seal beside it.
+                        val wrapVersion = runCatching { cryptoManager.getActiveVersion(circleId) }.getOrDefault(0)
                         // BIND THE RECIPIENT: `recipient_user_id` is part of the signature
                         // input, so a wrap signed for "" never verifies anywhere (a re-invited
                         // member would refuse every such wrap and freeze on an old key).
@@ -2619,6 +2854,10 @@ class CircleRepository @Inject constructor(
                             // passed for parity with the iOS app rather than effect.
                             recipientSigningKey.orEmpty(),
                         )
+                        val seal = inviteeSeal(
+                            circleId, wrapVersion, selfUserId, recipientUserId, publicKey, recipientSigningKey,
+                            lookup?.kemPublicKey, lookup?.kemKeySignature,
+                        )
                         InviteRequest(
                             email = email,
                             encryptedCircleKey = EncryptedPayload(
@@ -2627,8 +2866,12 @@ class CircleRepository @Inject constructor(
                             ),
                             ephemeralPublicKey = keyBundle.ephemeralPublicKey,
                             circleName = nameForInvitee,
-                            wrapSignature = keyBundle.wrapSignature.takeIf { it.isNotEmpty() }
-                        )
+                            wrapSignature = keyBundle.wrapSignature.takeIf { it.isNotEmpty() },
+                            sharePast = sharePast.takeIf { it },
+                            pqWrap = seal?.pqWrapHex,
+                            pqWrapSignature = seal?.pqWrapSignatureHex,
+                            pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
+                        ).sealAloneIf(pqSealAloneWritersEnabled() && ((lookup?.pqReads ?: 0) and READS_SEAL_ALONE) != 0)
                     }
                 }
             } catch (e: RecipientKeyChangedException) {
@@ -2639,7 +2882,7 @@ class CircleRepository @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to pre-encrypt circle key, falling back: ${e.message}")
-                InviteRequest(email = email, circleName = nameForInvitee)
+                InviteRequest(email = email, circleName = nameForInvitee, sharePast = sharePast.takeIf { it })
             }
 
             // The signed invitation: to the account the server named, with exactly
@@ -2686,6 +2929,7 @@ class CircleRepository @Inject constructor(
             val signedRequest = request.copy(
                 statement = statement?.statementHex,
                 statementSignature = statement?.signatureHex,
+                statementSignatureMldsa = statement?.signatureMldsaHex,
                 clientRequestId = pendingRun?.requestId,
             )
 
@@ -2758,7 +3002,7 @@ class CircleRepository @Inject constructor(
         // Behind, or the address can't be checked: kept with the details the person confirmed,
         // taken only when it runs. Else they are taken once the address has answered, for that
         // account only, and the invitation goes out as usual.
-        invite(change.circleId, change.email, keepIfBehind = keepIfBehind, pendingRun = pendingRun, confirmed = change)
+        invite(change.circleId, change.email, keepIfBehind = keepIfBehind, pendingRun = pendingRun, confirmed = change, sharePast = change.sharePast)
 
     /**
      * Invite a user to a circle with a caller-supplied pre-encrypted circle key.
@@ -3083,9 +3327,9 @@ class CircleRepository @Inject constructor(
         }
     }
 
-    suspend fun leaveCircle(circleId: String): Result<Unit> {
+    suspend fun leaveCircle(circleId: String, eraseLocations: Boolean = false): Result<Unit> {
         return try {
-            val response = tracksApi.leaveCircle(circleId)
+            val response = tracksApi.leaveCircle(circleId, eraseLocations.takeIf { it })
             if (response.isSuccessful) {
                 forgetCircleHere(circleId)
                 Result.success(Unit)
@@ -3094,6 +3338,23 @@ class CircleRepository @Inject constructor(
             }
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /** How deleting this account's own locations in a circle ended. */
+    enum class LocationErasure { DONE, TOO_MANY, FAILED }
+
+    /** Deletes this account's own locations in [circleId] (legal review M-P8). The server finishes what it queued. */
+    suspend fun eraseMyLocations(circleId: String): LocationErasure {
+        return try {
+            val response = tracksApi.eraseMyLocations(circleId)
+            when {
+                response.isSuccessful -> LocationErasure.DONE
+                response.code() == 429 -> LocationErasure.TOO_MANY
+                else -> LocationErasure.FAILED
+            }
+        } catch (e: Exception) {
+            LocationErasure.FAILED
         }
     }
 
@@ -3129,6 +3390,7 @@ class CircleRepository @Inject constructor(
     private fun forgetCircleKeys(circleId: String) {
         runCatching { cryptoManager.forgetCircle(circleId) }
             .onFailure { Log.w(TAG, "forgetCircle failed for $circleId: ${it.javaClass.simpleName}") }
+        runCatching { avatars.get().forgetCircle(circleId) }
         lastKeyChains.remove(circleId)
         recordsJudged.remove(circleId)
         recordsAwaitList.remove(circleId)
@@ -3165,6 +3427,7 @@ class CircleRepository @Inject constructor(
         circleMemberDao.deleteByCircle(circleId)
         // What was kept for it goes with it.
         runCatching { locationRepository.get().forgetCircleLocations(circleId) }
+        runCatching { avatars.get().forgetCircle(circleId) }
     }
 
     /**
@@ -3296,20 +3559,23 @@ class CircleRepository @Inject constructor(
                 // The WHOLE roster, every page, not the first one (50) alone.
                 val rawMembers = allMemberPages(circleId, response.body()!!.data!!)
                     ?: return Result.failure(Exception("Failed to fetch the rest of the member list"))
+                // The names this phone opened here before, shown for one it can't open now:
+                // sealed under a key version it doesn't hold (yet), or its keys not read yet
+                // after a start. Only a name opened here, never the server's words.
+                val openedBefore = runCatching { circleMemberDao.getByCircle(circleId) }.getOrDefault(emptyList())
+                    .filter { it.nameOpened }.associate { it.userId to it.displayName }
                 // Per-member display-name decrypt is pure CPU (UniFFI) and refreshMembers
                 // runs concurrently per-circle (MainViewModel fan-out), so move it off the
                 // Main thread.
                 val members = withContext(Dispatchers.Default) {
                     rawMembers.map { dto ->
                     // E2EE: Prefer encrypted display name (decrypted with circle key)
-                    val opened = if (dto.encryptedDisplayName != null &&
-                        dto.encryptedDisplayName.nonce.isNotBlank() &&
-                        dto.encryptedDisplayName.ciphertext.isNotBlank() &&
-                        cryptoManager.hasCircleKey(circleId)) {
+                    val sealedName = dto.encryptedDisplayName?.takeIf { it.nonce.isNotBlank() && it.ciphertext.isNotBlank() }
+                    val opened = if (sealedName != null && cryptoManager.hasCircleKey(circleId)) {
                         try {
                             val encData = uniffi.pingolin_mobile.EncryptedData(
-                                nonce = dto.encryptedDisplayName.nonce,
-                                ciphertext = dto.encryptedDisplayName.ciphertext
+                                nonce = sealedName.nonce,
+                                ciphertext = sealedName.ciphertext
                             )
                             cryptoManager.decryptDataV2(circleId, encData, "display_name")
                         } catch (_: Exception) {
@@ -3318,7 +3584,8 @@ class CircleRepository @Inject constructor(
                     } else {
                         null
                     }
-                    val name = opened ?: dto.displayName ?: "Member"
+                    val kept = openedBefore[dto.userId]?.takeIf { opened == null && dto.displayName == null && sealedName != null }
+                    val name = opened ?: dto.displayName ?: kept ?: "Member"
                     // Cache the member's keys for later wrap calls and their security
                     // details. Nobody is pinned for being listed: pins are made only for
                     // members this device confirms (in applyMemberTrust).
@@ -3336,7 +3603,7 @@ class CircleRepository @Inject constructor(
                         canSeeRealtime = dto.canSeeRealtime,
                         canSeeHistory = dto.canSeeHistory,
                         joinedAt = (dto.joinedDayBucket?.toLong() ?: 0L) * 86400L * 1000L,
-                        nameOpened = opened != null,
+                        nameOpened = opened != null || kept != null,
                         locationSharing = locationSharing,
                         sharingPausedUntil = sharingPausedUntil,
                         historySharing = com.pingolin.track.ui.circles.MemberSharing.historyFromWire(dto.historySharing),
@@ -3387,6 +3654,16 @@ class CircleRepository @Inject constructor(
                         runCatching { sealOwnNameIfOwed(circleId, own) }
                             .onFailure { Log.w(TAG, "Own name for $circleId: ${it.javaClass.simpleName}") }
                     }
+                }
+                // Its picture too, where the circle's share is behind its key; and the pictures of the members
+                // this device shows.
+                scheduleAvatarShares()
+                val shownIds = keepIds.toSet()
+                runCatching {
+                    avatars.get().noteRoster(
+                        circleId,
+                        rawMembers.filter { it.userId in shownIds }.map { AvatarRepository.RosterPicture(it.userId, it.avatarId) },
+                    )
                 }
                 // And the late-joiner check.
                 if (trust != null) runCatching { raiseLateJoinerQuestions(circleId, members.associate { it.userId to it.displayName }) }
@@ -3441,7 +3718,7 @@ class CircleRepository @Inject constructor(
         signingKeyHex = signingPublicKey,
         keyVersion = keyVersion,
         statements = (listOfNotNull(invitation) + vouches.orEmpty())
-            .map { MembershipStatements.Signed(it.statement, it.signature) },
+            .map { MembershipStatements.Signed(it.statement, it.signature, it.signatureMldsa) },
     )
 
     /** This device's own sharing key, hex (the SDK exports it base64). */
@@ -3682,6 +3959,13 @@ class CircleRepository @Inject constructor(
         runCatching { cryptoManager.retainMemberPins(circleId, keep.distinct()) }
             .onSuccess { retired -> if (retired > 0u) Log.i(TAG, "Retired $retired pin(s) in $circleId of people this device does not confirm") }
             .onFailure { Log.w(TAG, "retainMemberPins failed for $circleId: ${it.message}") }
+        // Post-quantum signatures: their ML-DSA keys beside the keys just pinned, in
+        // the background; nothing here waits for it (MlDsaPinPass).
+        val mldsaMembers = keep.distinct().filterNot { it.equals(selfUserId, ignoreCase = true) }
+        deliveryScope.launch {
+            runCatching { mldsaPinPass.run(circleId, mldsaMembers) }
+                .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it else Log.w(TAG, "ML-DSA pin pass failed for $circleId: ${it.javaClass.simpleName}") }
+        }
 
         // A statement about keys other than the ones this device pinned for them: the
         // question, never a new pin.
@@ -4021,6 +4305,9 @@ class CircleRepository @Inject constructor(
     /** Where deliveries run off the caller's path; tests run them on their own scheduler. */
     internal var deliveryScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 
+    /** Pins confirmed members' ML-DSA keys after the roster pass (post-quantum signatures). */
+    internal var mldsaPinPass = MlDsaPinPass(tracksApi, cryptoManager)
+
     /** Deliver from the member list just judged, off the caller's path (on refresh). */
     private fun scheduleDelivery(circleId: String) {
         deliveryScope.launch {
@@ -4176,6 +4463,7 @@ class CircleRepository @Inject constructor(
         if (!deliveriesInFlight.add(circleId)) return 0
         var delivered = 0
         try {
+            val kems = memberKemKeys(circleId)
             for (target in targets) {
                 val bundle = try {
                     cryptoManager.wrapCircleKeyForMemberFull(
@@ -4200,7 +4488,18 @@ class CircleRepository @Inject constructor(
                         ),
                         ephemeralPublicKey = bundle.ephemeralPublicKey,
                         wrapSignature = bundle.wrapSignature,
-                    ),
+                    ).let { request ->
+                        val seal = sealFor(
+                            circleId, activeVersion, selfUserId, target.userId, MEMBER_WRAP_DOMAIN, kems,
+                            target.sharingKeyHex, target.signingKeyHex,
+                        )
+                        request.copy(
+                            pqWrap = seal?.pqWrapHex,
+                            pqWrapSignature = seal?.pqWrapSignatureHex,
+                            pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
+                        )
+                            .sealAloneIf(readsAlone(kems, target.userId))
+                    },
                 )
                 deliveredAt["$circleId:${target.userId}:$activeVersion"] = System.currentTimeMillis()
                 if (response.isSuccessful && response.body()?.success == true) {
@@ -4499,7 +4798,7 @@ class CircleRepository @Inject constructor(
             tracksApi.storeMembershipStatement(
                 circleId,
                 self,
-                com.pingolin.track.data.remote.dto.StoreStatementRequest(signed.statementHex, signed.signatureHex),
+                com.pingolin.track.data.remote.dto.StoreStatementRequest(signed.statementHex, signed.signatureHex, signed.signatureMldsaHex),
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -4685,7 +4984,7 @@ class CircleRepository @Inject constructor(
         val accepted = runCatching { cryptoManager.refreshHeadVersions()[circleId] }.getOrNull() ?: return
         val ownKey = runCatching { cryptoManager.signingPublicKeyHex() }.getOrNull() ?: return
         val served = RefreshRecords.ownServedHead(heads, self)?.let { head ->
-            runCatching { cryptoManager.verifyCircleHead(head.head, head.signature, ownKey) }.getOrNull()
+            runCatching { cryptoManager.verifyCircleHead(head.head, head.signature, ownKey, head.signatureMldsa) }.getOrNull()
         }
         if (!RefreshRecords.headDue(accepted, served, circleId, self)) return
         val signed = try {
@@ -4700,7 +4999,7 @@ class CircleRepository @Inject constructor(
             }
             return
         }
-        val reply = runCatching { tracksApi.putCircleHead(circleId, PutHeadRequest(signed.headHex, signed.signatureHex)) }.getOrNull()
+        val reply = runCatching { tracksApi.putCircleHead(circleId, PutHeadRequest(signed.headHex, signed.signatureHex, signed.signatureMldsaHex)) }.getOrNull()
         if (reply?.isSuccessful != true || reply.body()?.success != true) {
             Log.w(TAG, "Head of $circleId not published: HTTP ${reply?.code()}")
         }
@@ -4760,7 +5059,7 @@ class CircleRepository @Inject constructor(
                     p.takeIf {
                         p.circleId.equals(circleId, ignoreCase = true) && p.subjectUserId.equals(row.userId, ignoreCase = true) &&
                             p.statementId.lowercase() !in dead &&
-                            p.issuedAt > removedAt && membershipStatements.verify(dto.statement, dto.signature, ownKey)
+                            p.issuedAt > removedAt && membershipStatements.verify(dto.statement, dto.signature, ownKey, dto.signatureMldsa)
                     }
                 }?.let { row.userId to it }
             }
@@ -5049,7 +5348,9 @@ class CircleRepository @Inject constructor(
         val circleName = circleDao.getById(circleId)?.name?.takeUnless { LockedCircle.isPlaceholder(it) }
             ?: context.getString(com.pingolin.track.R.string.location_notice_this_circle)
         for (invite in invites) {
-            val signed = invite.statement?.let { st -> invite.statementSignature?.let { MembershipStatements.Signed(st, it) } }
+            val signed = invite.statement?.let { st ->
+                invite.statementSignature?.let { MembershipStatements.Signed(st, it, invite.statementSignatureMldsa) }
+            }
             val original = signed?.let { runCatching { membershipStatements.parse(it.statementHex) }.getOrNull() }
             original?.let { inviteStatementIds[invite.id] = it.statementId }
             if (!invite.renewalRequested || signed == null || original == null) continue
@@ -5122,7 +5423,7 @@ class CircleRepository @Inject constructor(
         original: MembershipStatements.Statement,
     ): Boolean {
         val ownKey = runCatching { cryptoManager.signingPublicKeyHex() }.getOrNull() ?: return false
-        if (!membershipStatements.verify(signed.statementHex, signed.signatureHex, ownKey) &&
+        if (!membershipStatements.verify(signed.statementHex, signed.signatureHex, ownKey, signed.signatureMldsaHex) &&
             !membershipStatements.signedByOwnPreviousKey(signed.statementHex, signed.signatureHex)
         ) return false
         if (original.expiresAt <= nowSecs()) return false
@@ -5219,6 +5520,22 @@ class CircleRepository @Inject constructor(
      * question is answered. [addressCheck]: kept because the address couldn't be checked, not
      * for catching up.
      */
+    /**
+     * [inviteeSeal] for a renewal: the X-Wing key the directory lists for the address, from the
+     * account the question is about only. The lookup is asked only when this build writes seals.
+     */
+    private suspend fun renewalSeal(question: InviteRenewalQuestion, selfUserId: String, version: Int): Pair<uniffi.pingolin_mobile.CircleKeySeal, Boolean>? {
+        if (!pqSealWritersEnabled() || version <= 0) return null
+        val listed = runCatching { tracksApi.lookupPublicKey(question.email).body()?.data }.getOrNull() ?: return null
+        if (listed.userId == null || !listed.userId.equals(question.userId, ignoreCase = true)) return null
+        val seal = inviteeSeal(
+            question.circleId, version, selfUserId, question.userId, question.sharingKeyHex, question.signingKeyHex,
+            listed.kemPublicKey, listed.kemKeySignature,
+        ) ?: return null
+        // With it, whether the invitee reads a seal alone.
+        return seal to (pqSealAloneWritersEnabled() && ((listed.pqReads ?: 0) and READS_SEAL_ALONE) != 0)
+    }
+
     private suspend fun keepRenewal(question: InviteRenewalQuestion, addressCheck: Boolean): Result<Unit> {
         val lapsesAtMs = runCatching { membershipStatements.parse(question.original.statementHex)?.expiresAt }
             .getOrNull()?.takeIf { it > 0 }?.let { it * 1000 }
@@ -5313,6 +5630,7 @@ class CircleRepository @Inject constructor(
             // (PendingRun.beforeSend).
             pendingRun?.beforeSend?.invoke()
             // The key a renewed invitation carries is a delivery too.
+            val wrapVersion = runCatching { cryptoManager.getActiveVersion(question.circleId) }.getOrDefault(0)
             val wrap = if (currentKeyGate.holdsCurrentKey(question.circleId) && invitationKeyMayGo(question.circleId)) {
                 runCatching {
                     cryptoManager.wrapCircleKeyForMemberFull(
@@ -5328,10 +5646,19 @@ class CircleRepository @Inject constructor(
                 com.pingolin.track.data.remote.dto.RenewInvitationRequest(
                     statement = renewed.statementHex,
                     statementSignature = renewed.signatureHex,
+                    statementSignatureMldsa = renewed.signatureMldsaHex,
                     encryptedCircleKey = wrap?.let { EncryptedPayload(it.encryptedCircleKey.nonce, it.encryptedCircleKey.ciphertext) },
                     ephemeralPublicKey = wrap?.ephemeralPublicKey,
                     wrapSignature = wrap?.wrapSignature,
-                ),
+                ).let { request ->
+                    val sealed = if (wrap == null) null else renewalSeal(question, selfUserId, wrapVersion)
+                    request.copy(
+                        pqWrap = sealed?.first?.pqWrapHex,
+                        pqWrapSignature = sealed?.first?.pqWrapSignatureHex,
+                        pqWrapSignatureMldsa = sealed?.first?.pqWrapSignatureMldsaHex,
+                    )
+                        .sealAloneIf(sealed?.second == true)
+                },
             )
             if (response.isSuccessful && response.body()?.data?.renewed == true) {
                 answerRenewal(question)
@@ -5409,8 +5736,9 @@ class CircleRepository @Inject constructor(
         // Only a whole list says it ended: the route stops at 1000.
         val invite = invites.firstOrNull { it.id == inviteId }
             ?: return if (invites.size < INVITE_LIST_CAP) RenewalNow.Ended else RenewalNow.CouldNotRead
-        val signed = invite.statement?.let { st -> invite.statementSignature?.let { MembershipStatements.Signed(st, it) } }
-            ?: return RenewalNow.Ended
+        val signed = invite.statement?.let { st ->
+            invite.statementSignature?.let { MembershipStatements.Signed(st, it, invite.statementSignatureMldsa) }
+        } ?: return RenewalNow.Ended
         val original = runCatching { membershipStatements.parse(signed.statementHex) }.getOrNull() ?: return RenewalNow.Ended
         val holds = try { originalStillHolds(circleId, signed, original) } catch (e: com.pingolin.track.util.StoreUnreadable) { return RenewalNow.CouldNotRead }
         if (!original.statementId.equals(statementId, ignoreCase = true) || original.circleId != circleId ||
@@ -5528,6 +5856,11 @@ class CircleRepository @Inject constructor(
         }
     }
 
+    /** This account's picture, looked at for the circles that need its key wrapped, off the caller's path. */
+    private fun scheduleAvatarShares() {
+        runCatching { avatars.get().scheduleShareCheck() }
+    }
+
     /**
      * Seal this account's name ([OwnName.of]: the display name, else the address) under [circleId]'s
      * CURRENT key, with the field tag every reader opens it with ("display_name"), and send it
@@ -5562,26 +5895,60 @@ class CircleRepository @Inject constructor(
     }
 
     /**
-     * The roster-load backfill: seal this account's name when its own row ([ownRow]) carries none
-     * that opens here, under the current version, as that name ([OwnName.owed]). Sealing only at
-     * create and join would leave a member who joined before their key came, whose circle rotated
-     * since, or who renamed themselves unnamed, or under a stale name, on every other phone.
-     * Nothing is sent while it is current.
+     * The roster-load backfill: this account's own row ([ownRow]) against the name this device holds ([OwnName.step]).
+     * None sealed: sealed now. The same name under an older key: sealed again under the current one. Another name, or
+     * one that doesn't open: renamed elsewhere (another device, the account page, Note), or this device's name is the
+     * old one, so the account's name is asked for first ([askAccountName]), taken here, and sealed only where the row
+     * shows another. Never this device's old name over a newer one, never the row's own text. Nothing is sent while
+     * it is current.
      */
     private suspend fun sealOwnNameIfOwed(circleId: String, ownRow: com.pingolin.track.data.remote.dto.MemberResponse) {
         val name = OwnName.of(sessionManager.getDisplayName(), sessionManager.getEmail())
-        val opened = ownRow.encryptedDisplayName
-            ?.takeIf { it.nonce.isNotBlank() && it.ciphertext.isNotBlank() }
-            ?.let { blob ->
-                runCatching {
-                    cryptoManager.decryptDataV2Opened(circleId, EncryptedData(nonce = blob.nonce, ciphertext = blob.ciphertext), "display_name")
-                }.getOrNull()
-            }
-            ?.let { OwnName.Opened(it.text, runCatching { cryptoManager.isCurrentKeyVersion(circleId, it.keyVersion) }.getOrDefault(false)) }
+        val sealed = ownRow.encryptedDisplayName?.takeIf { it.nonce.isNotBlank() && it.ciphertext.isNotBlank() }
+        val opened = sealed?.let { blob ->
+            runCatching {
+                cryptoManager.decryptDataV2Opened(circleId, EncryptedData(nonce = blob.nonce, ciphertext = blob.ciphertext), "display_name")
+            }.getOrNull()
+        }?.let { OwnName.Opened(it.text, runCatching { cryptoManager.isCurrentKeyVersion(circleId, it.keyVersion) }.getOrDefault(false)) }
         val current = runCatching { cryptoManager.hasCircleKey(circleId) }.getOrDefault(false) &&
             currentKeyGate.holdsCurrentKey(circleId)
-        if (!OwnName.owed(name, opened, holdsCurrentKey = current)) return
-        sealOwnName(circleId)
+        when (OwnName.step(name, opened, sealedPresent = sealed != null, holdsCurrentKey = current)) {
+            OwnName.Step.NOTHING -> return
+            OwnName.Step.SEAL -> sealOwnName(circleId)
+            OwnName.Step.ASK_FIRST -> {
+                val account = askAccountName(circleId, opened?.text) ?: return
+                sessionManager.setDisplayName(account.name)
+                val now = OwnName.of(account.name, sessionManager.getEmail()) ?: return
+                if (opened != null && opened.current && opened.text == now) return
+                sealOwnName(circleId)
+            }
+        }
+    }
+
+    /** When each (circle, sealed name) last asked for the account's name ([askAccountName]). */
+    private val ownNameAsks = ConcurrentHashMap<String, Long>()
+
+    /**
+     * The account's own name, as `GET /api/v1/profile` reads it from the account: null when it doesn't say
+     * (`name_source` other than "account": a name of Track's own from before, or auth not answering), or can't be read.
+     * Once per circle and sealed name in [OWN_NAME_ASK_GAP_MS], so a row that keeps showing another name doesn't ask at
+     * every load.
+     */
+    private suspend fun askAccountName(circleId: String, sealed: String?): OwnName.Account? {
+        val key = "${com.pingolin.track.util.AccountIds.canonical(circleId) ?: circleId}|${sealed ?: ""}"
+        val now = System.currentTimeMillis()
+        val last = ownNameAsks[key]
+        if (last != null && now - last < OWN_NAME_ASK_GAP_MS) return null
+        ownNameAsks[key] = now
+        return try {
+            val response = tracksApi.getProfile()
+            OwnName.account(response.body()?.takeIf { response.isSuccessful && it.success }?.data)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "This account's name not read: ${e.javaClass.simpleName}")
+            null
+        }
     }
 
     /**
@@ -5723,7 +6090,15 @@ class CircleRepository @Inject constructor(
                 ),
             )
             // Read once: the error body is a one-shot stream.
-            val refusal = if (response.code() == 409) errorCodeOf(response) else null
+            val refusal = if (response.code() == 409 || response.code() == 403) errorCodeOf(response) else null
+            if (refusal == com.pingolin.track.util.ParentApproval.PARENT_APPROVAL_NEEDED) {
+                // A child's account a parent hasn't approved: the screen that asks for one (CirclesFragment).
+                return Result.failure(
+                    com.pingolin.track.data.remote.dto.ParentApprovalNeededException(
+                        ApiErrors.plainLine(response.code(), refusal, "Couldn't join the circle just now."),
+                    ),
+                )
+            }
             if (refusal == "invite_not_renewable") {
                 // Made out to keys this account no longer has, by someone who can no longer
                 // invite people to this circle: nobody can renew it.
@@ -5744,6 +6119,7 @@ class CircleRepository @Inject constructor(
                 refreshCircles(force = true)
                 // E2EE: Upload encrypted display name for the new circle
                 uploadEncryptedDisplayNames()
+                scheduleAvatarShares()
                 // Any member's app hands us the circle once it is online; the arrival time
                 // is unbounded, so POLL with backoff until the key shows up: any fixed
                 // delay silently drops the key on the floor whenever the delivery is
@@ -5777,7 +6153,8 @@ class CircleRepository @Inject constructor(
 
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ApiErrors.plainLine(response, "Couldn't join the circle just now.")))
+                // The code read above (a 409 or 403) or, for any other refusal, the body's own.
+                Result.failure(Exception(ApiErrors.plainLine(response.code(), refusal ?: ApiErrors.codeOf(response), "Couldn't join the circle just now.")))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -6195,7 +6572,10 @@ class CircleRepository @Inject constructor(
         // Build the request from the rotation bundle. `bundle.wrapSignature`
         // is the per-member Ed25519 signature (empty string if no signing
         // key loaded, server treats empty string as null/legacy).
+        val self = sessionManager.getUserId().orEmpty()
+        val kems = memberKemKeys(circleId)
         val memberKeys = rotationBundle.memberKeys.map { entry ->
+            val seal = sealFor(circleId, rotationBundle.newKeyVersion, self, entry.userId, ROTATION_WRAP_DOMAIN, kems)
             MemberKeyUpdate(
                 userId = entry.userId,
                 encryptedCircleKey = EncryptedPayload(
@@ -6203,8 +6583,11 @@ class CircleRepository @Inject constructor(
                     ciphertext = entry.bundle.encryptedCircleKey.ciphertext
                 ),
                 ephemeralPublicKey = entry.bundle.ephemeralPublicKey,
-                wrapSignature = entry.bundle.wrapSignature.takeIf { it.isNotEmpty() }
-            )
+                wrapSignature = entry.bundle.wrapSignature.takeIf { it.isNotEmpty() },
+                pqWrap = seal?.pqWrapHex,
+                pqWrapSignature = seal?.pqWrapSignatureHex,
+                pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
+            ).sealAloneIf(readsAlone(kems, entry.userId))
         }
 
         val keyChainLink = send.link?.let { link ->
@@ -6226,7 +6609,7 @@ class CircleRepository @Inject constructor(
             expectedKeyVersion = if (send.record != null) rotationBundle.newKeyVersion - 1 else circle.keyVersion,
             keyChainLink = keyChainLink,
             pendingMembers = send.pending.takeIf { it.isNotEmpty() },
-            refreshRecord = send.record?.let { RefreshRecordPayload(it.recordHex, it.signatureHex) },
+            refreshRecord = send.record?.let { RefreshRecordPayload(it.recordHex, it.signatureHex, it.signatureMldsaHex) },
         )
 
         var response = tracksApi.rotateCircleKeys(circleId, request)
@@ -6295,6 +6678,8 @@ class CircleRepository @Inject constructor(
             scheduleLastKnownReseal(listOf(circleId))
             // And its name, which a newcomer can't open under the older key.
             scheduleOwnNameSeal(listOf(circleId))
+            // And its picture's key.
+            scheduleAvatarShares()
             // Its record named this user's removals without a key change.
             if (send.settles.isNotEmpty()) ownRemovals.settled(circleId, send.settles)
             // And the role changes it recorded.
@@ -7038,7 +7423,7 @@ class CircleRepository @Inject constructor(
         val (statement, signed) = joined
         if (!com.pingolin.track.util.AccountIds.same(statement.signerUserId, self)) return false
         val ownKey = runCatching { cryptoManager.signingPublicKeyHex() }.getOrNull() ?: return false
-        if (runCatching { membershipStatements.verify(signed.statementHex, signed.signatureHex, ownKey) }.getOrDefault(true)) return false
+        if (runCatching { membershipStatements.verify(signed.statementHex, signed.signatureHex, ownKey, signed.signatureMldsaHex) }.getOrDefault(true)) return false
         val previousKeyOnly = snapshot.result.previousKeyOnly.any { com.pingolin.track.util.AccountIds.same(it, row.userId) }
         if (previousKeyOnly && runCatching { membershipStatements.signedByOwnPreviousKey(signed.statementHex, signed.signatureHex) }.getOrDefault(false)) {
             return true
@@ -7089,16 +7474,17 @@ class CircleRepository @Inject constructor(
     ): Pair<MembershipStatements.Statement, MembershipStatements.Signed>? {
         val ownKey = runCatching { cryptoManager.signingPublicKeyHex() }.getOrNull()
         return LateJoiners.joinedWithSigned(
-            (listOfNotNull(row.invitation) + row.vouches.orEmpty()).map { MembershipStatements.Signed(it.statement, it.signature) },
+            (listOfNotNull(row.invitation) + row.vouches.orEmpty())
+                .map { MembershipStatements.Signed(it.statement, it.signature, it.signatureMldsa) },
             row.userId, circleId, membershipStatements::parse,
         ) { statement, signed ->
             if (statement.signerUserId.equals(self, ignoreCase = true)) {
-                ownKey != null && membershipStatements.verify(signed.statementHex, signed.signatureHex, ownKey) ||
+                ownKey != null && membershipStatements.verify(signed.statementHex, signed.signatureHex, ownKey, signed.signatureMldsaHex) ||
                     membershipStatements.signedByOwnPreviousKey(signed.statementHex, signed.signatureHex) ||
                     (!com.pingolin.track.util.AccountIds.same(row.userId, self) && ownApprovalNames(circleId, row.userId, statement.statementId))
             } else {
                 memberPins.pinnedSigningKey(circleId, statement.signerUserId)
-                    ?.let { membershipStatements.verify(signed.statementHex, signed.signatureHex, it) } == true
+                    ?.let { membershipStatements.verify(signed.statementHex, signed.signatureHex, it, signed.signatureMldsaHex) } == true
             }
         }
     }
@@ -7223,7 +7609,7 @@ class CircleRepository @Inject constructor(
             val response = tracksApi.storeMembershipStatement(
                 circleId,
                 userId,
-                com.pingolin.track.data.remote.dto.StoreStatementRequest(signed.statementHex, signed.signatureHex),
+                com.pingolin.track.data.remote.dto.StoreStatementRequest(signed.statementHex, signed.signatureHex, signed.signatureMldsaHex),
             )
             if (response.isSuccessful && response.body()?.success == true) {
                 Log.i(TAG, "Admitted $userId to $circleId")
@@ -7898,14 +8284,20 @@ class CircleRepository @Inject constructor(
             ).also { change.minted = it.newKeyVersion }
             val pending = send?.pending ?: plan.pending
 
+            // The X-Wing keys from the list read above: no second request.
+            val kems = kemKeysOf(all)
             val wraps = bundle.memberKeys.map { entry ->
+                val seal = sealFor(circleId, bundle.newKeyVersion, senderUserId, entry.userId, ROTATION_WRAP_DOMAIN, kems)
                 com.pingolin.track.data.remote.dto.EjectMemberWrap(
                     userId = entry.userId,
                     encryptedCircleKey = entry.bundle.encryptedCircleKey.ciphertext,
                     circleKeyNonce = entry.bundle.encryptedCircleKey.nonce,
                     ephemeralPublicKey = entry.bundle.ephemeralPublicKey,
-                    wrapSignature = entry.bundle.wrapSignature.takeIf { it.isNotEmpty() }
-                )
+                    wrapSignature = entry.bundle.wrapSignature.takeIf { it.isNotEmpty() },
+                    pqWrap = seal?.pqWrapHex,
+                    pqWrapSignature = seal?.pqWrapSignatureHex,
+                    pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
+                ).sealAloneIf(readsAlone(kems, entry.userId))
             }
 
             // Carry the two things that keep pre-rotation data readable: an eject
@@ -7938,7 +8330,7 @@ class CircleRepository @Inject constructor(
                     ).takeIf { sealable != null },
                     keyChainLink = keyChainLink,
                     pendingMembers = pending.takeIf { it.isNotEmpty() },
-                    refreshRecord = send?.record?.let { RefreshRecordPayload(it.recordHex, it.signatureHex) },
+                    refreshRecord = send?.record?.let { RefreshRecordPayload(it.recordHex, it.signatureHex, it.signatureMldsaHex) },
                 )
             )
 
@@ -7962,6 +8354,8 @@ class CircleRepository @Inject constructor(
                 currentKeyGate.noteCurrent(circleId)
                 // Writes that waited on this device's re-key go now.
                 pendingChanges.kick()
+                // And this account's picture's key, which a newcomer can't open under the older one.
+                scheduleAvatarShares()
                 // Its record named this user's removals without a key change, and wrote the
                 // role changes it could.
                 if (send?.record != null) ownRecordTaken[circleId] = bundle.newKeyVersion

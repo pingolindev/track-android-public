@@ -100,11 +100,11 @@ class SignInFailureTest {
             boundaryRepository = mockk(relaxed = true),
             monitoringManager = mockk(relaxed = true),
             hiddenDestinations = mockk(relaxed = true),
-            geocodeTokenManager = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
             retainedTrust = mockk(relaxed = true),
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
+            avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
         )
         auth.srpSessions = { srp }
     }

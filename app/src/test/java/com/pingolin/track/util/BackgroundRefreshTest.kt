@@ -160,11 +160,11 @@ class BackgroundRefreshTest {
             boundaryRepository = mockk(relaxed = true),
             monitoringManager = mockk(relaxed = true),
             hiddenDestinations = mockk(relaxed = true),
-            geocodeTokenManager = mockk(relaxed = true),
             crashReporter = mockk(relaxed = true),
             retainedTrust = mockk(relaxed = true),
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
+            avatarRepository = dagger.Lazy { mockk<com.pingolin.track.domain.repository.AvatarRepository>(relaxed = true) },
         )
         val refresher = TokenRefresher(session) { authRepository }
         // The app's client in miniature: the stored token on every request, and the

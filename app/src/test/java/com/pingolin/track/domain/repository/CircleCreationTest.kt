@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -87,7 +88,7 @@ class CircleCreationTest {
         coEvery { tracksApi.reserveCircleId() } returns
             Response.success(ApiResponse(success = true, data = ReservedCircleIdResponse("c-new"), error = null))
         every { cryptoManager.prepareRecordedCircleCreation("me", "c-new") } returns
-            RecordedCircleCreation("c-new", creation, SignedRefreshRecord("genesis-hex", "genesis-sig"))
+            RecordedCircleCreation("c-new", creation, SignedRefreshRecord("genesis-hex", "genesis-sig", "genesis-half"))
         every { cryptoManager.encryptDataV2("c-new", "Family", "name") } returns EncryptedData("nn", "nc")
         coEvery { circleDao.insert(any()) } just Runs
         coEvery { tracksApi.createCircle(capture(sent)) } returns
@@ -112,6 +113,7 @@ class CircleCreationTest {
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
         )
     }
 
@@ -122,7 +124,7 @@ class CircleCreationTest {
         assertEquals("c-new", made.getOrThrow().id)
         with(sent.captured) {
             assertEquals("c-new", circleId)
-            assertEquals(RefreshRecordPayload("genesis-hex", "genesis-sig"), genesis)
+            assertEquals(RefreshRecordPayload("genesis-hex", "genesis-sig", "genesis-half"), genesis)
             assertEquals("kn", encryptedCircleKey.nonce)
             assertEquals("kc", encryptedCircleKey.ciphertext)
             assertEquals("ke", ephemeralPublicKey)
@@ -134,6 +136,31 @@ class CircleCreationTest {
         verify(exactly = 0) { cryptoManager.finalizeCircleCreation(any(), any()) }
         verify(exactly = 0) { cryptoManager.discardCircleCreation(any()) }
         verify { cryptoManager.signCircleCreationWrap(creation, "c-new", "me") }
+    }
+
+    @Test
+    fun `with seal writers on, the creator's own copy goes sealed beside the wrap, at the first version`() = runTest {
+        repository.pqSealWritersEnabled = { true }
+        every {
+            cryptoManager.sealCircleKeyForMember("c-new", 1, "me", "me", "pingolin.sig.v1.circle_member_wrap", any(), any(), any(), any())
+        } returns uniffi.pingolin_mobile.CircleKeySeal("seal-me", "seal-sig-me")
+
+        assertTrue(repository.createCircle("Family", "v2").isSuccess)
+
+        assertEquals("seal-me", sent.captured.pqWrap)
+        assertEquals("seal-sig-me", sent.captured.pqWrapSignature)
+        assertEquals("kc", sent.captured.encryptedCircleKey.ciphertext)
+    }
+
+    @Test
+    fun `with seal writers off, a new circle goes with its wrap alone`() = runTest {
+        repository.pqSealWritersEnabled = { false }
+
+        assertTrue(repository.createCircle("Family", "v2").isSuccess)
+
+        assertNull(sent.captured.pqWrap)
+        assertNull(sent.captured.pqWrapSignature)
+        verify(exactly = 0) { cryptoManager.sealCircleKeyForMember(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

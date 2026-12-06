@@ -113,7 +113,7 @@ class RefreshRecordsSyncTest {
             reads += arg<RefreshRecordsRequest>(0).since
             Response.success(ApiResponse(success = true, data = RefreshRecordsResponse(listOf(served), more = false), error = null))
         }
-        every { h.cryptoManager.signCircleHead("c-1", "me") } returns SignedCircleHead("my-head", "my-sig")
+        every { h.cryptoManager.signCircleHead("c-1", "me") } returns SignedCircleHead("my-head", "my-sig", "my-half")
         // No head served verifies under this account's current key unless a test says so.
         every { h.cryptoManager.verifyCircleHead(any(), any(), any()) } returns null
         coEvery { h.tracksApi.putCircleHead("c-1", any()) } answers {
@@ -299,7 +299,7 @@ class RefreshRecordsSyncTest {
     fun `this account's head is published after an import when the server has none`() = runTest {
         h.repository.syncRefreshRecords()
 
-        assertEquals(listOf(PutHeadRequest("my-head", "my-sig")), puts)
+        assertEquals(listOf(PutHeadRequest("my-head", "my-sig", "my-half")), puts)
         assertEquals("the own head goes to the SDK as it was served: none", null, imported.single().ownHead)
     }
 
@@ -319,10 +319,10 @@ class RefreshRecordsSyncTest {
         assertTrue(puts.isEmpty())
 
         // The next import serves it.
-        every { h.cryptoManager.signCircleHead("c-1", "me") } returns SignedCircleHead("my-head", "my-sig")
+        every { h.cryptoManager.signCircleHead("c-1", "me") } returns SignedCircleHead("my-head", "my-sig", "my-half")
         head = 0
         h.repository.syncRefreshRecords()
-        assertEquals(listOf(PutHeadRequest("my-head", "my-sig")), puts)
+        assertEquals(listOf(PutHeadRequest("my-head", "my-sig", "my-half")), puts)
     }
 
     @Test
@@ -335,7 +335,7 @@ class RefreshRecordsSyncTest {
 
         h.repository.syncRefreshRecords()
 
-        assertEquals(listOf(PutHeadRequest("my-head", "my-sig")), puts)
+        assertEquals(listOf(PutHeadRequest("my-head", "my-sig", "my-half")), puts)
         assertEquals(SignedCircleHead("head-me", "sig-me"), imported.single().ownHead)
     }
 

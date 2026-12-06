@@ -26,8 +26,8 @@ import uniffi.pingolin_mobile.GeocodingResult
 /**
  * Ranking applied to server-side geocoder results.
  *
- * Same policy as [rankCities] minus prominence, which the server cannot
- * supply: see the note on [rankPlaces]. Coordinates below are real, and the
+ * Distance and the user's country, without prominence, which the server cannot
+ * supply (see the note on [rankPlaces]). Coordinates below are real, and the
  * focus point throughout is Modesto, CA.
  */
 class PlaceRankingTest {
@@ -91,6 +91,19 @@ class PlaceRankingTest {
         val other = place("Hot Dogs Plus", 37.65, -121.0)   // 1 km away
         val out = rankPlaces(listOf(other, pinks), modestoLat, modestoLng, "US", "pinks hot dogs")
         assertEquals("Pink's Hot Dogs", out[0].name)
+    }
+
+    /**
+     * A name typed without its accents is the name: "zuni cafe" from Modesto is San Francisco's Zuni Café, not a Zuni
+     * Cafe 900 km further. Unfolded, "cafe" missed "café" and held the nearer row a tier down.
+     */
+    @Test
+    fun `a name typed without its accents is the name`() {
+        val sf = place("Zuni Café", 37.7735, -122.4216)
+        val portland = place("Zuni Cafe", 45.523, -122.681)
+        val out = rankPlaces(listOf(portland, sf), modestoLat, modestoLng, "US", "zuni cafe")
+        assertEquals(listOf("Zuni Café", "Zuni Cafe"), out.map { it.name })
+        assertEquals(listOf("München"), searchRows(listOf(place("München", 48.137, 11.575)), emptyList(), "munchen").leadingPlaces.map { it.name })
     }
 
     /** With no query text the ranking degrades to pure geography, not chaos. */

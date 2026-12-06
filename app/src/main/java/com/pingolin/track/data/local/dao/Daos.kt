@@ -621,6 +621,10 @@ interface PrivacySettingDao {
     @Query("SELECT * FROM privacy_settings WHERE circleId = :circleId")
     fun observe(circleId: String): Flow<PrivacySettingEntity?>
 
+    /** Every circle's setting as kept here: the map's sign reads them all at once. */
+    @Query("SELECT * FROM privacy_settings")
+    fun observeAll(): Flow<List<PrivacySettingEntity>>
+
     @Query("SELECT * FROM privacy_settings WHERE circleId = :circleId")
     suspend fun get(circleId: String): PrivacySettingEntity?
 

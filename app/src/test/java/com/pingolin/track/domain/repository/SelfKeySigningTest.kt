@@ -59,6 +59,7 @@ import uniffi.pingolin_mobile.MobileException
 class SelfKeySigningTest {
 
     private val tracksApi = mockk<TrackApi>(relaxed = true)
+    private val authApi = mockk<com.pingolin.track.data.remote.api.AuthApi>(relaxed = true)
     private val sessionManager = mockk<SessionManager>(relaxed = true)
     private val cryptoManager = mockk<CryptoManager>(relaxed = true)
     private lateinit var repository: LocationRepository
@@ -84,7 +85,7 @@ class SelfKeySigningTest {
             circleDao = mockk(relaxed = true),
             privacySettingDao = mockk(relaxed = true),
             tracksApi = tracksApi,
-            authApi = mockk(relaxed = true),
+            authApi = authApi,
             sessionManager = sessionManager,
             tokenRefresher = mockk(relaxed = true),
             cryptoManager = cryptoManager,
@@ -123,10 +124,136 @@ class SelfKeySigningTest {
         // exactly this key for the server to record with the bytes.
         assertEquals("publish-sig", sent.captured.wrapSignature)
         assertEquals("pseudo-0", sent.captured.userPseudonym)
-        assertEquals("n0", sent.captured.encryptedSelfKey.nonce)
+        assertEquals("n0", sent.captured.encryptedSelfKey?.nonce)
         assertNull("a mint must stay refusable", sent.captured.replace)
         verify { cryptoManager.finalizeCircleCreation("temp_1", LocationRepository.SELF_CIRCLE_ID) }
         verify { cryptoManager.copyPersonalKey(LocationRepository.SELF_CIRCLE_ID, nil) }
+    }
+
+    @Test
+    fun `a new personal key goes with the SDK's seal of it to the account's own key, where writers run`() = runTest {
+        noPersonalKeyAnywhere()
+        every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns uniffi.pingolin_mobile.PublishablePersonalKey(
+            EncryptedData("n0", "c0"), "eph0", 1, "publish-sig", "pseudo-0", pqWrapHex = "seal", pqWrapSignatureHex = "seal-sig",
+        )
+        val sent = slot<StoreSelfKeyRequest>()
+        coEvery { tracksApi.storeSelfKey(capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = Unit, error = null))
+
+        repository.pqSealWritersEnabled = { true }
+        assertTrue(repository.ensurePersonalKeyExists())
+        assertEquals("seal", sent.captured.pqWrap)
+        assertEquals("seal-sig", sent.captured.pqWrapSignature)
+        assertEquals("publish-sig", sent.captured.wrapSignature)
+    }
+
+    @Test
+    fun `with writers off a new personal key goes without a seal, whatever the SDK made`() = runTest {
+        noPersonalKeyAnywhere()
+        every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns uniffi.pingolin_mobile.PublishablePersonalKey(
+            EncryptedData("n0", "c0"), "eph0", 1, "publish-sig", "pseudo-0", pqWrapHex = "seal", pqWrapSignatureHex = "seal-sig",
+        )
+        val sent = slot<StoreSelfKeyRequest>()
+        coEvery { tracksApi.storeSelfKey(capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = Unit, error = null))
+
+        repository.pqSealWritersEnabled = { false }
+        assertTrue(repository.ensurePersonalKeyExists())
+        assertNull(sent.captured.pqWrap)
+        assertNull(sent.captured.pqWrapSignature)
+    }
+
+    /** `/auth/me` says every session of the account reads [reads] (Track readiness bits). */
+    private fun accountReads(reads: Int) {
+        val me = mockk<com.pingolin.track.data.remote.dto.UserResponse>(relaxed = true)
+        every { me.pqReads } returns com.pingolin.track.data.remote.dto.AccountPqReads(track = reads)
+        coEvery { authApi.getCurrentUser() } returns Response.success(ApiResponse(success = true, data = me, error = null))
+    }
+
+    @Test
+    fun `a new personal key goes as the seal alone when every session of the account reads one`() = runTest {
+        noPersonalKeyAnywhere()
+        every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns uniffi.pingolin_mobile.PublishablePersonalKey(
+            EncryptedData("n0", "c0"), "eph0", 1, "publish-sig", "pseudo-0", pqWrapHex = "seal", pqWrapSignatureHex = "seal-sig",
+        )
+        val sent = slot<StoreSelfKeyRequest>()
+        coEvery { tracksApi.storeSelfKey(capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = Unit, error = null))
+        accountReads(13)
+
+        repository.pqSealWritersEnabled = { true }
+        assertTrue(repository.ensurePersonalKeyExists())
+        assertEquals("seal", sent.captured.pqWrap)
+        assertEquals("seal-sig", sent.captured.pqWrapSignature)
+        assertNull(sent.captured.encryptedSelfKey)
+        assertNull(sent.captured.ephemeralPublicKey)
+        assertNull(sent.captured.wrapSignature)
+        assertEquals("pseudo-0", sent.captured.userPseudonym)
+    }
+
+    @Test
+    fun `the personal key goes with both while any session of the account reads no seal alone`() = runTest {
+        noPersonalKeyAnywhere()
+        every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns uniffi.pingolin_mobile.PublishablePersonalKey(
+            EncryptedData("n0", "c0"), "eph0", 1, "publish-sig", "pseudo-0", pqWrapHex = "seal", pqWrapSignatureHex = "seal-sig",
+        )
+        val sent = slot<StoreSelfKeyRequest>()
+        coEvery { tracksApi.storeSelfKey(capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = Unit, error = null))
+        accountReads(5)
+
+        repository.pqSealWritersEnabled = { true }
+        assertTrue(repository.ensurePersonalKeyExists())
+        assertEquals("seal", sent.captured.pqWrap)
+        assertEquals("n0", sent.captured.encryptedSelfKey?.nonce)
+        assertEquals("publish-sig", sent.captured.wrapSignature)
+    }
+
+    @Test
+    fun `with seals alone off the personal key goes with both, whatever the account reads`() = runTest {
+        noPersonalKeyAnywhere()
+        every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns uniffi.pingolin_mobile.PublishablePersonalKey(
+            EncryptedData("n0", "c0"), "eph0", 1, "publish-sig", "pseudo-0", pqWrapHex = "seal", pqWrapSignatureHex = "seal-sig",
+        )
+        val sent = slot<StoreSelfKeyRequest>()
+        coEvery { tracksApi.storeSelfKey(capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = Unit, error = null))
+        accountReads(13)
+
+        repository.pqSealWritersEnabled = { true }
+        repository.pqSealAloneWritersEnabled = { false }
+        assertTrue(repository.ensurePersonalKeyExists())
+        assertEquals("seal", sent.captured.pqWrap)
+        assertEquals("n0", sent.captured.encryptedSelfKey?.nonce)
+    }
+
+    @Test
+    fun `a served personal copy that is a seal alone is asked for with the root and stored through the SDK`() = runTest {
+        noPersonalKeyAnywhere()
+        every { cryptoManager.hasPqRoot() } returns true
+        coEvery { tracksApi.getSelfKey(1) } returns Response.success(
+            ApiResponse(
+                success = true,
+                data = CircleKeyBundleResponse(
+                    circleId = nil,
+                    encryptedCircleKey = null,
+                    ephemeralPublicKey = null,
+                    keyVersion = 1,
+                    senderUserId = "me",
+                    pqWrap = "seal",
+                    pqWrapSignature = "seal-sig",
+                ),
+                error = null,
+            )
+        )
+        every { cryptoManager.encryptDataV2(any(), any(), any()) } returns EncryptedData("x", "y")
+        every { cryptoManager.decryptDataV2(any(), any(), any()) } returns "test"
+
+        repository.ensurePersonalKeyExists()
+
+        verify { cryptoManager.storeCircleKeyWithSeal(nil, "", "", 1, "me", "me", null, null, "seal", "seal-sig") }
+        verify { cryptoManager.copyPersonalKey(nil, LocationRepository.SELF_CIRCLE_ID) }
+        coVerify(exactly = 0) { tracksApi.storeSelfKey(any()) }
     }
 
     /**
@@ -153,6 +280,51 @@ class SelfKeySigningTest {
         assertEquals("publish-sig", sent.captured.wrapSignature)
         verify { cryptoManager.finalizeCircleCreation("temp_1", LocationRepository.SELF_CIRCLE_ID) }
         verify { cryptoManager.copyPersonalKey(LocationRepository.SELF_CIRCLE_ID, nil) }
+    }
+
+    /** The same for a copy that is a seal alone, which only a restored earlier root opens. */
+    @Test
+    fun `a sealed personal copy only a restored root opens gets a new personal key over it`() = runTest {
+        every { cryptoManager.hasCircleKey(LocationRepository.SELF_CIRCLE_ID) } returns false
+        every { cryptoManager.hasCircleKeyInUse(LocationRepository.SELF_CIRCLE_ID) } returns false
+        every { cryptoManager.hasPqRoot() } returns true
+        coEvery { tracksApi.getSelfKey(1) } returns Response.success(ApiResponse(success = true, data = CircleKeyBundleResponse(
+            circleId = nil, encryptedCircleKey = null, ephemeralPublicKey = null, keyVersion = 1,
+            pqWrap = "old-seal", pqWrapSignature = "old-seal-sig",
+        ), error = null))
+        every { cryptoManager.personalCopySupersededByResetFromSeal("old-seal", "me", 1) } returns true
+        val sent = slot<StoreSelfKeyRequest>()
+        coEvery { tracksApi.storeSelfKey(capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = Unit, error = null))
+
+        assertTrue(repository.ensurePersonalKeyExists())
+
+        verify { cryptoManager.storeCircleKeyWithSeal(nil, "", "", 1, "me", "me", null, null, "old-seal", "old-seal-sig") }
+        verify(exactly = 0) { cryptoManager.personalCopySupersededByReset(any(), any()) }
+        assertEquals("the one mint that replaces", true, sent.captured.replace)
+        verify { cryptoManager.finalizeCircleCreation("temp_1", LocationRepository.SELF_CIRCLE_ID) }
+    }
+
+    /** A sealed copy that does not open here is flagged, as a classical one is, and never minted over. */
+    @Test
+    fun `a sealed personal copy that does not open here is flagged and not minted over`() = runTest {
+        every { cryptoManager.hasCircleKey(LocationRepository.SELF_CIRCLE_ID) } returns false
+        every { cryptoManager.hasCircleKeyInUse(LocationRepository.SELF_CIRCLE_ID) } returns false
+        every { cryptoManager.hasCircleKeyInUse(nil) } returns false
+        every { cryptoManager.hasPqRoot() } returns true
+        coEvery { tracksApi.getSelfKey(1) } returns Response.success(ApiResponse(success = true, data = CircleKeyBundleResponse(
+            circleId = nil, encryptedCircleKey = null, ephemeralPublicKey = null, keyVersion = 1,
+            pqWrap = "abcd", pqWrapSignature = "seal-sig",
+        ), error = null))
+        every { cryptoManager.storeCircleKeyWithSeal(nil, "", "", 1, "me", "me", null, null, "abcd", "seal-sig") } throws
+            uniffi.pingolin_mobile.MobileException.DecryptionFailed("does not open here")
+        coEvery { tracksApi.reportSelfKeyUnreadable(any()) } returns
+            Response.success(ApiResponse(success = true, data = null, error = null))
+
+        assertFalse(repository.ensurePersonalKeyExists())
+
+        coVerify { tracksApi.reportSelfKeyUnreadable(any()) }
+        coVerify(exactly = 0) { tracksApi.storeSelfKey(any()) }
     }
 
     /**
@@ -234,6 +406,35 @@ class SelfKeySigningTest {
         // The signature binds the nil UUID, so it is verified there (under OUR key);
         // the legacy "self" slot gets the same key by the sdk's local copy.
         verify { cryptoManager.storeCircleKey(nil, "n1c1", "eph1", 1, "me", "me", "server-sig", null) }
+        verify { cryptoManager.copyPersonalKey(nil, LocationRepository.SELF_CIRCLE_ID) }
+    }
+
+    @Test
+    fun `a server copy with the account's own seal beside it goes to the SDK with the seal`() = runTest {
+        noPersonalKeyAnywhere()
+        coEvery { tracksApi.getSelfKey() } returns Response.success(
+            ApiResponse(
+                success = true,
+                data = CircleKeyBundleResponse(
+                    circleId = nil,
+                    encryptedCircleKey = EncryptedPayload(nonce = "n2", ciphertext = "c2"),
+                    ephemeralPublicKey = "eph2",
+                    keyVersion = 1,
+                    senderUserId = "me",
+                    wrapSignature = "server-sig",
+                    pqWrap = "seal",
+                    pqWrapSignature = "seal-sig",
+                ),
+                error = null,
+            )
+        )
+        every { cryptoManager.encryptDataV2(any(), any(), any()) } returns EncryptedData("x", "y")
+        every { cryptoManager.decryptDataV2(any(), any(), any()) } returns "test"
+
+        repository.ensurePersonalKeyExists()
+
+        verify { cryptoManager.storeCircleKeyWithSeal(nil, "n2c2", "eph2", 1, "me", "me", "server-sig", null, "seal", "seal-sig") }
+        verify(exactly = 0) { cryptoManager.storeCircleKey(any(), any(), any(), any(), any(), any(), any(), any()) }
         verify { cryptoManager.copyPersonalKey(nil, LocationRepository.SELF_CIRCLE_ID) }
     }
 

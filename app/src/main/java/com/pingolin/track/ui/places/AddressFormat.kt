@@ -21,7 +21,10 @@ package com.pingolin.track.ui.places
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
+import com.pingolin.track.domain.repository.SmartSearchScope
+import uniffi.pingolin_mobile.CityResult
 import uniffi.pingolin_mobile.GeocodingResult
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -51,6 +54,61 @@ internal fun isHomeCountryCode(country: String?): Boolean {
     val homeAlpha3 = runCatching { Locale.Builder().setRegion(home).build().isO3Country }.getOrNull()
     return cc.equals(home, ignoreCase = true) || cc.equals(homeAlpha3, ignoreCase = true)
 }
+
+/**
+ * A town's region as people read it, or null. The town lists hold GeoNames'
+ * admin1 code, which reads as a region in a few countries only: elsewhere it is a
+ * number ("04" for Hamburg, "16" for Berlin), and "Hamburg, 04, DE" says nothing.
+ * So a code of digits is left out, everywhere a town is named, as the web and
+ * iOS leave it out.
+ */
+internal fun namedRegion(admin1: String): String? = admin1.trim().takeIf { it.isNotEmpty() && !it.all(Char::isDigit) }
+
+/** What a town and its region are called, for telling them apart. */
+private fun spelling(name: String): String =
+    Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT).trim()
+
+/**
+ * A town's region as people read it: its name ("England", "Leinster", "Bavaria"), but a US state's
+ * two letters ("TX"), as everyone writes them. Null where the region is called what the town is
+ * (Berlin, Hamburg, Vienna). The code where the list names no region (lists made before
+ * 2026-11-26), unless it is only digits. The web's regionLabel and iOS's AddressFormat.regionLabel.
+ */
+internal fun regionLabel(name: String, admin1: String, admin1Name: String, countryCode: String): String? {
+    val named = admin1Name.trim()
+    val region = if (named.isEmpty() || countryCode.trim().equals("US", ignoreCase = true)) namedRegion(admin1) else named
+    return region?.takeUnless { spelling(it) == spelling(name) }
+}
+
+/**
+ * A town's country as people read it: null for their own, else its name in their language. A
+ * code reads as a US state ("AL" for Albania is Alabama, "DE" for Germany Delaware, "IN" for India
+ * Indiana), so Hot is "Hot, Albania". The code itself where there is no name for it. The web's
+ * readableCountry and iOS's AddressFormat.countryName.
+ */
+internal fun countryName(code: String, locale: Locale = Locale.getDefault()): String? {
+    val cc = code.trim().takeIf { it.isNotEmpty() } ?: return null
+    if (isHomeCountryCode(cc)) return null
+    return runCatching { Locale.Builder().setRegion(cc).build().getDisplayCountry(locale) }.getOrNull()
+        ?.takeIf { it.isNotBlank() } ?: cc.uppercase(Locale.ROOT)
+}
+
+/**
+ * "Austin, TX", "Hot, Albania", "London, England, United Kingdom": a town with its region as people
+ * read it and, abroad, its country. A country named as the town is said once ("Singapore").
+ */
+internal fun townLabel(name: String, admin1: String, admin1Name: String, countryCode: String): String =
+    listOfNotNull(
+        name,
+        regionLabel(name, admin1, admin1Name, countryCode),
+        countryName(countryCode)?.takeUnless { it.equals(name.trim(), ignoreCase = true) },
+    ).joinToString(", ")
+
+/** "Hamburg, Germany", "Austin, TX": a town picked from a list. */
+internal fun CityResult.label(): String = townLabel(name, admin1, admin1Name, countryCode)
+
+/** The town a search looks in, and loads: "Austin, TX", "Hot, Albania". */
+internal fun SmartSearchScope.label(): String = townLabel(name, admin1, admin1Name, countryCode)
 
 /**
  * "Fairfax District, Los Angeles, CA 90036" (the parts below the street line).
