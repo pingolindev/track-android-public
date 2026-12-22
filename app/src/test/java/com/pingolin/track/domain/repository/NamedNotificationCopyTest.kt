@@ -32,7 +32,7 @@ import org.junit.Test
 class NamedNotificationCopyTest {
 
     private fun copy(type: String, title: String, body: String?, names: Names, detail: Detail = Detail.FULL) =
-        NamedNotificationCopy.rowCopy(type, title, body, names, detail)
+        NamedNotificationCopy.rowCopy(com.pingolin.track.testutil.EnglishWords, type, title, body, names, detail)
 
     @Test
     fun `an arrival and a departure name the person and the place`() {
@@ -151,11 +151,11 @@ class NamedNotificationCopyTest {
 
     @Test
     fun `respondingCopy counts the others, and closedCopy says who`() {
-        assertEquals("Ana is responding", NamedNotificationCopy.respondingCopy("Ana", 0))
-        assertEquals("Ana is responding", NamedNotificationCopy.respondingCopy("Ana", -1))
-        assertEquals("Ana and 1 other are responding", NamedNotificationCopy.respondingCopy("Ana", 1))
-        assertEquals("Ana and 4 others are responding", NamedNotificationCopy.respondingCopy("Ana", 4))
-        assertEquals("Ana closed the alert", NamedNotificationCopy.closedCopy("Ana"))
+        assertEquals("Ana is responding", NamedNotificationCopy.respondingCopy(com.pingolin.track.testutil.EnglishWords, "Ana", 0))
+        assertEquals("Ana is responding", NamedNotificationCopy.respondingCopy(com.pingolin.track.testutil.EnglishWords, "Ana", -1))
+        assertEquals("Ana and 1 other are responding", NamedNotificationCopy.respondingCopy(com.pingolin.track.testutil.EnglishWords, "Ana", 1))
+        assertEquals("Ana and 4 others are responding", NamedNotificationCopy.respondingCopy(com.pingolin.track.testutil.EnglishWords, "Ana", 4))
+        assertEquals("Ana closed the alert", NamedNotificationCopy.closedCopy(com.pingolin.track.testutil.EnglishWords, "Ana"))
     }
 
     @Test

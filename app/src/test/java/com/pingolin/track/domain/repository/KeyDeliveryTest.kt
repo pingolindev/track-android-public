@@ -28,6 +28,7 @@ import com.pingolin.track.data.remote.dto.RotateKeysResponse
 import com.pingolin.track.data.remote.dto.UserPublicKeyResponse
 import com.pingolin.track.domain.repository.TrustHarness.Companion.sharing
 import com.pingolin.track.domain.repository.TrustHarness.Companion.signing
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.KeyAccessApprovals.Origin
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
@@ -433,6 +434,7 @@ class KeyDeliveryTest {
         io.mockk.mockk(), io.mockk.mockk(), io.mockk.mockk(), io.mockk.mockk(), io.mockk.mockk(), { repo },
         io.mockk.mockk(), io.mockk.mockk(), h.sessionManager,
         { io.mockk.mockk<AuthRepository> { io.mockk.every { signingKeyMissing() } returns false } },
+        EnglishWords,
     )
 
     private val letInInputs = com.pingolin.track.domain.pending.PendingInputs.LetIn(

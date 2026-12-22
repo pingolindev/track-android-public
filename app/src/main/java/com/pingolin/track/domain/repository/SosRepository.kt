@@ -19,6 +19,8 @@
 package com.pingolin.track.domain.repository
 
 import android.util.Log
+import androidx.annotation.StringRes
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.CircleMemberDao
 import com.pingolin.track.data.local.dao.SosAlertDao
@@ -38,6 +40,7 @@ import com.pingolin.track.util.AlertHandler
 import com.pingolin.track.util.OwedWipe
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.SosMarks
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +82,8 @@ class SosRepository @Inject constructor(
     private val circleMemberDao: CircleMemberDao,
     /** Which position this phone's own SOS carries, and a fix taken after its press. */
     private val positions: SosPositionChooser,
+    /** What a refused action says on screen. */
+    private val words: Words,
 ) {
     companion object {
         private const val TAG = "SosRepository"
@@ -506,9 +511,11 @@ class SosRepository @Inject constructor(
         pressAt: Long,
         raisedAt: Long,
         deviceState: String? = null,
+        /** A minor's raise: the members its screen named before the button. */
+        shownTo: List<String>? = null,
     ): Result<SosAlertEntity> {
         return try {
-            val userId = sessionManager.getUserId() ?: return Result.failure(Exception("No user"))
+            val userId = sessionManager.getUserId() ?: return Result.failure(IllegalStateException("No user"))
             val deviceId = sessionManager.getDeviceId()
             // The raise time, never the send: every "asked at", the record and the day bucket.
             val now = raisedAt
@@ -544,7 +551,8 @@ class SosRepository @Inject constructor(
                     encryptedUserId = encryptedUserId,
                     encryptedDeviceId = encryptedDeviceId,
                     dayBucket = dayBucket,
-                    encryptedTimestamp = encryptedTimestamp
+                    encryptedTimestamp = encryptedTimestamp,
+                    shownTo = shownTo?.takeIf { it.isNotEmpty() },
                 )
             )
 
@@ -570,7 +578,7 @@ class SosRepository @Inject constructor(
                     .onFailure { Log.w(TAG, "Sent; its local record not written: ${it.javaClass.simpleName}") }
                 Result.success(alert)
             } else {
-                Result.failure(Exception("Could not notify your circle"))
+                Result.failure(IllegalStateException("Could not notify your circle"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -579,15 +587,16 @@ class SosRepository @Inject constructor(
 
     /**
      * Shared body of every per-alert mutation. All five endpoints return the same
-     * SOSResponse and differ only in which one is called and what the failure reads like, so
-     * they share this one body that decrypts and rebuilds the entity.
+     * SOSResponse and differ only in which one is called and what the failure reads like
+     * ([failure], shown on screen), so they share this one body that decrypts and rebuilds
+     * the entity.
      *
      * The answer is judged like any other: an SOS the rules hide here isn't kept because a
      * button reached it, and an ending is noted.
      */
     private suspend fun mutate(
         alertId: String,
-        failureMessage: String,
+        @StringRes failure: Int,
         call: suspend (String) -> retrofit2.Response<ApiResponse<SosAlertResponse>>
     ): Result<SosAlertEntity> {
         return try {
@@ -607,7 +616,7 @@ class SosRepository @Inject constructor(
                 if (dto.status in ENDED) forgetOwn(alertId)
                 Result.success(alert)
             } else {
-                Result.failure(Exception(failureMessage))
+                Result.failure(Exception(words.get(failure)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -616,14 +625,14 @@ class SosRepository @Inject constructor(
 
     /** Outward "I'm responding" signal. Does NOT close the alert for anyone else. */
     suspend fun acknowledgeSos(alertId: String): Result<SosAlertEntity> =
-        mutate(alertId, "Could not acknowledge this notification") { tracksApi.acknowledgeSos(it) }
+        mutate(alertId, R.string.notif_error_acknowledge) { tracksApi.acknowledgeSos(it) }
 
     /**
      * Private per-viewer hide. Tells no other member anything, changes no shared
      * state, and leaves the alert active for everyone else.
      */
     suspend fun dismissSos(alertId: String): Result<SosAlertEntity> =
-        mutate(alertId, "Could not dismiss this notification") { tracksApi.dismissSos(it) }
+        mutate(alertId, R.string.notif_error_dismiss) { tracksApi.dismissSos(it) }
 
     /**
      * Undo a dismissal, within the grace window. Restores the list row to
@@ -631,7 +640,7 @@ class SosRepository @Inject constructor(
      * dismissedByMe flag, so one call fixes both surfaces.
      */
     suspend fun undismissSos(alertId: String): Result<SosAlertEntity> =
-        mutate(alertId, "Could not restore this notification") { tracksApi.undismissSos(it) }
+        mutate(alertId, R.string.notif_error_restore) { tracksApi.undismissSos(it) }
 
     /**
      * Tell the server the push for [alertId] reached this device.
@@ -673,11 +682,11 @@ class SosRepository @Inject constructor(
 
     /** Closes the alert for the whole circle. The raiser's alone: alerts are personal. */
     suspend fun resolveSos(alertId: String): Result<SosAlertEntity> =
-        mutate(alertId, "Could not resolve this notification") { tracksApi.resolveSos(it) }
+        mutate(alertId, R.string.notif_error_resolve) { tracksApi.resolveSos(it) }
 
     /** Raiser-only "false alarm". Closes the alert for the whole circle. */
     suspend fun cancelSos(alertId: String): Result<SosAlertEntity> =
-        mutate(alertId, "Could not mark this as a false alarm") { tracksApi.cancelSos(it) }
+        mutate(alertId, R.string.notif_error_false_alarm) { tracksApi.cancelSos(it) }
 
     /**
      * Every SOS the server lists, judged and kept as the rules show it, each one judged alarming
@@ -687,7 +696,7 @@ class SosRepository @Inject constructor(
      */
     suspend fun refreshActiveAlerts(): Result<List<SosAlertEntity>> {
         return try {
-            val listed = refreshListed() ?: return Result.failure(Exception("Failed to fetch alerts"))
+            val listed = refreshListed() ?: return Result.failure(IllegalStateException("Failed to fetch alerts"))
             runCatching { resealOwn() }.onFailure { Log.w(TAG, "Reseal pass failed: ${it.javaClass.simpleName}") }
             Result.success(listed.values.mapNotNull { it.kept })
         } catch (e: CancellationException) {

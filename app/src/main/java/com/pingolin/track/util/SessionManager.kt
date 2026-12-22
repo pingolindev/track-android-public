@@ -84,6 +84,8 @@ open class SessionManager @Inject constructor(
         private const val KEY_PUSH_TOKEN_SYNCED = "push_token_synced"
         private const val KEY_LOCATION_RATIONALE_DECLINED = "location_rationale_declined"
         private const val KEY_LOCATION_ASKED = "location_permission_asked"
+        private const val KEY_NOTIFICATIONS_ASKED = "notification_permission_asked"
+        private const val KEY_MINOR_NOTIFICATIONS_ASKED = "minor_notification_reason_asked"
         private const val KEY_PUSH_TYPE = "push_type"
         private const val KEY_PUSH_ENDPOINT = "push_endpoint"
 
@@ -212,6 +214,9 @@ open class SessionManager @Inject constructor(
         // Default battery saver interval in minutes
         const val DEFAULT_BATTERY_SAVER_INTERVAL = 15
 
+        /** Battery Saver's longest step, in minutes (see [getBatterySaverInterval]). */
+        const val MAX_BATTERY_SAVER_INTERVAL = 30
+
         // Default tracking interval in seconds. Keep this tight: at a 15-minute default,
         // stationary devices look frozen on circle peers' maps. The distance toggle covers
         // the "user is moving" case, but a plugged-in stationary device still needs a
@@ -277,6 +282,7 @@ open class SessionManager @Inject constructor(
         private const val KEY_MINOR_STATE = "minor_state"
         private const val KEY_MINOR_AGE_GROUP = "minor_age_group"
         private const val KEY_MINOR_APPROVED_BY = "minor_approved_by"
+        private const val KEY_MINOR_STORE_INSTALL_WANTED = "minor_store_install_wanted"
         private const val KEY_GUARDIAN_HANDOVER_DATE = "guardian_handover_date"
 
         // Language/Time/Date format defaults
@@ -463,18 +469,41 @@ open class SessionManager @Inject constructor(
     /** Who approved this child's account, as /auth/me last said it, or null. */
     fun getMinorApprovedBy(): String? = prefs.getString(KEY_MINOR_APPROVED_BY, null)
 
-    /** Held back, by an admin ([isRegistrationUnapproved]) or until a parent approves ([isAwaitingParent]): nothing of Track's runs. */
-    fun isHeldBack(): Boolean = isRegistrationUnapproved() || isAwaitingParent()
+    /**
+     * Whether /auth/me last said it wants this install's store install id (`minor.store_install_wanted`: a parent's
+     * approval in force covers keeping it). False for an adult.
+     */
+    fun isStoreInstallWanted(): Boolean = prefs.getBoolean(KEY_MINOR_STORE_INSTALL_WANTED, false)
+
+    /**
+     * Held back, by an admin ([isRegistrationUnapproved]), until a parent approves ([isAwaitingParent]), or by a store
+     * check ([isStoreHeld]): nothing of Track's runs.
+     */
+    fun isHeldBack(): Boolean = isRegistrationUnapproved() || isAwaitingParent() || isStoreHeld()
+
+    /**
+     * A store age check holds this account: the younger-age screen until the
+     * group is changed or the person signs out, or a significant change awaiting a parent, whoever is signed in, until
+     * Play's approval reaches it or the person is no longer supervised. Its screen shows in place of the app, and
+     * nothing is sent meanwhile.
+     */
+    fun isStoreHeld(): Boolean = runCatching { storeAgeMarks().holdFor(getUserId()) != null }.getOrDefault(false)
+
+    /** Where the store checks' marks are kept: tests hand their own. */
+    @androidx.annotation.VisibleForTesting
+    internal var storeAgeMarks: () -> com.pingolin.track.domain.storeage.StoreAgeMarks =
+        { com.pingolin.track.domain.storeage.StoreAgeMarks.of(context) }
 
     /**
      * Keeps what /auth/me last said of this account's `minor` ([state] null: an adult). An account that awaits a
      * parent stops as one an admin holds back does ([keepRegistrationReview]): a sign-out's stop, wiping nothing.
      */
-    fun keepMinor(state: String?, ageGroup: String?, approvedBy: String?) {
+    fun keepMinor(state: String?, ageGroup: String?, approvedBy: String?, storeInstallWanted: Boolean = false) {
         val edit = prefs.edit()
         for ((key, value) in listOf(KEY_MINOR_STATE to state, KEY_MINOR_AGE_GROUP to ageGroup, KEY_MINOR_APPROVED_BY to approvedBy)) {
             if (value == null) edit.remove(key) else edit.putString(key, value)
         }
+        edit.putBoolean(KEY_MINOR_STORE_INSTALL_WANTED, state != null && storeInstallWanted)
         edit.apply()
         if (ParentApproval.holdsBack(state)) TrackingStop.all(context)
     }
@@ -907,6 +936,23 @@ open class SessionManager @Inject constructor(
         prefs.edit().putBoolean(KEY_LOCATION_ASKED, true).apply()
     }
 
+    /** Whether this phone has asked Android for notifications before (the start's own question). */
+    fun hasAskedForNotifications(): Boolean = prefs.getBoolean(KEY_NOTIFICATIONS_ASKED, false)
+
+    fun setAskedForNotifications() {
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ASKED, true).apply()
+    }
+
+    /**
+     * Whether a known minor was asked, once, to turn notifications on so they see when their
+     * location is shared. Kept on the phone: never asked again.
+     */
+    fun hasAskedMinorForNotifications(): Boolean = prefs.getBoolean(KEY_MINOR_NOTIFICATIONS_ASKED, false)
+
+    fun setAskedMinorForNotifications() {
+        prefs.edit().putBoolean(KEY_MINOR_NOTIFICATIONS_ASKED, true).apply()
+    }
+
     fun isPushTokenSynced(): Boolean = prefs.getBoolean(KEY_PUSH_TOKEN_SYNCED, false)
 
     /** Set after a successful device registration or token update. */
@@ -1185,6 +1231,7 @@ open class SessionManager @Inject constructor(
             .remove(KEY_MINOR_STATE)
             .remove(KEY_MINOR_AGE_GROUP)
             .remove(KEY_MINOR_APPROVED_BY)
+            .remove(KEY_MINOR_STORE_INSTALL_WANTED)
             .remove(KEY_EMAIL)
             .remove(KEY_DISPLAY_NAME)
             .remove(KEY_PUBLIC_KEY)
@@ -1550,7 +1597,7 @@ open class SessionManager @Inject constructor(
     open fun useMiles(): Boolean = getDistanceUnit() == UNIT_MI
 
     private fun defaultDistanceUnit(): String =
-        if (java.util.Locale.getDefault().country.uppercase() in MILE_COUNTRIES) UNIT_MI else UNIT_KM
+        if (DeviceRegion.of(context) in MILE_COUNTRIES) UNIT_MI else UNIT_KM
 
     fun getThemeMode(): String {
         return prefs.getString(KEY_THEME_MODE, THEME_SYSTEM) ?: THEME_SYSTEM
@@ -1569,9 +1616,19 @@ open class SessionManager @Inject constructor(
         prefs.edit().putInt(KEY_BATTERY_SAVER_INTERVAL, minutes).apply()
     }
 
-    /** Battery-saver upload interval, in minutes. */
+    /**
+     * Battery-saver upload interval, in minutes: 5, 15 or 30.
+     *
+     * The longest step is 30 minutes: an hour would equal the smallest inactivity rule, and a member
+     * checking in hourly would read as grey half the time with "live" at 30
+     * minutes. A saved value above [MAX_BATTERY_SAVER_INTERVAL] reads as it, and is saved back once, so the
+     * chips, the service, the boot path, the keep-alive and the heartbeat all read the same step.
+     */
     fun getBatterySaverInterval(): Int {
-        return prefs.getInt(KEY_BATTERY_SAVER_INTERVAL, DEFAULT_BATTERY_SAVER_INTERVAL)
+        val saved = prefs.getInt(KEY_BATTERY_SAVER_INTERVAL, DEFAULT_BATTERY_SAVER_INTERVAL)
+        if (saved <= MAX_BATTERY_SAVER_INTERVAL) return saved
+        prefs.edit().putInt(KEY_BATTERY_SAVER_INTERVAL, MAX_BATTERY_SAVER_INTERVAL).apply()
+        return MAX_BATTERY_SAVER_INTERVAL
     }
 
     fun setTrackingInterval(seconds: Int) {

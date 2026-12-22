@@ -184,7 +184,9 @@ object AppModule {
                 TrackDatabase.MIGRATION_48_49,
                 TrackDatabase.MIGRATION_49_50,
                 TrackDatabase.MIGRATION_50_51,
-                TrackDatabase.MIGRATION_51_52
+                TrackDatabase.MIGRATION_51_52,
+                TrackDatabase.MIGRATION_52_53,
+                TrackDatabase.MIGRATION_53_54
             )
             .build()
     }
@@ -354,6 +356,12 @@ object AppModule {
      * 10 idle connections and a 5-minute keep-alive suit a mobile app talking to
      * a handful of endpoints.
      */
+    /** The app's words for code with no screen of its own, in the phone's language (util/Words.kt). */
+    @Provides
+    @Singleton
+    fun provideWords(@ApplicationContext context: Context): com.pingolin.track.util.Words =
+        com.pingolin.track.util.ContextWords(context)
+
     @Provides
     @Singleton
     fun provideConnectionPool(): ConnectionPool {
@@ -394,6 +402,7 @@ object AppModule {
         connectionPool: ConnectionPool,
         trust: com.pingolin.track.util.CompromisedKeyTrustManager,
         suspensionInterceptor: com.pingolin.track.util.TrackSuspensionInterceptor = com.pingolin.track.util.TrackSuspensionInterceptor(),
+        @ApplicationContext context: Context,
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .refusingCompromisedKeys(trust)
@@ -405,6 +414,9 @@ object AppModule {
             .addInterceptor(rateLimitInterceptor)
             // Track access suspended after a report (TrackSuspension): read off Track's answers.
             .addInterceptor(suspensionInterceptor)
+            // The language the screens show, for the emails auth sends this account (before the next
+            // interceptor, which drops the anonymous marker this one reads).
+            .addInterceptor(com.pingolin.track.util.PingolinLanguageInterceptor { context.getString(com.pingolin.track.R.string.ui_language) })
             .addInterceptor { chain ->
                 val original = chain.request()
                 // A session store that can't be opened now fails the request as

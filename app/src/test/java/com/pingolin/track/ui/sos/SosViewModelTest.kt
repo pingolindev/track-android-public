@@ -182,6 +182,7 @@ class SosViewModelTest {
         sessionManager,
         sosDispatcher,
         notificationNames,
+        words = com.pingolin.track.testutil.EnglishWords,
     )
 
     @After

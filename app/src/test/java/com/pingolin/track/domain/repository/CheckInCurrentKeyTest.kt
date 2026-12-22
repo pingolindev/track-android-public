@@ -21,6 +21,7 @@ package com.pingolin.track.domain.repository
 import com.pingolin.track.data.local.dao.CheckInDao
 import com.pingolin.track.data.local.entity.CheckInEntity
 import com.pingolin.track.data.remote.api.TrackApi
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -58,6 +59,7 @@ class CheckInCurrentKeyTest {
         pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
         pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
         approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+        words = EnglishWords,
     )
 
     @Test

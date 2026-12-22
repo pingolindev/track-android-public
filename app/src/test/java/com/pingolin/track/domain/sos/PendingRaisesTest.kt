@@ -21,6 +21,7 @@ package com.pingolin.track.domain.sos
 import com.pingolin.track.testutil.InMemoryPrefs
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +90,26 @@ class PendingRaisesTest {
     }
 
     @Test
+    fun `a minor's raise keeps the members its screen named, with or without the store's cause`() {
+        val named = listOf("b0b00000-0000-4000-8000-00000000b0b0", "da500000-0000-4000-8000-0000000000da")
+        val minors = waiting.copy(shownTo = named)
+        store.put(minors)
+        assertEquals("$CIRCLE\t$PRESS\t${PRESS + 5_000}\tWAITING\tfalse\tto=${named.joinToString(",")}", prefs.getString("$A|raise", null))
+        assertEquals(minors, store.get())
+        store.put(minors.copy(storeRefused = true))
+        assertEquals(minors.copy(storeRefused = true), store.get())
+        // Named nobody: kept as named nobody, not as anyone's.
+        store.put(waiting.copy(shownTo = emptyList()))
+        assertEquals(waiting.copy(shownTo = emptyList()), store.get())
+        // A line from before has nobody named.
+        prefs.edit().putString("$A|raise", "$CIRCLE\t$PRESS\t${PRESS + 5_000}\tWAITING\tfalse").commit()
+        assertNull(store.get()!!.shownTo)
+        // The same field twice is no record.
+        prefs.edit().putString("$A|raise", "$CIRCLE\t$PRESS\t${PRESS + 5_000}\tWAITING\tfalse\tto=a\tto=b").commit()
+        assertNull(store.get())
+    }
+
+    @Test
     fun `a line that doesn't read is no record, and nobody signed in reads or writes none`() {
         prefs.edit().putString("$A|raise", "not a record").commit()
         assertNull(store.get())
@@ -127,7 +148,9 @@ class PendingRaisesTest {
         assertTrue(worker.contains(".setRequiredNetworkType(NetworkType.CONNECTED)"))
         assertTrue(worker.contains("SosDispatcher.Waited.STILL_WAITING -> Result.retry()"))
         val outside = source("domain/sos/SosRaiseOutside.kt")
-        assertTrue(outside.contains("NotificationCompat.Builder(context, TrackApplication.SOS_CHANNEL_ID)"))
+        // The asker's own notice: the general channel, never the one that may ring through Do Not Disturb.
+        assertTrue(outside.contains("NotificationCompat.Builder(context, TrackApplication.ALERTS_CHANNEL_ID)"))
+        assertFalse(outside.contains("SOS_CHANNEL_ID"))
         assertTrue(outside.contains(".setSilent(true)"))
         assertTrue(outside.contains(".setOngoing(waiting)"))
     }

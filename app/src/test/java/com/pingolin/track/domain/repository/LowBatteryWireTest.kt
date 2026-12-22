@@ -32,6 +32,7 @@ import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.domain.placealerts.PlaceAlertEvaluator
 import com.pingolin.track.location.LocationProvider
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.startOnIpv4Loopback
 import com.pingolin.track.util.AlertHandler
 import com.pingolin.track.util.ApproximateMembersStore
@@ -140,15 +141,17 @@ class LowBatteryWireTest {
             cryptoManager = cryptoManager,
             uxEventBus = mockk<UxEventBus>(relaxed = true),
             queueMonitor = mockk<QueueMonitor>(relaxed = true),
-            circleRepository = mockk<dagger.Lazy<CircleRepository>>(relaxed = true),
+            // A real Lazy: the history read asks it for the member list (the moment a minor's history starts from).
+            circleRepository = dagger.Lazy { mockk<CircleRepository>(relaxed = true) },
             boundaryRepository = mockk<dagger.Lazy<BoundaryRepository>>(relaxed = true),
             placeAlertEvaluator = mockk<PlaceAlertEvaluator>(relaxed = true),
-            currentKeyGate = CurrentKeyGate(mockk<CircleDao>(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(mockk<CircleDao>(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             queuedCircleLocationDao = mockk(relaxed = true),
             approximateMembers = ApproximateMembersStore.inMemory(),
             newestOwnFix = com.pingolin.track.location.NewestOwnFix(sessionManager),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
 
         val alertHandler = mockk<AlertHandler>(relaxed = true)

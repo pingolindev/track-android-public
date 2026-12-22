@@ -72,6 +72,8 @@ class PlaceRepository @Inject constructor(
     private val circleRepository: dagger.Lazy<CircleRepository>,
     /** Where a place change made while this phone is behind waits. */
     private val pendingChanges: PendingChanges,
+    /** The refusals' words, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) {
     companion object {
         // Use same IDs as LocationRepository for personal data
@@ -177,7 +179,7 @@ class PlaceRepository @Inject constructor(
                     if (!ok) {
                         // A failed first page is a hard failure; a failed later page
                         // keeps the pages we have but disables the prune.
-                        if (offset == 0) return Result.failure(Exception("Failed to fetch places"))
+                        if (offset == 0) return Result.failure(IllegalStateException("Failed to fetch places"))
                         completeFetch = false
                         break
                     }
@@ -437,7 +439,7 @@ class PlaceRepository @Inject constructor(
     ): Result<PlaceEntity> {
         return try {
             if (!circleRepository.get().ensureCircleKey(circleId)) {
-                return Result.failure(Exception("This circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_circle_not_open)))
             }
             // Nothing is sealed under a key a removed member may hold.
             circleRepository.get().requireCurrentKey(circleId)
@@ -446,7 +448,7 @@ class PlaceRepository @Inject constructor(
                 cryptoManager.encryptDataV2(circleId, name, "name")
             } catch (e: IllegalStateException) {
                 android.util.Log.e("PlaceRepository", "Encryption failed for circle place: ${e.message}")
-                return Result.failure(Exception("Couldn't save this place on this phone."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_not_saved)))
             }
 
             // Encrypt location as JSON for cross-platform compatibility with web
@@ -466,7 +468,7 @@ class PlaceRepository @Inject constructor(
                 cryptoManager.encryptDataV2(circleId, locationJson, "location")
             } catch (e: IllegalStateException) {
                 android.util.Log.e("PlaceRepository", "Location encryption failed for circle place: ${e.message}")
-                return Result.failure(Exception("Couldn't save this place on this phone."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_not_saved)))
             }
 
             // Encrypt address if provided
@@ -539,7 +541,7 @@ class PlaceRepository @Inject constructor(
                 // Carry error_code/quota on a 402 so the UI can
                 // show the premium prompt; the words are this
                 // app's, never the server's.
-                Result.failure(ApiErrors.toException(response, "Couldn't save the place just now."))
+                Result.failure(ApiErrors.toException(response, words.get(com.pingolin.track.R.string.place_repo_save_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -587,11 +589,11 @@ class PlaceRepository @Inject constructor(
                     keyCreated = locationRepository.ensurePersonalKeyExists()
                 }
                 if (!keyCreated) {
-                    return Result.failure(Exception("Couldn't set up your personal places just now."))
+                    return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_personal_setup_failed)))
                 }
             }
             if (!cryptoManager.hasKeyInUse(PERSONAL_CIRCLE_ID)) {
-                return Result.failure(Exception("Your personal places aren't ready on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_personal_not_ready)))
             }
 
             // Step 1: fresh per-place key.
@@ -604,7 +606,7 @@ class PlaceRepository @Inject constructor(
                 cryptoManager.encryptWithPlaceKeyV2(placeKey, name, "name")
             } catch (e: Exception) {
                 android.util.Log.e("PlaceRepository", "createPersonalPlace: name encrypt failed", e)
-                return Result.failure(Exception("Couldn't save this place on this phone."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_not_saved)))
             }
 
             // Encrypt location as JSON for cross-platform compatibility with web
@@ -624,7 +626,7 @@ class PlaceRepository @Inject constructor(
                 cryptoManager.encryptWithPlaceKeyV2(placeKey, locationJson, "location")
             } catch (e: Exception) {
                 android.util.Log.e("PlaceRepository", "createPersonalPlace: location encrypt failed", e)
-                return Result.failure(Exception("Couldn't save this place on this phone."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_not_saved)))
             }
 
             val encryptedAddress = address?.let {
@@ -656,7 +658,7 @@ class PlaceRepository @Inject constructor(
                 cryptoManager.wrapPlaceKey(PERSONAL_CIRCLE_ID, placeKey, senderUserId, "")
             } catch (e: Exception) {
                 android.util.Log.e("PlaceRepository", "createPersonalPlace: owner wrap failed", e)
-                return Result.failure(Exception("Couldn't save this place on this phone."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_not_saved)))
             }
 
             // Use null for personal places on the server (not nil UUID)
@@ -712,7 +714,7 @@ class PlaceRepository @Inject constructor(
                 // On a 402 (place count limit) the code + quota live in the
                 // error body, not response.body(); map it to a QuotaException so
                 // the caller can surface the premium prompt.
-                Result.failure(ApiErrors.toException(response, "Couldn't save the place just now."))
+                Result.failure(ApiErrors.toException(response, words.get(com.pingolin.track.R.string.place_repo_save_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -740,7 +742,7 @@ class PlaceRepository @Inject constructor(
     ): Result<PlaceEntity> {
         return try {
             val existingPlace = placeDao.getById(placeId)
-                ?: return Result.failure(Exception("Place not found"))
+                ?: return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
 
             // A place with a per-place key encrypts its fields under that key, and an
             // edit must keep using it: re-encrypting with the circle key desyncs the
@@ -749,7 +751,7 @@ class PlaceRepository @Inject constructor(
             // places with no per-place key fall back to the circle key.
             val placeKey = existingPlace.placeKey
             if (placeKey == null && !circleRepository.get().ensureCircleKey(existingPlace.circleId)) {
-                return Result.failure(Exception("This circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_circle_not_open)))
             }
             if (placeKey == null) {
                 try {
@@ -854,7 +856,7 @@ class PlaceRepository @Inject constructor(
                 placeDao.update(updatedPlace)
                 Result.success(updatedPlace)
             } else {
-                Result.failure(RefusedException("Failed to update place", response.code(), ApiErrors.codeOf(response)))
+                Result.failure(RefusedException(words.get(com.pingolin.track.R.string.place_update_failed), response.code(), ApiErrors.codeOf(response)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -868,7 +870,7 @@ class PlaceRepository @Inject constructor(
                 placeDao.deleteById(placeId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to delete place"))
+                Result.failure(IllegalStateException("Failed to delete place"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -938,7 +940,7 @@ class PlaceRepository @Inject constructor(
                 // decrypts under place.circleId ("self") for such places.
                 val keyId = circleId ?: PERSONAL_CIRCLE_ID
                 if (!circleRepository.get().ensureCircleKey(keyId)) {
-                    return Result.failure(Exception("This circle isn't open on this phone yet."))
+                    return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_circle_not_open)))
                 }
                 try {
                     circleRepository.get().requireCurrentKey(keyId)
@@ -1000,7 +1002,7 @@ class PlaceRepository @Inject constructor(
             } else {
                 // Carry error_code/quota on a 402 (place alert limit) so the UI
                 // can show the premium prompt.
-                Result.failure(ApiErrors.toException(response, "Couldn't save the alert just now."))
+                Result.failure(ApiErrors.toException(response, words.get(com.pingolin.track.R.string.place_repo_alert_save_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1041,7 +1043,7 @@ class PlaceRepository @Inject constructor(
                 // Same key fallback as createPlaceAlert.
                 val keyId = circleId ?: PERSONAL_CIRCLE_ID
                 if (!circleRepository.get().ensureCircleKey(keyId)) {
-                    return Result.failure(Exception("This circle isn't open on this phone yet."))
+                    return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_circle_not_open)))
                 }
                 try {
                     circleRepository.get().requireCurrentKey(keyId)
@@ -1099,7 +1101,7 @@ class PlaceRepository @Inject constructor(
             } else {
                 // Same place-alerts route/limit as createPlaceAlert: carry
                 // error_code/quota on a 402 for the premium prompt.
-                Result.failure(ApiErrors.toException(response, "Couldn't save the alert just now."))
+                Result.failure(ApiErrors.toException(response, words.get(com.pingolin.track.R.string.place_repo_alert_save_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1270,7 +1272,7 @@ class PlaceRepository @Inject constructor(
                 }
                 Result.success(alerts)
             } else {
-                Result.failure(Exception("Failed to fetch alerts"))
+                Result.failure(IllegalStateException("Failed to fetch alerts"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1344,7 +1346,7 @@ class PlaceRepository @Inject constructor(
                 refreshPlaceAlerts()
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to update alert"))
+                Result.failure(IllegalStateException("Failed to update alert"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1358,7 +1360,7 @@ class PlaceRepository @Inject constructor(
                 placeAlertDao.deleteById(alertId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to delete alert"))
+                Result.failure(IllegalStateException("Failed to delete alert"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1376,7 +1378,7 @@ class PlaceRepository @Inject constructor(
         return try {
             // Check if we have the circle key
             if (!circleRepository.get().ensureCircleKey(circleId)) {
-                return Result.failure(Exception("This circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_circle_not_open)))
             }
 
             val response = tracksApi.getPlaceAlertEvents(placeId)
@@ -1432,7 +1434,7 @@ class PlaceRepository @Inject constructor(
                 }
                 Result.success(events)
             } else {
-                Result.failure(Exception("Failed to fetch alert events"))
+                Result.failure(IllegalStateException("Failed to fetch alert events"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1458,14 +1460,14 @@ class PlaceRepository @Inject constructor(
                     "PlaceRepository",
                     "copyPlaceToCircle: missing SOURCE circle key for place '${place.name}' (place.circleId=${place.circleId})",
                 )
-                return Result.failure(Exception("The place's circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_circle_not_open)))
             }
             if (!circleRepository.get().ensureCircleKey(targetCircleId)) {
                 android.util.Log.e(
                     "PlaceRepository",
                     "copyPlaceToCircle: missing TARGET circle key (targetCircleId=$targetCircleId)",
                 )
-                return Result.failure(Exception("That circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_that_circle_not_open)))
             }
             try {
                 circleRepository.get().requireCurrentKey(targetCircleId)
@@ -1526,10 +1528,10 @@ class PlaceRepository @Inject constructor(
         return try {
             // Check if we have both circle keys
             if (!circleRepository.get().ensureCircleKey(sourceCircleId)) {
-                return Result.failure(Exception("The place's circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_circle_not_open)))
             }
             if (!circleRepository.get().ensureCircleKey(targetCircleId)) {
-                return Result.failure(Exception("That circle isn't open on this phone yet."))
+                return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_that_circle_not_open)))
             }
             try {
                 circleRepository.get().requireCurrentKey(targetCircleId)
@@ -1760,12 +1762,12 @@ class PlaceRepository @Inject constructor(
     ): Result<Unit> {
         return try {
             val place = placeDao.getById(placeId)
-                ?: return Result.failure(Exception("Place not found"))
+                ?: return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
 
             val placeKey = place.placeKey
             if (placeKey != null) {
                 if (!circleRepository.get().ensureCircleKey(circleId)) {
-                    return Result.failure(Exception("That circle isn't open on this phone yet."))
+                    return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_that_circle_not_open)))
                 }
                 // The place key wrapped under an older circle key opens for
                 // a removed member too.
@@ -1775,7 +1777,7 @@ class PlaceRepository @Inject constructor(
                     cryptoManager.wrapPlaceKey(circleId, placeKey, senderUserId, placeId)
                 } catch (e: Exception) {
                     android.util.Log.e("PlaceRepository", "sharePlaceWithCircle: wrap failed for circle=$circleId", e)
-                    return Result.failure(Exception("Couldn't share the place with that circle."))
+                    return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_share_with_circle_failed)))
                 }
                 val response = tracksApi.sharePlace(
                     placeId,
@@ -1787,7 +1789,7 @@ class PlaceRepository @Inject constructor(
                 )
                 if (!response.isSuccessful || response.body()?.success != true) {
                     android.util.Log.w("PlaceRepository", "share refused: ${response.code()} ${response.body()?.error}")
-                    return Result.failure(ApiErrors.refused(response, "Couldn't share the place just now."))
+                    return Result.failure(ApiErrors.refused(response, words.get(com.pingolin.track.R.string.place_repo_share_failed)))
                 }
                 // Update local entity sharedCircles tracking.
                 val currentShared = place.sharedCircles
@@ -1824,7 +1826,7 @@ class PlaceRepository @Inject constructor(
                 placeDao.update(updatedPlace)
                 Result.success(Unit)
             } else {
-                Result.failure(result.exceptionOrNull() ?: Exception("Failed to share place"))
+                Result.failure(result.exceptionOrNull() ?: IllegalStateException("Failed to share place"))
             }
         } catch (e: KeyNotCurrentException) {
             // The person's share is kept while this phone is behind on the circle.
@@ -1864,7 +1866,7 @@ class PlaceRepository @Inject constructor(
                 }
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ApiErrors.plainLine(response, "Couldn't stop sharing the place just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.place_repo_unshare_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)

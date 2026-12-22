@@ -3,6 +3,7 @@
      reporter's own words, and "Send a copy" when there is something to copy. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -33,9 +34,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:autoLink="web|phone"
-            android:text="@string/report_support_line"
             android:textAppearance="?attr/textAppearanceBodyMedium"
+            tools:text="@string/report_helpline_default"
             android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout

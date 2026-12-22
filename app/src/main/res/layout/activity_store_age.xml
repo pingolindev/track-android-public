@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In place of the app while a store age check holds the account (StoreAgeActivity):
+     the store's age is younger than the account's, so change the account or sign out; or a
+     parent hasn't approved the latest changes. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- While the store is asked, at the screen's open. -->
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/progressStoreAge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="48dp"
+            android:indeterminate="true" />
+
+        <!-- What the store's fresh answer says, or that it can't be asked now. Read out when it changes. -->
+        <TextView
+            android:id="@+id/tvStoreAgeTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="48dp"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="?attr/textAppearanceHeadlineSmall"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvStoreAgeText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/store_age_text"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:visibility="gone" />
+
+        <!-- Why the last tap didn't go through. Read out when it changes. -->
+        <TextView
+            android:id="@+id/tvStoreAgeStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStoreAgeChange"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStoreAgeSignOut"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/store_age_sign_out"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+</ScrollView>

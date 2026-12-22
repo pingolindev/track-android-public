@@ -326,16 +326,19 @@ class LocationTrackingServiceTest {
 
     @Test
     fun `battery saver honours every batch chip the UI offers`() {
-        for (minutes in listOf(5, 15, 30, 60)) {
+        for (minutes in listOf(5, 15, 30)) {
             assertEquals(minutes * 60_000L, profile(MotionState.STILL, batterySaver = true, saverMinutes = minutes).intervalMs)
         }
+        // "1 hour" is not offered: a saved one polls at the longest step there is.
+        assertEquals(30 * 60_000L, profile(MotionState.STILL, batterySaver = true, saverMinutes = 60).intervalMs)
     }
 
     @Test
     fun `a stray stored batch interval is clamped to the chips`() {
         assertEquals(5 * 60_000L, LocationTrackingService.saverIntervalMsFor(0))
         assertEquals(5 * 60_000L, LocationTrackingService.saverIntervalMsFor(1))
-        assertEquals(60 * 60_000L, LocationTrackingService.saverIntervalMsFor(24 * 60))
+        assertEquals(30 * 60_000L, LocationTrackingService.saverIntervalMsFor(60))
+        assertEquals(30 * 60_000L, LocationTrackingService.saverIntervalMsFor(24 * 60))
     }
 
     // ---- the OS power saver -------------------------------------------------------

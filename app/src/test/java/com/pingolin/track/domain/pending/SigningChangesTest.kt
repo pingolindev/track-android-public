@@ -24,6 +24,7 @@ import com.pingolin.track.data.local.dao.PendingChangeDao
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.data.local.entity.PendingChangeEntity
 import com.pingolin.track.domain.repository.CircleRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -55,7 +56,7 @@ class SigningChangesTest {
     private val circleDao = mockk<CircleDao> {
         coEvery { getById(any()) } answers { CircleEntity(id = arg(0), name = "Family", encryptedKey = null, createdAt = 0, updatedAt = 0) }
     }
-    private val store = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true))
+    private val store = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true), EnglishWords)
         .also { it.now = { clock } }
     private var listed: Set<String>? = setOf("c-1")
     private var behind = false
@@ -86,7 +87,7 @@ class SigningChangesTest {
     private var settleWorks = true
 
     private fun runner(changes: PendingChangeDao = dao, changeStore: PendingChanges = store) =
-        PendingChangeRunner(changes, changeStore, sessionManager, circleDao, circleRepository, scheduler, mockk(relaxed = true)).also { r ->
+        PendingChangeRunner(changes, changeStore, sessionManager, circleDao, circleRepository, scheduler, mockk(relaxed = true), EnglishWords).also { r ->
             r.executorFor = { executor }
             r.look = { _, ids ->
                 looks += ids
@@ -473,6 +474,7 @@ class SigningChangesTest {
         val executors = PendingExecutors(
             mockk(), mockk(), mockk(), mockk(), mockk(), { letInCircles }, mockk(), mockk(), sessionManager,
             { mockk<com.pingolin.track.domain.repository.AuthRepository> { every { signingKeyMissing() } returns false } },
+            EnglishWords,
         )
         r.executorFor = { executors.forKind(it) }
     }
@@ -617,11 +619,11 @@ class SigningChangesTest {
         val id = (store.queue<Unit>("c-1", kept).exceptionOrNull() as QueuedForSync).changeId
         assertEquals(
             "Waiting to sync. dan@x.test will be invited as soon as Pingolin can check the address.",
-            PendingInputs.waitingLine(PendingInputs.read(dao.get(id)!!)!!),
+            PendingInputs.waitingLine(EnglishWords, PendingInputs.read(dao.get(id)!!)!!),
         )
         // Every run: the directory couldn't look, and the run waits (as the invite path answers).
         repeat(3) {
-            answers += { PendingChangeRunner.classify(CouldNotCheck(), PendingInputs.subject(kept), "Family") }
+            answers += { PendingChangeRunner.classify(EnglishWords, CouldNotCheck(), PendingInputs.subject(EnglishWords, kept), "Family") }
             runner.runOnce()
             clock += 2 * PendingKind.DAY_MS
         }
@@ -652,7 +654,7 @@ class SigningChangesTest {
                 sent += "request"
                 PendingOutcome.Done()
             } catch (e: StatementNotSaved) {
-                PendingChangeRunner.classify(e, PendingInputs.subject(PendingInputs.Invite("Family", "dan@x.test")), "Family")
+                PendingChangeRunner.classify(EnglishWords, e, PendingInputs.subject(EnglishWords, PendingInputs.Invite("Family", "dan@x.test")), "Family")
             }
         }
 

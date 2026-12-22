@@ -113,6 +113,11 @@ interface CircleMemberDao {
     @Query("SELECT COUNT(*) FROM circle_members WHERE circleId = :circleId")
     suspend fun countByCircle(circleId: String): Int
 
+    /** Whether any roster held here has someone other than [userId]: someone whose request to be checked on could
+     *  reach this phone (DoNotDisturbQuestion). Same caveat as [countByCircle]: false may mean "not refreshed yet". */
+    @Query("SELECT EXISTS(SELECT 1 FROM circle_members WHERE LOWER(userId) != LOWER(:userId))")
+    suspend fun hasMemberOtherThan(userId: String): Boolean
+
     /** Any stored display name for a member, from whichever circle holds one: which may be the server's
      *  plaintext fallback, where this device couldn't open the name ([CircleMemberEntity.nameOpened] false).
      *  Never for a notification: [anyOpenedDisplayName]. */
@@ -144,6 +149,10 @@ interface CircleMemberDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(members: List<CircleMemberEntity>)
+
+    /** A minor's own choice about [userId] in [circleId], as the server took it. */
+    @Query("UPDATE circle_members SET yourLocationHidden = :hidden WHERE circleId = :circleId AND userId = :userId")
+    suspend fun setYourLocationHidden(circleId: String, userId: String, hidden: Boolean)
 
     @Delete
     suspend fun delete(member: CircleMemberEntity)

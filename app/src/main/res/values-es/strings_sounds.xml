@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sounds_title">Sonidos</string>
+    <string name="sound_row">Sonido</string>
+    <string name="sound_default">Predeterminado</string>
+    <string name="sound_silent">Silencio</string>
+    <string name="sound_more">Más sonidos</string>
+    <string name="sound_name_chime">Carillón</string>
+    <string name="sound_name_bell">Campana</string>
+    <string name="sound_name_pulse">Pulso</string>
+    <string name="sound_name_drop">Gota</string>
+    <string name="sound_name_knock">Golpes</string>
+    <string name="sound_name_rise">Subida</string>
+    <string name="sound_name_circle">Aviso del círculo</string>
+    <string name="sound_circle_hint">Para las alertas de este círculo, salvo las notificaciones al círculo.</string>
+    <string name="sound_person_hint">Para las alertas sobre esta persona, salvo las notificaciones al círculo.</string>
+    <string name="sound_person_nearby">Quien esté cerca podría saber de quién se trata.</string>
+    <string name="sounds_on">Activado</string>
+    <string name="sounds_off">Desactivado</string>
+    <string name="sounds_dnd_row">Sonar en No molestar</string>
+    <string name="sounds_dnd_ask_title">¿Sonar en No molestar?</string>
+    <string name="sounds_dnd_ask_body">Las notificaciones al círculo pueden sonar con No molestar activado. En la siguiente pantalla, permite el acceso a Track.</string>
+    <string name="sounds_dnd_ask_continue">Continuar</string>
+    <string name="sounds_dnd_ask_not_now">Ahora no</string>
+    <string name="sounds_warn_notifications_off">Las notificaciones de Track están desactivadas.</string>
+    <string name="sounds_warn_circle_off">Las notificaciones al círculo están desactivadas en este teléfono.</string>
+    <string name="sounds_warn_circle_silent">Las notificaciones al círculo no suenan en este teléfono.</string>
+    <string name="sounds_warn_dnd">Las notificaciones al círculo no sonarán con No molestar.</string>
+    <string name="sounds_open_settings">Abrir ajustes</string>
+    <string name="notif_channel_other_name">Otras notificaciones</string>
+    <string name="notif_channel_other_desc">Cambios en los círculos y otros avisos</string>
+    <string name="notif_channel_place_desc">Llegadas y salidas de tus lugares</string>
+    <string name="notif_channel_check_ins_desc">Cuando alguien de tu círculo hace check-in</string>
+    <string name="notif_channel_alert_rules_desc">Batería baja, inactividad y check-ins no recibidos</string>
+    <string name="notif_channel_destinations_desc">Destinos compartidos y llegadas</string>
+    <string name="notif_channel_invites_desc">Invitaciones para unirte a un círculo</string>
+    <string name="notif_channel_member_joined_desc">Cuando alguien se une a tu círculo</string>
+    <string name="notif_channel_sounds_group">Sonidos de Track</string>
+    <string name="notif_channel_sound_desc">Alertas a las que asignaste este sonido</string>
+</resources>

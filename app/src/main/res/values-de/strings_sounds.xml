@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sounds_title">Töne</string>
+    <string name="sound_row">Ton</string>
+    <string name="sound_default">Standard</string>
+    <string name="sound_silent">Lautlos</string>
+    <string name="sound_more">Weitere Töne</string>
+    <string name="sound_name_chime">Glockenspiel</string>
+    <string name="sound_name_bell">Glocke</string>
+    <string name="sound_name_pulse">Puls</string>
+    <string name="sound_name_drop">Tropfen</string>
+    <string name="sound_name_knock">Klopfen</string>
+    <string name="sound_name_rise">Aufstieg</string>
+    <string name="sound_name_circle">Kreis-Signal</string>
+    <string name="sound_circle_hint">Für Benachrichtigungen aus diesem Kreis, außer Kreis-Benachrichtigungen.</string>
+    <string name="sound_person_hint">Für Benachrichtigungen über diese Person, außer Kreis-Benachrichtigungen.</string>
+    <string name="sound_person_nearby">Wer in der Nähe ist, erkennt vielleicht, um wen es geht.</string>
+    <string name="sounds_on">An</string>
+    <string name="sounds_off">Aus</string>
+    <string name="sounds_dnd_row">Bei „Bitte nicht stören“ klingeln</string>
+    <string name="sounds_dnd_ask_title">Bei „Bitte nicht stören“ klingeln?</string>
+    <string name="sounds_dnd_ask_body">Kreis-Benachrichtigungen können auch bei „Bitte nicht stören“ klingeln. Erlaube Track auf dem nächsten Bildschirm.</string>
+    <string name="sounds_dnd_ask_continue">Weiter</string>
+    <string name="sounds_dnd_ask_not_now">Nicht jetzt</string>
+    <string name="sounds_warn_notifications_off">Benachrichtigungen für Track sind aus.</string>
+    <string name="sounds_warn_circle_off">Kreis-Benachrichtigungen sind auf diesem Smartphone aus.</string>
+    <string name="sounds_warn_circle_silent">Kreis-Benachrichtigungen sind auf diesem Smartphone lautlos.</string>
+    <string name="sounds_warn_dnd">Kreis-Benachrichtigungen klingeln bei „Bitte nicht stören“ nicht.</string>
+    <string name="sounds_open_settings">Einstellungen öffnen</string>
+    <string name="notif_channel_other_name">Weitere Benachrichtigungen</string>
+    <string name="notif_channel_other_desc">Änderungen in Kreisen und andere Hinweise</string>
+    <string name="notif_channel_place_desc">Wenn jemand an deinen Orten ankommt oder sie verlässt</string>
+    <string name="notif_channel_check_ins_desc">Wenn jemand in deinem Kreis eincheckt</string>
+    <string name="notif_channel_alert_rules_desc">Niedriger Batteriestand, keine Aktualisierungen und verpasste Check-ins</string>
+    <string name="notif_channel_destinations_desc">Geteilte Ziele und Ankünfte</string>
+    <string name="notif_channel_invites_desc">Einladungen, einem Kreis beizutreten</string>
+    <string name="notif_channel_member_joined_desc">Wenn jemand deinem Kreis beitritt</string>
+    <string name="notif_channel_sounds_group">Töne von Track</string>
+    <string name="notif_channel_sound_desc">Benachrichtigungen, denen du diesen Ton zugewiesen hast</string>
+</resources>

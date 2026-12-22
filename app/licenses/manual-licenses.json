@@ -47,7 +47,8 @@
 
   "notes": {
     "net.zetetic:sqlcipher-android": "SQLCipher Community Edition. Zetetic's licence overview is at https://www.zetetic.net/sqlcipher/license/ — the URL the POM points at. Consumed unmodified as a published binary artifact.",
-    "org.maplibre.gl:android-sdk": "The POM records the licence name as the bare string 'BSD' with the URL https://opensource.org/licenses/BSD-2-Clause; it is reported here under the two-clause name the URL identifies."
+    "org.maplibre.gl:android-sdk": "The POM records the licence name as the bare string 'BSD' with the URL https://opensource.org/licenses/BSD-2-Clause; it is reported here under the two-clause name the URL identifies.",
+    "org.conscrypt:conscrypt-android": "The artifact carries native code: libconscrypt_jni.so is built from BoringSSL, Google's fork of OpenSSL, which is under the Apache License 2.0 as well (https://boringssl.googlesource.com/boringssl/+/refs/heads/main/LICENSE). Consumed unmodified as a published binary artifact."
   },
 
   "native_notes": {

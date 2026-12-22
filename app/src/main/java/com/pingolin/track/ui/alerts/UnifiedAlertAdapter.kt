@@ -100,38 +100,38 @@ class UnifiedAlertAdapter(
 
     inner class VH(private val binding: ItemAlertRuleBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: UnifiedAlert) {
+            val context = binding.root.context
             val title: String = when (item) {
                 is UnifiedAlert.Battery -> {
                     val (icon, t, desc) = when (item.rule.ruleType) {
                         AlertRuleRepository.RULE_TYPE_LOW_BATTERY ->
-                            Triple("🔋", "Low Battery", "Alert when battery is low")
-                        else -> Triple("⚠️", "Alert", "Custom alert")
+                            Triple("🔋", R.string.alerts_low_battery, R.string.alerts_low_battery_description)
+                        else -> Triple("⚠️", R.string.alerts_alert, R.string.alerts_custom_alert)
                     }
                     binding.tvIcon.text = icon
-                    binding.tvDescription.text = desc
-                    t
+                    binding.tvDescription.setText(desc)
+                    context.getString(t)
                 }
                 is UnifiedAlert.Inactivity -> if (InactivityWatches.isCheckIn(item.alert.watches)) {
                     // A check-in rule: "Check in within 6 hours", or "Check in by 9:00 PM, every day"
                     // with its time zone.
-                    val context = binding.root.context
                     binding.tvIcon.text = if (item.alert.isSelfAlert) "🔔" else "✅"
                     binding.tvDescription.text = CheckInRuleText.summary(context, item.alert)
                     context.getString(R.string.check_in_rule_type)
                 } else {
                     val hrs = item.alert.timeoutHours
-                    val timeDesc = if (hrs == 1) "1 hour" else "$hrs hours"
+                    val res = context.resources
                     binding.tvIcon.text = if (item.alert.isSelfAlert) "🔔" else "⏰"
                     binding.tvDescription.text = if (item.alert.isSelfAlert) {
-                        "Alert me if I'm inactive for $timeDesc"
+                        res.getQuantityString(R.plurals.alerts_self_inactive, hrs, hrs)
                     } else {
-                        val who = item.alert.targetUserIds
-                            ?.split(",")?.filter { it.isNotBlank() }?.size
-                            ?.let { if (it == 1) "1 member" else "$it members" }
-                            ?: "everyone"
-                        "Watch $who · inactive $timeDesc"
+                        val hours = res.getQuantityString(R.plurals.alerts_hours, hrs, hrs)
+                        // No list of members: the whole circle.
+                        val watched = item.alert.targetUserIds?.split(",")?.filter { it.isNotBlank() }?.size
+                        if (watched != null) res.getQuantityString(R.plurals.alerts_watch_members, watched, watched, hours)
+                        else context.getString(R.string.alerts_watch_everyone, hours)
                     }
-                    if (item.alert.isSelfAlert) "Self Inactivity" else "Inactivity"
+                    context.getString(if (item.alert.isSelfAlert) R.string.alerts_self_inactivity else R.string.alerts_inactivity)
                 }
             }
 

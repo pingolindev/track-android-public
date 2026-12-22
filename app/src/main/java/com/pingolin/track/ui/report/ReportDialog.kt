@@ -57,6 +57,10 @@ object ReportDialog {
         binding.tvReportCopyHint.visibility = if (hasCopy) View.VISIBLE else View.GONE
         binding.switchReportCopy.setText(subject.kind.copyLabel)
 
+        // The child helpline for this phone's region, its numbers and site tappable.
+        binding.tvReportSupport.text = Helplines.text(context)
+        binding.tvReportSupport.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.report_title)
             .setView(binding.root)

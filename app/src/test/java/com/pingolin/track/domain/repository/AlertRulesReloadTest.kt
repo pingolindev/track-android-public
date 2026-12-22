@@ -23,6 +23,7 @@ import com.pingolin.track.data.local.dao.InactivityAlertDao
 import com.pingolin.track.data.local.entity.AlertRuleEntity
 import com.pingolin.track.data.local.entity.InactivityAlertEntity
 import com.pingolin.track.data.remote.api.TrackApi
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.util.SessionManager
@@ -194,8 +195,8 @@ class AlertRulesReloadTest {
         val inactivityDao = mockk<InactivityAlertDao>()
         val changes = pendingChangesIn(InMemoryPendingChangeDao())
         val real = AlertRulesReload(
-            AlertRuleRepository(api, ruleDao, session, mockk(relaxed = true), mockk(relaxed = true), changes),
-            InactivityAlertRepository(api, inactivityDao, mockk(relaxed = true), mockk(relaxed = true), session, mockk(relaxed = true), mockk(relaxed = true), changes),
+            AlertRuleRepository(api, ruleDao, session, mockk(relaxed = true), mockk(relaxed = true), changes, words = EnglishWords),
+            InactivityAlertRepository(api, inactivityDao, mockk(relaxed = true), mockk(relaxed = true), session, mockk(relaxed = true), mockk(relaxed = true), changes, words = EnglishWords),
             session,
         )
         real.reloadIfStale(force = true)

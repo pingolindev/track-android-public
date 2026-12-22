@@ -93,7 +93,8 @@ class UiLocaleTest {
         }
         // Which unit is the user's setting, defaulting from the phone's region, never from the words' language.
         val session = src("util/SessionManager.kt")
-        assertTrue(session.contains("if (java.util.Locale.getDefault().country.uppercase() in MILE_COUNTRIES) UNIT_MI else UNIT_KM"))
+        // The region is the phone's own (DeviceRegion), so a language set for Track alone doesn't change it.
+        assertTrue(session.contains("if (DeviceRegion.of(context) in MILE_COUNTRIES) UNIT_MI else UNIT_KM"))
         assertFalse(session.contains("uiLocale"))
     }
 }

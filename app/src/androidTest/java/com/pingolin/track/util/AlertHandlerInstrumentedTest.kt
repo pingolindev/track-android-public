@@ -109,6 +109,7 @@ class AlertHandlerInstrumentedTest {
             locationProvider = mockk(relaxed = true),
             placeAlertEvaluator = { placeAlertEvaluator },
             sosRepository = { mockk(relaxed = true) },
+            words = com.pingolin.track.util.ContextWords(context),
         )
     }
 
@@ -236,7 +237,7 @@ class AlertHandlerInstrumentedTest {
         )
         alertHandler.handleAlert(AlertHandler.TYPE_CHECK_IN, data)
 
-        val notif = findNotificationWithTitle("Safe Arrival")
+        val notif = findNotificationWithTitle("Safe arrival")
         assertNotNull("Safe arrival notification should be posted", notif)
         assertEquals(
             TrackApplication.ALERTS_CHANNEL_ID,
@@ -252,7 +253,7 @@ class AlertHandlerInstrumentedTest {
         )
         alertHandler.handleAlert(AlertHandler.TYPE_CIRCLE_INVITE, data)
 
-        val notif = findNotificationWithTitle("Circle Invitation")
+        val notif = findNotificationWithTitle("Circle invitation")
         assertNotNull("Circle invite notification should be posted", notif)
         assertEquals(
             TrackApplication.ALERTS_CHANNEL_ID,
@@ -272,7 +273,7 @@ class AlertHandlerInstrumentedTest {
         )
         alertHandler.handleAlert(AlertHandler.TYPE_LOW_BATTERY, data)
 
-        val notif = findNotificationWithTitle("Low Battery")
+        val notif = findNotificationWithTitle("Low battery")
         assertNotNull("Low battery notification should be posted", notif)
         assertEquals(
             TrackApplication.ALERTS_CHANNEL_ID,
@@ -358,7 +359,7 @@ class AlertHandlerInstrumentedTest {
             ),
             android.app.NotificationChannel(
                 TrackApplication.SOS_CHANNEL_ID,
-                "Emergency SOS",
+                "Circle notifications",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 setBypassDnd(true)

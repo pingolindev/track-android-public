@@ -18,12 +18,14 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.CircleMemberDao
 import com.pingolin.track.data.local.dao.PlaceDao
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.util.AccountIds
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -53,6 +55,7 @@ class NotificationNames @Inject constructor(
     private val sessionManager: SessionManager,
     private val circleRepository: dagger.Lazy<CircleRepository>,
     private val sosRepository: dagger.Lazy<SosRepository>,
+    private val words: Words,
 ) {
     /** One batch of rows: each circle's roster is refetched, and each SOS looked up, at most once in it. */
     class Pass {
@@ -110,6 +113,21 @@ class NotificationNames @Inject constructor(
     }
 
     /**
+     * Whom [type]'s row is about, for its sound: who crossed, by the id the row names (as
+     * [namesFor] names them), or a check-in's or a destination's sealed sender; null for anything else, and never this
+     * account.
+     */
+    fun soundPerson(type: String, circleId: String?, metadata: Map<String, String>): String? {
+        val id = when (type) {
+            "place_alert" -> AccountIds.canonical(metadata["target_user_id"])
+            "check_in", "destination_shared", "destination_arrival" ->
+                sealedUserId(circleId, metadata["encrypted_user_id"], metadata["user_id_nonce"])
+            else -> null
+        }
+        return id?.takeIf { !isMe(it) }
+    }
+
+    /**
      * [userId]'s name in [circleId]: an opened name of a member this device shows, refetching
      * the roster once per circle in [pass] on a miss; else null.
      */
@@ -145,7 +163,7 @@ class NotificationNames @Inject constructor(
     suspend fun respondingCopy(circleId: String, acknowledgers: List<String>): String {
         val pass = Pass()
         val named = acknowledgers.firstNotNullOfOrNull { member(circleId, it, pass) }
-        return NamedNotificationCopy.respondingCopy(named ?: "Someone", acknowledgers.size - 1)
+        return NamedNotificationCopy.respondingCopy(words, named ?: words.get(R.string.notif_someone), acknowledgers.size - 1)
     }
 
     /** The name of a place this device holds, else null: no fetch for one it can't open. */

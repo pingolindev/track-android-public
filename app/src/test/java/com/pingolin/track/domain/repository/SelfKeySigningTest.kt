@@ -25,6 +25,7 @@ import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.OwnWrapSignatureRequest
 import com.pingolin.track.data.remote.dto.OwnWrapSignatureResponse
 import com.pingolin.track.data.remote.dto.StoreSelfKeyRequest
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -74,6 +75,10 @@ class SelfKeySigningTest {
     @Before
     fun setUp() {
         every { sessionManager.getUserId() } returns "me"
+        // No post-quantum-only statement is kept here: a
+        // relaxed stand-in would answer "kept", and the writers' rule would then hold this account to pairs.
+        every { cryptoManager.ownPqOnly(any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
+        every { cryptoManager.memberPqOnly(any(), any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
         every { cryptoManager.prepareCircleCreation() } returns creation
         every { cryptoManager.signCircleCreationWrap(creation, nil, "me") } returns "creation-sig"
         every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns
@@ -94,12 +99,13 @@ class SelfKeySigningTest {
             circleRepository = mockk(relaxed = true),
             boundaryRepository = mockk(relaxed = true),
             placeAlertEvaluator = mockk(relaxed = true),
-            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             queuedCircleLocationDao = mockk(relaxed = true),
             approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
             newestOwnFix = com.pingolin.track.location.NewestOwnFix(sessionManager),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
     }
 

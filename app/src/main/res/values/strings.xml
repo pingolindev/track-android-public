@@ -576,6 +576,8 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_us_privacy_notice">US privacy notice</string>
     <string name="settings_terms">Terms of Service</string>
+    <string name="settings_legal_notice">Legal notice</string>
+    <string name="settings_regional_information">Regional information</string>
     <!-- Under the Privacy Policy and Terms of Service rows. -->
     <string name="settings_opens_in_browser">Opens in your browser</string>
     <string name="settings_contact_support">Contact Support</string>
@@ -672,7 +674,7 @@
         the user sets it up.
     -->
     <string name="location_rationale_title">Track needs your location</string>
-    <string name="location_rationale_body">Track shares where you are with the circles you choose, and shows you where they are. Nothing is shared until you join or create a circle, and you can pause it any time.\n\nAndroid will ask next.</string>
+    <string name="location_rationale_body">Track shares where you are with the circles you choose. Until you join or create one, it only saves your own history, encrypted on your phone before it\'s sent. You can pause it any time.\n\nAndroid will ask next.</string>
     <string name="location_rationale_continue">Continue</string>
     <string name="location_rationale_skip">Not now</string>
     <!-- Location off, said on the map until it's on, and how to turn it on. -->
@@ -951,6 +953,7 @@
     <string name="own_sharing_off">Location sharing is off in this circle. Members see your history up to then and may still see the last location you shared, with “Location sharing off” next to your name.</string>
     <!-- History off with real time on, and both off (shown instead of own_sharing_off). -->
     <string name="own_history_off">Location history is off in this circle. Members see only where you are now. Track still keeps your history, and they\'ll see all of it if you turn it back on.</string>
+    <string name="own_history_off_minor">Location history is off in this circle. The people who see you see only where you are now. If you turn it on, they see your history only from that moment, not before.</string>
     <string name="own_sharing_and_history_off">Location sharing and location history are off in this circle. Members see “Location sharing off” next to your name, and none of your locations.</string>
     <string name="own_sharing_paused_until">Paused until %1$s. Members see this next to your name.</string>
     <string name="own_sharing_paused">Paused. Members see this next to your name.</string>
@@ -1166,6 +1169,7 @@
     <string name="privacy_share_realtime_body">When it\'s off, Track stops sending this circle your location. Members may still see the last location you shared, unless location history is off too.</string>
     <string name="privacy_share_history_title">Share location history</string>
     <string name="privacy_share_history_body">When it\'s off, members see only where you are now. Track still keeps your history, and turning it on shows them all of it, including the time it was off.</string>
+    <string name="privacy_share_history_body_minor">When it\'s off, the people who see you see only where you are now. If you turn it on, they see your history only from that moment, not before.</string>
     <string name="privacy_low_battery_alerts_title">Allow low-battery alerts about me</string>
     <string name="privacy_low_battery_alerts_body">Sends your battery level to this circle so members can be alerted when it\'s low</string>
     <!-- The level goes only while "Allow alerts on me" is on too; the switch says so while it's off. -->
@@ -1304,6 +1308,10 @@
     <string name="map_search_hint_view">Type to search this part of the map.</string>
     <string name="map_search_hint">Type to search.</string>
     <string name="map_search_whole_city">Search the whole city →</string>
+    <string name="map_search_beyond_view_metered">Search beyond the map view (uses more data) →</string>
+    <string name="map_search_searching_farther">Searching farther away…</string>
+    <string name="map_search_farther_away">Farther away</string>
+    <string name="map_search_farther_metered">Search farther away (uses more data) →</string>
     <string name="map_search_searching_whole_city">Searching the whole city…</string>
     <string name="map_search_no_match_here">No matches for “%1$s” on this part of the map. To search somewhere else, add the town after a comma.</string>
     <string name="destinations_search_no_match_in">Couldn\'t find that address in %1$s. Try a different street.</string>
@@ -1389,6 +1397,7 @@
     <string name="privacy_zone_size_label">Size</string>
     <string name="privacy_zone_use_current_location">Use current location</string>
     <string name="privacy_zone_location_unavailable">Your location isn\'t available right now.</string>
+    <string name="privacy_zone_needs_a_center">Move the map to the zone\'s center first: Track doesn\'t have your location yet.</string>
     <string name="privacy_zone_save">Save</string>
     <string name="privacy_zone_delete">Delete zone</string>
     <string name="privacy_zone_delete_confirm">Delete this privacy zone?</string>
@@ -1434,10 +1443,14 @@
         <item quantity="one">%d person sees where you are now.</item>
         <item quantity="other">%d people see where you are now.</item>
     </plurals>
-    <plurals name="sign_row_roughly">
-        <item quantity="one">Roughly where you are, within %d mi</item>
-        <item quantity="other">Roughly where you are, within %d mi</item>
+    <!-- Sending only while Track runs. -->
+    <string name="sign_sheet_limited">If your phone stops Track, your circles see only your last location until you open it.</string>
+    <string name="sign_allow_all_the_time">Allow all the time</string>
+    <plurals name="sign_cd_limited">
+        <item quantity="one">%d person can see your location while Track runs. Show who.</item>
+        <item quantity="other">%d people can see your location while Track runs. Show who.</item>
     </plurals>
+    <string name="sign_row_roughly_within">Roughly where you are, within %1$s</string>
 
     <!-- Reports and the invitation's Block (UK Online Safety Act) -->
     <string name="report_title">Report</string>
@@ -1451,13 +1464,13 @@
     <string name="report_category_eating_disorder">Eating disorders</string>
     <string name="report_category_stranger">I don\'t know this person</string>
     <string name="report_category_other">Something else</string>
-    <string name="report_support_line">Talk to someone you trust. In the UK, call Childline free on 0800 1111 or visit childline.org.uk.</string>
     <string name="report_details_hint">Anything else? (optional)</string>
     <string name="report_copy_name">Send a copy of this name</string>
     <string name="report_copy_message">Send a copy of this message</string>
-    <string name="report_copy_place">Send a copy of this place name</string>
+    <string name="report_copy_place">Send a copy of this place</string>
     <string name="report_copy_picture">Send a copy of this photo</string>
     <string name="report_copy_invitation">Send a copy of this invitation</string>
+    <string name="report_copy_destination">Send a copy of this destination</string>
     <string name="report_copy_hint">Pingolin will see it to review your report.</string>
     <string name="report_send">Send</string>
     <string name="report_sent">Sent. Your reference is %1$s. We aim to decide within 5 working days.</string>
@@ -1481,4 +1494,1467 @@
     <string name="circle_leave_also_erase">Also delete my locations in this circle</string>
     <string name="circle_leave_child_erased">Your locations in this circle are deleted when you leave.</string>
     <string name="circles_leave_confirm">Are you sure you want to leave %1$s?</string>
+    <!-- Store age checks (StoreAgeActivity): in place of the app when the store's age range is younger than the account's group. The title, by the store's group. -->
+    <string name="store_age_title_under_13">Your Google Account says you\'re under 13.</string>
+    <string name="store_age_title_13_15">Your Google Account says you\'re 13 to 15.</string>
+    <string name="store_age_title_16_17">Your Google Account says you\'re 16 or 17.</string>
+    <string name="store_age_text">This Pingolin account is set up for someone older.</string>
+    <!-- The button that moves the account to the store's group, behind the password check. -->
+    <string name="store_age_change_under_13">Change this account to under 13</string>
+    <string name="store_age_change_13_15">Change this account to 13 to 15</string>
+    <string name="store_age_change_16_17">Change this account to 16 or 17</string>
+    <string name="store_age_sign_out">Sign out</string>
+    <!-- The confirm before the move, by what the account is now: an adult, or an approved child moving to under 13. -->
+    <string name="store_age_confirm_leave">A parent will need to approve this account. You\'ll leave your circles, and circles you started will end.</string>
+    <string name="store_age_confirm_parent">A parent will need to approve this account.</string>
+    <string name="store_age_confirm_stays">Your parent\'s approval stays.</string>
+    <string name="store_age_confirm_change">Change</string>
+    <string name="went_wrong_try_again">Something went wrong. Try again.</string>
+    <string name="store_age_guardian_held">Ask the person who set up this account.</string>
+    <!-- A supervised user whose parent hasn't approved the latest significant change. -->
+    <string name="store_age_change_needs_parent">A parent needs to approve the latest changes in Family Link.</string>
+    <!-- The held screen when the store can't be asked now (offline, an error): the hold stays. -->
+    <string name="store_age_cant_check">Can\'t check right now. Try again when you\'re online.</string>
+    <!-- A minor chooses who sees their location: the sheet right after their own join. -->
+    <string name="minor_choice_title">Choose who sees your location</string>
+    <string name="minor_choice_share">Share</string>
+    <string name="minor_choice_not_now">Not now</string>
+    <string name="minor_choice_share_all">Share with everyone listed</string>
+    <!-- The switch on each member's row in a minor's member list. -->
+    <string name="minor_sees_your_location">Sees your location</string>
+    <!-- Another member's row, for a minor who hasn't shared their location with this account. -->
+    <string name="minor_not_sharing_with_you">Not sharing with you yet</string>
+    <string name="minor_location_not_shared">They haven\'t shared their location with you.</string>
+    <!-- A minor's request for help: who gets the location, by name, before the button. Never called SOS: the feature is "Notify my circle". -->
+    <string name="sos_minor_sends_to">Sends your location to:</string>
+    <string name="sos_minor_until_end">They see where you are until you end it.</string>
+    <string name="sos_minor_send">Notify them and send my location</string>
+    <!-- Asked once, for a known minor whose notifications are off, when sharing starts. -->
+    <string name="minor_notifications_ask">Turn on notifications so you can see when your location is shared.</string>
+    <string name="minor_notifications_continue">Continue</string>
+    <string name="minor_notifications_open_settings">Open settings</string>
+    <string name="minor_notifications_not_now">Not now</string>
+    <!-- Under the sign's state, while a known minor's notifications are off. -->
+    <string name="sign_notifications_off">Notifications off</string>
+    <!-- The ongoing notification for a known minor while every circle is paused and their own history is still saved. -->
+    <string name="notification_sharing_paused_history_saved">Sharing paused. Your location history is still saved.</string>
+    <!-- A minor whose phone is in Vermont: Settings shows one switch per kind
+         of notification, under the hint, in place of the categories; the rows keep the categories' names. The line
+         where an alert is set up turns on that kind only. -->
+    <string name="vermont_kinds_hint">None arrive between midnight and 6 a.m.</string>
+    <string name="vermont_kind_circle_invite">Circle invites</string>
+    <string name="vermont_kind_member_joined">Member joined</string>
+    <string name="vermont_kind_place_alert">Place alerts</string>
+    <string name="vermont_kind_safety_alert">Safety alerts</string>
+    <string name="vermont_kind_destination">Destinations</string>
+    <string name="vermont_kind_check_in">Check-ins</string>
+    <string name="vermont_kind_sos">Circle notifications</string>
+    <string name="vermont_kind_account">Account and security</string>
+    <string name="vermont_kind_other">Other</string>
+    <string name="vermont_alerts_need_notifications">Alerts need notifications on.</string>
+    <string name="vermont_turn_on">Turn on</string>
+    <string name="vermont_not_now">Not now</string>
+    <!-- A known minor, where they accept an invitation or agree to the location notice (join or create): the
+         minor chooses who in the circle sees them. The notice's own text stays as it is. -->
+    <string name="minor_join_choose">You choose who in the circle sees your location.</string>
+    <string name="invite_join_means_minor">You choose who in the circle sees your location. Your history is shared only if you turn it on.</string>
+    <!-- push_needed_body for a minor whose phone is in Vermont: only what sharing needs,
+         nothing of notifications. -->
+    <string name="push_needed_body_sharing">Track can\'t share your location until a notification app is connected.\n\nntfy is free and the usual choice. Install and open it, choose it in Push settings, then open ntfy once more.</string>
+    <!-- Dev builds only (StoreAgeScenario): what the store answers instead of Google Play, which answers no adb
+         install. Never in a prod build, so never translated. -->
+    <string name="store_age_dev_setting" translatable="false">Store age answer (dev)</string>
+    <string-array name="store_age_dev_scenarios" translatable="false">
+        <item>Google Play</item>
+        <item>Not a mandatory-sharing state</item>
+        <item>Not shared</item>
+        <item>Verification required</item>
+        <item>Error: app not owned</item>
+        <item>Error: network</item>
+        <item>Under 13</item>
+        <item>13 to 15</item>
+        <item>16 or 17</item>
+        <item>18 or older</item>
+        <item>13 to 15, supervised, change pending</item>
+        <item>13 to 15, supervised, change approved</item>
+        <item>13 to 15, supervised, change declined</item>
+    </string-array>
+    <!-- Texts of the layouts. -->
+    <string name="create_circle_name_hint">Circle name</string>
+    <string name="create_circle_explainer">Circles let you share your location with specific groups of people, like family or close friends.</string>
+    <string name="circle_ownership_claim_title">Someone has asked to take over this circle</string>
+    <string name="circle_ownership_refuse_keep">Refuse and keep my circle</string>
+    <string name="circle_ownership_withdraw">Withdraw my request</string>
+    <string name="circle_settings_members">Members</string>
+    <string name="circle_settings_privacy">Privacy settings</string>
+    <string name="circle_settings_bubble_off">Share approximate location</string>
+    <string name="circle_settings_bubble_radius">Bubble radius</string>
+    <string name="circle_settings_all_devices">Show all devices</string>
+    <string name="circle_settings_all_devices_hint">When off, only your primary device is shown on the map</string>
+    <string name="circle_settings_alerts_on_me">Allow alerts on me</string>
+    <string name="circle_settings_alerts_on_me_hint">Let members set alerts about you: arriving at or leaving a place, low battery, going quiet</string>
+    <string name="circle_settings_default_on_map">Default on map</string>
+    <string name="circle_settings_default_on_map_hint">Show this circle when opening the map</string>
+    <string name="circle_settings_resume">Resume</string>
+    <string name="circle_settings_pause">Pause sharing…</string>
+    <string name="circle_ownership_ask">Ask to take over this circle</string>
+    <string name="circle_ownership_transfer">Transfer ownership</string>
+    <string name="circle_settings_pending_invites">Manage pending invites</string>
+    <string name="invite_email_hint">Email address</string>
+    <string name="invite_email_explainer">Enter the email address of the person you want to invite.</string>
+    <string name="pending_invites_empty">No pending invites</string>
+    <string name="devices_title">Devices</string>
+    <string name="devices_empty">No devices are sharing location yet</string>
+    <string name="devices_empty_hint">Grant location permission and start sharing your location on a phone to see it here.</string>
+    <string name="devices_load_failed">Can\'t load your devices right now. Trying again…</string>
+    <string name="devices_footer">Only devices that share location appear here.</string>
+    <string name="member_detail_mark_verified">Mark verified</string>
+    <string name="invite_decline">Decline</string>
+    <string name="invite_accept">Accept</string>
+    <string name="alert_editor_type">Alert type</string>
+    <string name="alert_editor_battery">🔋 Battery</string>
+    <string name="alert_editor_inactivity">⏰ Inactivity</string>
+    <string name="alert_editor_battery_threshold">Battery threshold</string>
+    <string name="alert_editor_inactivity_timeout">Inactivity timeout</string>
+    <string name="alert_editor_self_inactivity">Notify my circle if I become inactive</string>
+    <string name="alert_editor_who_to_watch">Who to watch</string>
+    <string name="member_role_admin">Admin</string>
+    <string name="member_role_member">Member</string>
+    <string name="member_role_admin_hint">Admins can invite members via email.</string>
+    <string name="member_actions_cd">Member actions</string>
+    <string name="circle_invite_cd">Invite</string>
+    <string name="circle_leave">Leave</string>
+    <string name="check_in_title">Check-ins</string>
+    <string name="check_in_circle_label">Circle:</string>
+    <string name="check_in_quick">Quick check-in</string>
+    <string name="check_in_im_safe">I\'m safe</string>
+    <string name="check_in_arrived">Arrived</string>
+    <!-- The choice a person taps to say they have arrived; check_in_arrived names the type in a list. -->
+    <string name="check_in_choice_arrived">Arrived</string>
+    <string name="check_in_checking_in">Checking in</string>
+    <string name="check_in_custom_label">Or type a message of your own</string>
+    <string name="check_in_message_hint">Type a message…</string>
+    <string name="check_in_recent">Recent check-ins</string>
+    <string name="check_in_empty">No check-ins yet</string>
+    <string name="check_in_empty_hint">Use the quick buttons above to let your circle know you\'re safe</string>
+    <string name="check_in_no_circle">Select a circle</string>
+    <string name="check_in_no_circle_hint">Choose a circle from the list above to see check-ins</string>
+    <string name="check_in_with_message_cd">Check in with a message</string>
+    <string name="alerts_rules_card_hint">Set up battery and inactivity alerts</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_display_name">Display name</string>
+    <string name="settings_display_name_edit_cd">Edit display name</string>
+    <string name="settings_distance_units">Distance units</string>
+    <string name="settings_unit_km">Kilometres (km)</string>
+    <string name="settings_unit_mi">Miles (mi)</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_block_screenshots">Block screenshots</string>
+    <string name="settings_block_screenshots_hint">Prevent screenshots and hide the app in the app switcher</string>
+    <string name="settings_push">Push notifications</string>
+    <string name="settings_push_primary">Primary delivery</string>
+    <string name="settings_push_fcm" translatable="false">Google (FCM)</string>
+    <string name="settings_push_unifiedpush" translatable="false">UnifiedPush</string>
+    <string name="settings_push_distributor">Select distributor</string>
+    <string name="settings_push_distributor_app">Select distributor app</string>
+    <string name="settings_push_backup">Backup delivery</string>
+    <string name="settings_email_notifications">Email notifications</string>
+    <string name="settings_email_notifications_hint">Receive notifications by email.</string>
+    <string name="settings_notification_categories">Notification categories</string>
+    <string name="settings_notification_detail">Notification detail</string>
+    <string name="settings_location_tracking">Location tracking</string>
+    <string name="settings_send_on_interval">Send on a time interval</string>
+    <string name="settings_send_on_interval_hint">Send your location at a regular time interval</string>
+    <string name="settings_interval">Interval</string>
+    <string name="duration_10_s">10 s</string>
+    <string name="duration_30_s">30 s</string>
+    <string name="duration_1_min">1 min</string>
+    <string name="duration_5_min">5 min</string>
+    <string name="duration_10_min">10 min</string>
+    <string name="duration_15_min">15 min</string>
+    <string name="settings_send_on_distance">Send on distance</string>
+    <string name="settings_send_on_distance_hint">Send when you move beyond a distance</string>
+    <string name="settings_movement_threshold">Movement threshold</string>
+    <string name="distance_50_m">50 m</string>
+    <string name="distance_100_m">100 m</string>
+    <string name="distance_250_m">250 m</string>
+    <string name="distance_500_m">500 m</string>
+    <string name="settings_battery_saver">Battery saver</string>
+    <string name="settings_battery_saver_hint">Use less battery for location tracking</string>
+    <string name="settings_update_interval">Update interval</string>
+    <string name="duration_30_min">30 min</string>
+    <string name="settings_data_export">Data export</string>
+    <string name="settings_export_my_data">Export my data</string>
+    <string name="settings_export_hint">Download your location history and data</string>
+    <string name="settings_export">Export</string>
+    <string name="settings_restore_backup">Restore from backup</string>
+    <string name="settings_restore_hint">Put back places and settings from an export file</string>
+    <string name="settings_restore">Restore</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_delete_account">Delete account</string>
+    <string name="settings_support">Support</string>
+    <string name="circles_invites_cd">Invitations</string>
+    <string name="circles_view_invites_cd">View invitations</string>
+    <string name="circles_empty_hint">Create a circle to share your location with family and friends</string>
+    <string name="circles_empty_steps">1. Create a circle for your group\n2. Invite family or friends\n3. Share your locations</string>
+    <string name="devices_this_device">This device</string>
+    <string name="devices_rename_cd">Rename this device</string>
+    <string name="alert_history_empty">No alert history</string>
+    <string name="alert_history_empty_hint">When alerts go off, they appear here</string>
+    <string name="alert_rules_empty">No alerts</string>
+    <string name="alert_rules_empty_hint">Add an alert to be told about a member\'s low battery or inactivity</string>
+    <string name="alert_rules_create_cd">Create an alert</string>
+    <string name="pending_invite_revoke">Revoke</string>
+    <string name="export_select_data">Select data to export</string>
+    <string name="export_check_ins">Check-ins</string>
+    <string name="export_location_history">Location history</string>
+    <string name="export_date_range">Date range</string>
+    <string name="export_range_7_days">7 days</string>
+    <string name="export_range_30_days">30 days</string>
+    <string name="export_range_90_days">90 days</string>
+    <string name="export_range_6_months">6 months</string>
+    <string name="export_range_1_year">1 year</string>
+    <string name="devices_sign_out_others">Sign out all other devices</string>
+    <!-- Settings: texts the code shows. -->
+    <!-- Account -->
+    <string name="settings_email_unknown">Unknown</string>
+    <string name="settings_tier_free">Free</string>
+    <string name="settings_tier_premium">Premium</string>
+    <string name="settings_tier_premium_circle">Premium · Circle</string>
+    <string name="settings_display_name_unset">Tap to set display name</string>
+    <string name="settings_display_name_updated">Display name updated</string>
+    <string name="settings_display_name_update_failed">Failed to update display name</string>
+    <string name="settings_name_change_failed">Couldn\'t change your name just now.</string>
+
+    <!-- The plan card's usage rows: a name, then how many of how many. The quotes keep the two spaces. -->
+    <string name="settings_plan_places">Places</string>
+    <string name="settings_plan_circles">Circles</string>
+    <string name="settings_plan_place_alerts">Place alerts</string>
+    <string name="settings_plan_destinations">Destinations</string>
+    <string name="settings_plan_usage">"%1$s  %2$d / %3$d"</string>
+    <string name="settings_plan_usage_unlimited">"%1$s  %2$d"</string>
+
+    <!-- App lock -->
+    <string name="app_lock_3_min">After 3 minutes</string>
+    <string name="app_lock_enable_biometrics_title">Enable biometric lock</string>
+    <string name="app_lock_enable_biometrics_subtitle">Verify your identity to enable biometric unlock</string>
+    <string name="app_lock_enable_biometrics_failed">Authentication failed</string>
+    <string name="app_lock_pin_next">Next</string>
+    <string name="app_lock_pin_four_digits">PIN must be 4 digits</string>
+    <string name="app_lock_backup_pin_title">Set backup PIN</string>
+    <string name="app_lock_backup_pin_message">A 4-digit PIN is required as a backup in case biometrics aren\'t available (e.g., new fingerprint enrolled or sensor failure).</string>
+    <string name="app_lock_pin_confirm_button">Confirm</string>
+    <plurals name="app_lock_pin_wrong">
+        <item quantity="one">Incorrect PIN. %d attempt remaining.</item>
+        <item quantity="other">Incorrect PIN. %d attempts remaining.</item>
+    </plurals>
+    <plurals name="app_lock_pin_locked_now">
+        <item quantity="one">Too many failed attempts. Locked for %d second.</item>
+        <item quantity="other">Too many failed attempts. Locked for %d seconds.</item>
+    </plurals>
+    <plurals name="app_lock_pin_locked_out">
+        <item quantity="one">Too many failed attempts. Try again in %d second.</item>
+        <item quantity="other">Too many failed attempts. Try again in %d seconds.</item>
+    </plurals>
+    <!-- The system's fingerprint or face prompt (BiometricAuthManager) -->
+    <string name="app_lock_prompt_title">Authenticate</string>
+    <string name="app_lock_prompt_subtitle">Use your biometric credential to continue</string>
+    <string name="app_lock_prompt_unlock_title">Unlock Pingolin Track</string>
+    <string name="app_lock_prompt_unlock_subtitle">Authenticate to access your location data</string>
+    <string name="app_lock_prompt_confirm_identity">Confirm your identity</string>
+    <string name="app_lock_prompt_crypto_subtitle">Use your biometric credential</string>
+    <string name="settings_screenshots_blocked">Screenshots blocked</string>
+    <string name="settings_screenshots_allowed">Screenshots allowed</string>
+
+    <!-- Crash reporting -->
+    <string name="settings_crash_reporting_on">Crash reporting enabled. Logs are stored locally only.</string>
+    <plurals name="settings_crash_logs_stored">
+        <item quantity="one">%d log stored</item>
+        <item quantity="other">%d logs stored</item>
+    </plurals>
+    <!-- A row of the crash log list: when, and the file's size. -->
+    <string name="settings_crash_log_row_crash">CRASH - %1$s (%2$s)</string>
+    <string name="settings_crash_log_row_exception">Exception - %1$s (%2$s)</string>
+    <string name="settings_crash_log_unreadable">Failed to read log file</string>
+    <string name="settings_crash_log_deleted">Log deleted</string>
+    <string name="settings_crash_log_subject">Track crash log: %1$s</string>
+    <string name="settings_crash_log_share_title">Share crash log</string>
+    <string name="settings_crash_log_no_share_app">No app available to share crash log</string>
+
+    <!-- Location sharing -->
+    <string name="settings_battery_saver_on">Battery saver on</string>
+    <string name="settings_battery_saver_off">Battery saver off</string>
+
+    <!-- Notifications. The detail choices show what a notification says, with an example. -->
+    <string name="settings_notif_detail_full">Names and places: “Alice arrived at Home”</string>
+    <string name="settings_notif_detail_names">Names only: “Alice arrived at a place”</string>
+    <string name="settings_notif_detail_generic">Generic: “Tap to view”</string>
+    <string name="settings_preferences_saved">Preferences saved</string>
+    <string name="settings_preferences_not_saved">Failed to save</string>
+    <string name="settings_preferences_not_loaded">Failed to load preferences</string>
+    <string name="settings_notif_load_failed">Couldn\'t load your notification settings just now.</string>
+    <string name="settings_notif_next_email">Next: email</string>
+    <!-- A category that can't be turned off, by name: "Circle notifications: always on". -->
+    <string name="settings_notif_always_on">%1$s: always on</string>
+    <string name="settings_notif_locked_note">Circle notifications can\'t be turned off and ignore quiet hours, so you always see when someone in your circle asks for attention.</string>
+    <string name="settings_notif_email_locked_note">When someone in your circle asks for attention, you are always emailed too, whatever is set here.</string>
+    <string name="settings_notif_locked_toast">Circle notifications can\'t be turned off.</string>
+
+    <!-- Push delivery. %1$s is a push service's name: Google FCM or UnifiedPush. -->
+    <string name="settings_push_status_not_configured">Status: Not configured</string>
+    <string name="settings_push_status">Status: %1$s</string>
+    <string name="settings_push_status_pending">Status: %1$s · registration pending</string>
+    <string name="settings_push_status_not_synced">Status: %1$s · not synced to server</string>
+    <string name="settings_push_status_paused">Status: %1$s · paused</string>
+    <string name="settings_push_distributor_none">No UnifiedPush distributor apps installed. Install ntfy or another distributor.</string>
+    <string name="settings_push_distributor_registered">Registered (endpoint configured)</string>
+    <plurals name="settings_push_distributors_available">
+        <item quantity="one">%d distributor available</item>
+        <item quantity="other">%d distributors available</item>
+    </plurals>
+    <string name="settings_push_unifiedpush_subtitle">Requires a distributor app like ntfy.</string>
+    <string name="settings_push_fcm_subtitle">Battery efficient. Requires Google Play Services.</string>
+    <string name="settings_push_no_distributors">No UnifiedPush distributors installed</string>
+    <string name="settings_push_registered">Registered with %1$s</string>
+    <string name="settings_push_provider_none">None</string>
+    <!-- %1$s: what the push service said, in the app's words. -->
+    <string name="settings_push_registration_pending">Registration pending: %1$s</string>
+    <string name="settings_push_registration_failed">Registration failed: %1$s</string>
+
+    <!-- Security details -->
+    <string name="settings_security_details_copied">Copied</string>
+
+    <!-- Export and restore -->
+    <string name="settings_export_not_prepared">Couldn\'t prepare the export just now.</string>
+    <string name="settings_export_failed">Couldn\'t export your data just now.</string>
+    <plurals name="settings_backup_saved">
+        <item quantity="one">Backup saved (%d record)</item>
+        <item quantity="other">Backup saved (%d records)</item>
+    </plurals>
+    <string name="settings_export_not_saved">Couldn\'t save the file there. Try another place.</string>
+    <string name="settings_restore_unreadable">Couldn\'t read that file</string>
+    <string name="settings_restore_complete">Restore complete</string>
+    <plurals name="settings_restore_places_restored">
+        <item quantity="one">%d place restored</item>
+        <item quantity="other">%d places restored</item>
+    </plurals>
+    <plurals name="settings_restore_places_present">
+        <item quantity="one">%d place was already there</item>
+        <item quantity="other">%d places were already there</item>
+    </plurals>
+    <plurals name="settings_restore_privacy_applied">
+        <item quantity="one">%d circle privacy setting applied</item>
+        <item quantity="other">%d circle privacy settings applied</item>
+    </plurals>
+    <string name="settings_restore_preferences_applied">Notification preferences applied</string>
+    <plurals name="settings_restore_alerts_restored">
+        <item quantity="one">%d place alert restored</item>
+        <item quantity="other">%d place alerts restored</item>
+    </plurals>
+    <string name="settings_restore_nothing_new">Nothing new to restore: everything in that backup is already here.</string>
+    <string name="settings_restore_failed">Restore failed</string>
+    <string name="settings_backup_not_opened">That backup could not be opened.</string>
+    <string name="settings_backup_encrypted_title">Encrypted backup</string>
+    <string name="settings_backup_encrypted_message">Enter the passphrase it was exported with.</string>
+    <string name="settings_backup_passphrase_hint">Passphrase</string>
+
+    <!-- Signing out and deleting the account -->
+    <string name="settings_sign_out_confirm">Are you sure you want to sign out?</string>
+    <!-- %1$s: the paragraph about the circles the account owns (delete_account_owned_circles). -->
+    <string name="settings_delete_account_message">Are you sure you want to permanently delete your account? This action cannot be undone.\n\nAll your data, including your location history and settings, will be permanently deleted.\n\n%1$s\n\nThis is your Pingolin account for every Pingolin app. Deleting it deletes your data in both Pingolin Track and Pingolin Note.\n\nDeleting your account cancels any subscription you pay for through us. An App Store subscription is different: only you can cancel it, in your Apple account settings.</string>
+    <string name="settings_confirm_deletion_title">Confirm deletion</string>
+    <string name="settings_confirm_deletion_message">Please enter your password to confirm account deletion.</string>
+    <string name="settings_password_required">Password is required</string>
+    <string name="settings_deleting_account">Deleting account…</string>
+    <string name="settings_delete_account_failed">Failed to delete account</string>
+    <string name="settings_unspent_credit_title">You still have credit</string>
+    <string name="settings_unspent_credit">You still have unspent credit.</string>
+    <string name="settings_delete_anyway">Delete anyway</string>
+    <string name="settings_keep_credit">Keep my credit</string>
+    <string name="settings_account_deleted">Account deleted</string>
+
+    <!-- Circles: texts the code shows. -->
+    <!-- The Circles tab: what an action did -->
+    <string name="circles_created">Circle created</string>
+    <string name="circles_left">Left circle</string>
+    <string name="circles_deleted">Circle deleted</string>
+    <plurals name="circles_places_shared">
+        <item quantity="one">%d place shared</item>
+        <item quantity="other">%d places shared</item>
+    </plurals>
+    <string name="circles_ownership_transferred">Ownership transferred</string>
+    <string name="circles_member_role_updated">Member role updated</string>
+    <string name="circles_invite_revoked">Invite revoked</string>
+    <string name="circles_invite_sent">Invite sent</string>
+    <string name="circles_member_removed">Member removed</string>
+    <string name="circles_invite_accepted">Invite accepted</string>
+    <string name="circles_invite_declined">Invite declined</string>
+    <string name="circles_claim_withdrawn">Request withdrawn</string>
+
+    <!-- A removal that went through without a new key for the circle -->
+    <string name="circles_removed_title">Removed</string>
+    <!-- Before circles_removed_body, when the removal went through while this phone was behind. %1$s is the member, %2$s the circle. -->
+    <string name="circles_removed_lead">%1$s was removed from %2$s.</string>
+    <!-- As circles_removed_lead, when the member's name isn't known here. %1$s is the circle. -->
+    <string name="circles_removed_lead_unnamed">They were removed from %1$s.</string>
+    <string name="circles_removed_body">They\'re out of the circle now. Finishing the removal completes as soon as a member\'s app is online.</string>
+    <string name="circles_got_it">Got it</string>
+
+    <!-- A removal that was refused, and the weaker removal offered after it. %1$s is why it was refused. -->
+    <string name="circles_remove_failed_title">Could not remove them</string>
+    <string name="circles_remove_fallback_body">%1$s\n\nYou can still remove them now. They\'re out of the circle straight away, and the removal finishes as soon as a member\'s app is online. What they already saw stays with them.</string>
+    <string name="circles_remove_now">Remove now</string>
+
+    <!-- Asking to take over a circle (an admin's ownership claim) -->
+    <string name="circles_claim_opened_title">The owner has been asked</string>
+    <!-- %1$s is the date the circle changes hands. -->
+    <string name="circles_claim_opened_body">They have been told and can refuse at any time.\n\nIf they do nothing, the circle becomes yours on %1$s.</string>
+    <string name="circles_claim_opened_body_no_date">They have been told and can refuse at any time.\n\nIf they do nothing, the circle becomes yours when the notice period ends.</string>
+    <string name="circles_claim_already_asked_title">Already asked</string>
+    <string name="circles_claim_exists">Somebody has already asked to take over this circle</string>
+    <string name="circles_claim_refused_title">Refused. The circle stays yours</string>
+    <string name="circles_claim_refused_body">The request has ended. An admin can ask again later, and you would be told if they do.</string>
+    <string name="circles_claim_title_mine">You asked to take over this circle</string>
+    <string name="circles_claim_title_others">This circle may be changing hands</string>
+    <string name="circles_claim_body_mine">The owner has been told and can refuse at any time.</string>
+    <!-- To the owner. %1$s is the admin who asked. -->
+    <string name="circles_claim_body_owner">%1$s has asked to become the owner of this circle. The owner can delete the circle, hand it on, and choose its admins. If you do nothing, they become the owner and you would stay an admin.</string>
+    <string name="circles_claim_body_owner_unnamed">An admin has asked to become the owner of this circle. The owner can delete the circle, hand it on, and choose its admins. If you do nothing, they become the owner and you would stay an admin.</string>
+    <!-- To the other members. %1$s is the admin who asked. -->
+    <string name="circles_claim_body_member">%1$s has asked to become the owner of this circle. Only the current owner can refuse.</string>
+    <string name="circles_claim_body_member_unnamed">An admin has asked to become the owner of this circle. Only the current owner can refuse.</string>
+    <!-- %1$s is the date the circle changes hands, %2$s how long is left ("3 days left"). -->
+    <string name="circles_claim_deadline">Transfers on %1$s · %2$s</string>
+    <string name="circles_claim_deadline_unknown">The date this transfers could not be read.</string>
+    <string name="circles_claim_refuse_title">Refuse this request?</string>
+    <string name="circles_claim_refuse_body">You stay the owner of this circle. An admin can ask again later, and you would be told if they do.</string>
+    <string name="circles_claim_refuse">Refuse</string>
+    <string name="circles_claim_ask_title">Ask to take over this circle?</string>
+    <!-- %1$s is the circle. -->
+    <string name="circles_claim_ask_body">The owner of \"%1$s\" is told straight away and can refuse with one tap.\n\nIf they never respond, the circle becomes yours when the notice period ends. Everyone in the circle can see that you asked.</string>
+    <string name="circles_claim_ask">Ask</string>
+
+    <!-- Deleting a circle. %1$s is the circle. -->
+    <string name="circles_delete_title">Delete circle</string>
+    <string name="circles_delete_confirm">Are you sure you want to delete %1$s? This will remove all members and cannot be undone.</string>
+
+    <!-- The circle's settings -->
+    <string name="circles_bubble_sharing">Sharing approximate location</string>
+    <string name="circles_remove_member_title">Remove member</string>
+    <!-- %1$s is the member, %2$s the circle. -->
+    <string name="circles_remove_member_confirm">Remove %1$s from %2$s? They will lose access to this circle\'s data.</string>
+    <string name="circles_transfer_no_one">No one else is in this circle yet. Invite someone first.</string>
+    <string name="circles_transfer_no_members">No other members to transfer ownership to</string>
+    <string name="circles_transfer_confirm_title">Confirm transfer</string>
+    <!-- %1$s is the circle, %2$s the new owner. -->
+    <string name="circles_transfer_confirm">Are you sure you want to transfer ownership of \"%1$s\" to %2$s?\n\nThis action cannot be undone. You will become a regular member of the circle.</string>
+    <string name="circles_transfer">Transfer</string>
+    <!-- “Transfer ownership” is the button circle_ownership_transfer. -->
+    <string name="circles_owner_role_fixed">Cannot change owner\'s role. Use “Transfer ownership” instead.</string>
+    <!-- %1$s is the role: member_role_admin or member_role_member. -->
+    <string name="circles_current_role">Current role: %1$s</string>
+    <!-- The member menu's entry and the dialog it opens. -->
+    <string name="circles_change_role">Change role</string>
+    <string name="circles_change_role_confirm">Update</string>
+
+    <!-- Copying every place of one circle to another. %1$s and %2$s are circles. -->
+    <string name="circles_share_places_no_circles">No other circles available to share with</string>
+    <string name="circles_share_places_title">Share all places from \"%1$s\"</string>
+    <string name="circles_share_places_confirm_title">Confirm share</string>
+    <string name="circles_share_places_confirm">Share all places from \"%1$s\" to \"%2$s\"?\n\nPlaces will be copied to the target circle.</string>
+
+    <!-- A circle's pending invitations -->
+    <string name="circles_pending_invites_title">Pending invites</string>
+    <string name="circles_revoke_invite_title">Revoke invite</string>
+    <string name="circles_revoke_invite_confirm">Are you sure you want to revoke this invite? The recipient will no longer be able to join.</string>
+    <!-- %1$s is the address the invitation was sent to. -->
+    <string name="circles_revoke_invite_confirm_email">Are you sure you want to revoke this invite? The recipient will no longer be able to join.\n\nThis invite was sent to: %1$s</string>
+
+    <!-- Inviting someone. %1$s is the circle. -->
+    <string name="circles_invite_recipient_hint">Recipient email</string>
+    <string name="circles_invite_title">Invite to %1$s</string>
+    <string name="circles_invite_send">Send invite</string>
+
+    <!-- Pausing location sharing in a circle -->
+    <string name="circles_pause_title">Pause duration</string>
+    <plurals name="circles_pause_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="circles_pause_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <string name="circles_pause_until_tomorrow">Until tomorrow</string>
+
+    <!-- Changes waiting to sync, on a circle's row and in the list it opens -->
+    <string name="circles_pending_title">Waiting to sync</string>
+    <plurals name="circles_changes_waiting">
+        <item quantity="one">%d change waiting to go out from this phone</item>
+        <item quantity="other">%d changes waiting to go out from this phone</item>
+    </plurals>
+
+    <!-- A circle's row. %1$s is a date. -->
+    <string name="circles_unnamed">Circle (unnamed)</string>
+    <string name="circles_locked_name">Locked circle</string>
+    <!-- A circle whose name Pingolin hid after a report. Its neutral name in this language's quotes shows wherever
+         the name would (circle_name_withheld_quoted); a sentence that quotes a circle's name itself takes the
+         bare word (circle_name_withheld). -->
+    <string name="circle_name_withheld">Circle</string>
+    <string name="circle_name_withheld_quoted">“Circle”</string>
+    <string name="circles_created_on">Created %1$s</string>
+
+    <!-- Creating a circle -->
+    <string name="circles_create_title">Create circle</string>
+    <string name="circles_create_confirm">Create</string>
+
+    <!-- What a change in a circle says when it fails and the reason isn't one to show -->
+    <string name="circles_load_failed">Failed to load circles</string>
+    <string name="circles_name_required">Circle name cannot be empty</string>
+    <string name="circles_create_failed">Failed to create circle</string>
+    <string name="circles_leave_failed">Failed to leave circle</string>
+    <string name="circles_delete_failed">Failed to delete circle</string>
+    <string name="circles_invite_failed">Failed to invite member</string>
+    <string name="circles_invite_create_failed">Failed to create invite</string>
+    <string name="circles_renew_failed">Couldn\'t renew the invitation just now.</string>
+    <string name="circles_withdraw_invitation_failed">Couldn\'t withdraw the invitation just now.</string>
+    <string name="circles_remove_failed">Could not remove them.</string>
+    <string name="circles_remove_member_failed">Failed to remove member</string>
+    <string name="circles_transfer_failed">Failed to transfer ownership</string>
+    <string name="circles_claim_ask_failed">Couldn\'t ask to take over this circle</string>
+    <string name="circles_claim_refuse_failed">Couldn\'t refuse the claim</string>
+    <string name="circles_claim_withdraw_failed">Couldn\'t withdraw the claim</string>
+    <string name="circles_role_update_failed">Failed to update member role</string>
+    <string name="circles_revoke_failed">Failed to revoke invite</string>
+    <string name="circles_accept_failed">Failed to accept invite</string>
+    <string name="circles_decline_failed">Failed to decline invite</string>
+    <string name="circles_privacy_not_loaded">Your settings for this circle haven\'t loaded, so nothing was changed. Try again.</string>
+    <string name="circles_privacy_update_failed">Failed to update privacy settings</string>
+    <string name="circles_bubble_enable_failed">Failed to enable bubble mode</string>
+    <string name="circles_bubble_disable_failed">Failed to disable bubble mode</string>
+    <string name="circles_devices_update_failed">Failed to update device visibility</string>
+    <string name="circles_pause_failed">Failed to pause sharing</string>
+    <string name="circles_resume_failed">Failed to resume sharing</string>
+    <string name="circles_no_places_to_share">No places to share</string>
+    <string name="circles_share_places_failed">Failed to share places</string>
+
+    <!-- A received invitation. %1$s is who sent it, %2$s the circle (or %1$s the circle where no sender is named). -->
+    <string name="invite_received_from_to">%1$s invited you to join \"%2$s\"</string>
+    <string name="invite_received_to">Invitation to join \"%1$s\"</string>
+    <string name="invite_received_from">%1$s invited you to join a circle</string>
+    <string name="invite_received_generic">Circle invitation</string>
+    <string name="invite_received_via_email_from">Via email invite from %1$s</string>
+    <string name="invite_received_via_email">Via email invite</string>
+    <!-- A received or a pending invitation. %1$s is a date. -->
+    <string name="invite_expires_on">Expires %1$s</string>
+    <!-- A pending invitation with no address to name it. -->
+    <string name="invite_pending_generic">Invite</string>
+    <string name="invite_pending_via_email">Email invite</string>
+
+    <!-- A member's security details. %1$s is a date. -->
+    <string name="member_detail_copied">Copied</string>
+    <string name="member_detail_code_unavailable">Their security code isn\'t available yet.</string>
+    <string name="member_detail_verified_on">Verified %1$s</string>
+    <string name="member_detail_not_verified">Not verified</string>
+
+    <!-- Devices, alerts, notify my circle: texts the code shows. -->
+    <!-- Devices: a row's menu, and the rename and sign-out dialogs. -->
+    <string name="devices_rename">Rename</string>
+    <string name="devices_sign_out">Sign out</string>
+    <string name="devices_rename_title">Rename device</string>
+    <!-- The name field's examples. -->
+    <string name="devices_rename_hint">Pixel 7, Asha\'s iPhone, …</string>
+    <string name="devices_rename_message">Leave blank to reset to auto-detected.</string>
+    <!-- %1$s: the device's name. -->
+    <string name="devices_sign_out_named_title">Sign out %1$s?</string>
+    <!-- The same for a device with no name. -->
+    <string name="devices_sign_out_this_title">Sign out this device?</string>
+    <string name="devices_sign_out_message">This signs the device out and stops push notifications to it.</string>
+    <string name="devices_sign_out_others_title">Sign out other devices?</string>
+    <plurals name="devices_sign_out_others_message">
+        <item quantity="one">Signs out %d device. You\'ll stay signed in here.</item>
+        <item quantity="other">Signs out %d devices. You\'ll stay signed in here.</item>
+    </plurals>
+    <!-- That dialog's button, and the Older section's action. -->
+    <string name="devices_sign_out_all">Sign out all</string>
+    <!-- What a rename or a sign-out did. -->
+    <string name="devices_renamed">Renamed</string>
+    <string name="devices_rename_failed">Rename failed</string>
+    <string name="devices_signed_out">Signed out</string>
+    <string name="devices_sign_out_failed">Sign-out failed</string>
+    <string name="devices_nothing_to_sign_out">Nothing to sign out: those devices have no linked sign-in</string>
+    <plurals name="devices_signed_out_count">
+        <item quantity="one">Signed out %d device</item>
+        <item quantity="other">Signed out %d devices</item>
+    </plurals>
+    <plurals name="devices_sign_out_failed_all">
+        <item quantity="one">Sign-out failed for all %d</item>
+        <item quantity="other">Sign-out failed for all %d</item>
+    </plurals>
+    <!-- %1$d: how many were signed out; %2$d: how many failed, the count this goes by. -->
+    <plurals name="devices_signed_out_some_failed">
+        <item quantity="one">Signed out %1$d, %2$d failed</item>
+        <item quantity="other">Signed out %1$d, %2$d failed</item>
+    </plurals>
+    <!-- The list's sections: devices active in the last 7 days, then the rest. %1$d: how many. -->
+    <string name="devices_section_active">Active</string>
+    <string name="devices_section_older">Older (%1$d)</string>
+    <!-- A device with no sign-in behind it, named by its platform. -->
+    <string name="devices_unlinked_android">Android device</string>
+    <string name="devices_unlinked_ios">iPhone or iPad</string>
+    <string name="devices_unlinked_web">Web browser</string>
+    <string name="devices_unnamed">Unnamed device</string>
+    <!-- Its line. %1$s: when it was last active ("3 days ago"). -->
+    <string name="devices_unlinked_subtitle">%1$s · No linked sign-in</string>
+    <!-- When a device was last active. -->
+    <string name="devices_last_active_unknown">Unknown last activity</string>
+    <string name="devices_active_now">Active now</string>
+    <plurals name="devices_minutes_ago">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="devices_hours_ago">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <string name="devices_yesterday">Yesterday</string>
+    <plurals name="devices_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="devices_weeks_ago">
+        <item quantity="one">%d week ago</item>
+        <item quantity="other">%d weeks ago</item>
+    </plurals>
+
+    <!-- Alerts: the editor. -->
+    <string name="alerts_editor_title_create">Create alert</string>
+    <string name="alerts_editor_title_edit">Edit alert</string>
+    <!-- The editor's button that makes the alert. -->
+    <string name="alerts_editor_create">Create</string>
+    <!-- The member list's label, for a battery alert and for the others. -->
+    <string name="alerts_whose_battery">Whose battery to watch</string>
+    <string name="alerts_who_to_watch_everyone">Who to watch (none checked = everyone)</string>
+    <!-- Whole hours: the editor's value, and in an alert's line. -->
+    <plurals name="alerts_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <string name="alerts_created">Alert created</string>
+    <string name="alerts_deleted">Alert deleted</string>
+    <string name="alerts_join_circle_first">Join or create a circle first</string>
+    <string name="alerts_no_members">No members in circle</string>
+    <string name="alerts_choose_battery_member">Choose whose battery to watch</string>
+    <string name="alerts_delete_title">Delete alert</string>
+    <string name="alerts_delete_battery">Delete this battery alert?</string>
+    <string name="alerts_delete_check_in">Delete this check-in alert?</string>
+    <string name="alerts_delete_inactivity">Delete this inactivity alert?</string>
+    <!-- An alert's row: its title and line. -->
+    <string name="alerts_low_battery">Low battery</string>
+    <string name="alerts_low_battery_description">Alert when battery is low</string>
+    <!-- An alert, or an alert that went off, of a kind this version doesn't name. -->
+    <string name="alerts_alert">Alert</string>
+    <string name="alerts_custom_alert">Custom alert</string>
+    <string name="alerts_inactivity">Inactivity</string>
+    <string name="alerts_self_inactivity">Self inactivity</string>
+    <plurals name="alerts_self_inactive">
+        <item quantity="one">Notify my circle if I\'m inactive for %d hour</item>
+        <item quantity="other">Notify my circle if I\'m inactive for %d hours</item>
+    </plurals>
+    <!-- %1$d: how many members it watches; %2$s: its hours ("6 hours"). -->
+    <plurals name="alerts_watch_members">
+        <item quantity="one">Watch %1$d member · inactive %2$s</item>
+        <item quantity="other">Watch %1$d members · inactive %2$s</item>
+    </plurals>
+    <!-- The same for one that watches the whole circle. %1$s: its hours. -->
+    <string name="alerts_watch_everyone">Watch everyone · inactive %1$s</string>
+
+    <!-- Alerts > History: an entry's title and status. -->
+    <string name="alerts_history_low_battery">Low battery alert</string>
+    <string name="alerts_history_offline">Offline alert</string>
+    <string name="alerts_history_inactivity">Inactivity alert</string>
+    <string name="alerts_history_triggered">Triggered</string>
+    <string name="alerts_history_acknowledged">Acknowledged</string>
+    <string name="alerts_history_resolved">Resolved</string>
+    <!-- An inactivity alert this phone raised. %1$s: the member's name; %2$d: the rule's hours. -->
+    <string name="alerts_history_no_location">%1$s: no location for %2$dh</string>
+    <!-- The same after the member shared their location again. -->
+    <string name="alerts_history_silent_now_active">%1$s: was silent %2$dh, now active</string>
+    <!-- One the server recorded, which names nobody. -->
+    <plurals name="alerts_history_inactivity_detected">
+        <item quantity="one">Inactivity detected: no location for %d hour</item>
+        <item quantity="other">Inactivity detected: no location for %d hours</item>
+    </plurals>
+    <!-- A past check-in whose member's name can't be read. -->
+    <string name="alerts_history_member_checked_in">A member checked in</string>
+    <!-- When an entry happened, before its time. -->
+    <string name="alerts_history_today">Today</string>
+    <string name="alerts_history_yesterday">Yesterday</string>
+    <plurals name="alerts_history_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <plurals name="alerts_history_weeks_ago">
+        <item quantity="one">%d week ago</item>
+        <item quantity="other">%d weeks ago</item>
+    </plurals>
+    <plurals name="alerts_history_months_ago">
+        <item quantity="one">%d month ago</item>
+        <item quantity="other">%d months ago</item>
+    </plurals>
+    <!-- A tap on an entry. %1$s: its type as recorded. -->
+
+    <!-- Notify my circle: the circle chooser. -->
+    <string name="sos_which_circle">Notify which circle?</string>
+    <!-- A circle notification's status in the list. -->
+    <string name="sos_status_waiting">Waiting for someone to respond</string>
+    <string name="sos_status_acknowledged">Acknowledged</string>
+    <string name="sos_status_resolved">Resolved</string>
+    <string name="sos_status_cancelled">Cancelled</string>
+    <!-- It left the open list and this phone couldn't tell why. -->
+    <string name="sos_status_closed">Closed</string>
+    <!-- The time left before a dismissed one goes, in sos_dismissed_countdown: "23h 58m", "45m", "30s". -->
+    <string name="sos_remaining_hours_minutes">%1$dh %2$dm</string>
+    <string name="sos_remaining_minutes">%1$dm</string>
+    <string name="sos_remaining_seconds">%1$ds</string>
+
+    <!-- Check-ins, notifications, start, map, support: texts the code shows. -->
+    <!-- The check-in screen (CheckInFragment, CheckInAdapter, CheckInViewModel). The quick choices are
+         check_in_im_safe, check_in_arrived and check_in_checking_in; these name the other types in the list. -->
+    <string name="check_in_all_clear">All clear</string>
+    <string name="check_in_type_other">Check-in</string>
+    <!-- A check-in sent with a position but at no saved place. -->
+    <string name="check_in_location_shared">Location shared</string>
+    <string name="check_in_choose_circle_first">Choose a circle first</string>
+    <!-- Send tapped with the message field empty. -->
+    <string name="check_in_message_empty">Type a message</string>
+    <!-- The dialog that picks a check-in's type, with an optional message. -->
+    <string name="check_in_dialog_title">Check in</string>
+    <string name="check_in_send_failed">Failed to send check-in</string>
+    <string name="check_in_location_unavailable">Could not get current location</string>
+    <!-- In place of a member's name in the list: while the circle's members are still loading, and for
+         someone no longer among them. -->
+    <string name="check_in_name_loading">Loading…</string>
+    <string name="check_in_name_unknown">Member</string>
+
+    <!-- When a notification arrived, by the phone's calendar days (NotificationsAdapter). -->
+    <string name="notifications_today">Today</string>
+    <string name="notifications_yesterday">Yesterday</string>
+    <plurals name="notifications_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="notifications_weeks_ago">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="notifications_months_ago">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <!-- %1$s is the day (notifications_today, notifications_days_ago…), %2$s the time: "Today, 7:25 PM". -->
+    <string name="notifications_day_and_time">%1$s, %2$s</string>
+
+    <!-- MainActivity: Android's answers to the background location and notification questions. -->
+    <string name="main_background_location_needed">Background location is needed for continuous tracking</string>
+    <string name="main_notifications_recommended">Notifications are recommended for alerts</string>
+    <!-- A rooted phone, at launch. %1$s is the list of what was found, one "- " line each. Its other
+         button is settings_sign_out. -->
+    <string name="main_rooted_title">Security warning</string>
+    <string name="main_rooted_body">This phone appears to be rooted or modified:\n\n%1$s\n\nYour location data is less protected on a rooted phone.</string>
+    <string name="main_rooted_continue">I understand the risks</string>
+    <!-- Bars at the bottom of any screen. -->
+    <string name="main_circle_opens_soon">You\'ve joined the circle. It opens here as soon as another member\'s app is online.</string>
+    <!-- %1$d minutes since a location was last shared with any circle. -->
+    <plurals name="main_location_not_shared_for">
+        <item quantity="one">Location hasn\'t been shared in %1$dm. Check your connection.</item>
+        <item quantity="other">Location hasn\'t been shared in %1$dm. Check your connection.</item>
+    </plurals>
+    <!-- History asked for further back than the plan allows. %1$d is the days the plan allows (and picks the
+         form), %2$d the days asked for, always at least 4. -->
+    <plurals name="main_history_clamped">
+        <item quantity="one">Showing %1$d-day history (your plan limit). Requested %2$d days.</item>
+        <item quantity="other">Showing %1$d-day history (your plan limit). Requested %2$d days.</item>
+    </plurals>
+    <string name="main_history_truncated">That range had too much history to show at once, so the oldest points were left out. Pick a shorter range.</string>
+    <!-- %1$d of the person's places whose alerts can't be checked with locations this rough. -->
+    <plurals name="main_place_alerts_too_coarse">
+        <item quantity="one">Location is too approximate to check %1$d of your places. Turn off battery saver for alerts there.</item>
+        <item quantity="other">Location is too approximate to check %1$d of your places. Turn off battery saver for alerts there.</item>
+    </plurals>
+    <!-- App Lock's prompt for a fingerprint or face, and for the phone's screen lock. -->
+    <string name="main_unlock_title">Unlock Track</string>
+    <string name="main_unlock_subtitle">Verify your identity to continue</string>
+
+    <!-- Two parts of an address, the narrower first: a place and its street, a street and its town
+         ("Blue Bottle Coffee, Main Street"). -->
+    <string name="map_address_join">%1$s, %2$s</string>
+    <!-- Under a member's marker, with the name of the saved place they are in, cut to 16 characters. -->
+    <string name="map_marker_at_place">at %1$s</string>
+    <!-- Between the members map_members_a11y lists for screen readers. -->
+    <string name="map_members_a11y_separator">"; "</string>
+
+    <!-- Contact Support, before anything is sent, and when it couldn't be. -->
+    <string name="support_enter_subject">Enter a subject</string>
+    <string name="support_enter_message">Enter a message</string>
+    <string name="support_send_failed">Couldn\'t send your message just now.</string>
+    <string name="support_network_error">Network error. Check your connection.</string>
+
+    <!-- Notifications: texts the code shows. -->
+    <!-- Who a notification is about when this phone can't name them. Each stands where a name would, as the
+         subject of the sentence: "A member arrived at Home". -->
+    <string name="notif_unnamed_member">A member</string>
+    <string name="notif_unnamed_circle_member">A circle member</string>
+    <!-- Who invited you, joined, answered or closed a request, when this phone can't name them. -->
+    <string name="notif_someone">Someone</string>
+    <!-- This account, where a place notification names the member it is about and says no more: "You · Home". -->
+    <string name="notif_you">You</string>
+
+    <!-- Every alert's text at the "Generic" notification detail level. -->
+    <string name="notif_generic_body">Tap to view</string>
+    <!-- An alert's text with when it happened. %1$s: the text; %2$s: the date and time. -->
+    <string name="notif_with_time">%1$s · %2$s</string>
+
+    <!-- The headers of bundled notifications. -->
+    <string name="notif_circle_notifications">Circle notifications</string>
+    <string name="notif_group_status">Status updates</string>
+    <string name="notif_group_messages">Messages</string>
+
+    <!-- Destinations. %1$s: the member, or notif_unnamed_circle_member; %2$s: the destination. -->
+    <string name="notif_destination_shared_title">Destination shared</string>
+    <string name="notif_destination_created_for">%1$s created a destination for %2$s</string>
+    <string name="notif_destination_shared_new">%1$s shared a new destination</string>
+    <!-- In Notifications, when the member can't be named. %1$s: the destination. -->
+    <string name="notif_destination_new">New destination: %1$s</string>
+    <string name="notif_destination_arrived_title">Arrived</string>
+    <string name="notif_destination_arrived">%1$s arrived at %2$s</string>
+    <string name="notif_destination_arrived_theirs">%1$s arrived at their destination</string>
+    <!-- In Notifications, when the member can't be named. %1$s: the destination. -->
+    <string name="notif_destination_arrived_no_name">Arrived at %1$s</string>
+    <!-- Your own arrival at a destination you shared. %1$s: the destination. -->
+    <string name="notif_self_arrived_title">You\'ve arrived!</string>
+    <string name="notif_self_arrived_at">You arrived at %1$s</string>
+    <string name="notif_self_arrived">You arrived at your destination</string>
+
+    <!-- Notify my circle: a member asked their circle to check on them. %1$s: the member, or
+         notif_unnamed_circle_member. -->
+    <string name="notif_sos_title">%1$s needs attention</string>
+    <string name="notif_sos_title_unnamed">A circle member needs attention</string>
+    <!-- %1$s: the circle. -->
+    <string name="notif_sos_body">Asked their circle to check on them in %1$s</string>
+    <string name="notif_sos_body_unnamed_circle">Asked their circle to check on them in your circle</string>
+    <!-- The same request's line in Notifications. %1$s: the member. -->
+    <string name="notif_sos_row_body">%1$s asked their circle to check on them</string>
+    <!-- Someone answered your request. %1$s: who. -->
+    <string name="notif_sos_acknowledged_title">Acknowledged</string>
+    <string name="notif_sos_acknowledged_by">%1$s acknowledged your request to check on you</string>
+    <!-- Who is responding to your request. %1$s: who, or notif_someone. -->
+    <string name="notif_responding">%1$s is responding</string>
+    <!-- The same with how many others had answered it before them. %1$s: who; %2$d: how many others. -->
+    <plurals name="notif_responding_with_others">
+        <item quantity="one">%1$s and %2$d other are responding</item>
+        <item quantity="other">%1$s and %2$d others are responding</item>
+    </plurals>
+    <!-- A request to be checked on has ended. Every member reads it, so it addresses nobody. -->
+    <string name="notif_sos_resolved_title">Resolved</string>
+    <string name="notif_sos_resolved_body">A circle member marked the request to check on them resolved</string>
+    <!-- %1$s: who closed it, or notif_someone. -->
+    <string name="notif_sos_closed_by">%1$s closed the alert</string>
+    <string name="notif_sos_closed_by_you">You closed the alert</string>
+    <!-- In Notifications. %1$s: whose request it was. -->
+    <string name="notif_sos_your_request_resolved">Your request to be checked on was marked resolved</string>
+    <string name="notif_sos_their_request_resolved">%1$s\'s request to be checked on was marked resolved</string>
+    <!-- A button on a circle notification didn't work. -->
+    <string name="notif_error_acknowledge">Could not acknowledge this notification</string>
+    <string name="notif_error_dismiss">Could not dismiss this notification</string>
+    <string name="notif_error_restore">Could not restore this notification</string>
+    <string name="notif_error_resolve">Could not resolve this notification</string>
+    <string name="notif_error_false_alarm">Could not mark this as a false alarm</string>
+
+    <!-- Place alerts. The titles say what happened, never who or where. -->
+    <string name="notif_place_arrival_title">Arrival</string>
+    <string name="notif_place_departure_title">Departure</string>
+    <!-- An arrival and a departure told as one. -->
+    <string name="notif_place_visit_title">Visit</string>
+    <!-- When this phone can't tell which way the member went. -->
+    <string name="notif_place_alert_title">Place alert</string>
+    <!-- %1$s: the member, or notif_unnamed_member; %2$s: the place. -->
+    <string name="notif_place_arrived">%1$s arrived at %2$s</string>
+    <string name="notif_place_left">%1$s left %2$s</string>
+    <!-- The same at the "Names only" detail level, or when the place can't be named. -->
+    <string name="notif_place_arrived_somewhere">%1$s arrived at a place</string>
+    <string name="notif_place_left_somewhere">%1$s left a place</string>
+    <!-- Which way the member went is unknown: who, then where. -->
+    <string name="notif_place_no_direction">%1$s · %2$s</string>
+    <string name="notif_place_no_direction_somewhere">%1$s · a place</string>
+    <!-- A crossing seen late. %3$s: how long ago (notif_minutes_ago, notif_hours_ago, notif_days_ago). -->
+    <string name="notif_place_arrived_ago">%1$s arrived at %2$s %3$s</string>
+    <string name="notif_place_arrived_ago_still_there">%1$s arrived at %2$s %3$s and is still there</string>
+    <string name="notif_place_left_ago">%1$s left %2$s %3$s</string>
+    <!-- An arrival and a departure told as one. %3$s and %4$s: when they arrived and left ("14:05"). -->
+    <string name="notif_place_visited">%1$s was at %2$s, %3$s-%4$s</string>
+    <!-- The same about yourself. %1$s: the place. -->
+    <string name="notif_place_you_arrived">You arrived at %1$s</string>
+    <string name="notif_place_you_left">You left %1$s</string>
+    <string name="notif_place_you_arrived_somewhere">You arrived at a place</string>
+    <string name="notif_place_you_left_somewhere">You left a place</string>
+    <!-- %2$s: how long ago. -->
+    <string name="notif_place_you_arrived_ago">You arrived at %1$s %2$s</string>
+    <string name="notif_place_you_arrived_ago_still_there">You arrived at %1$s %2$s and are still there</string>
+    <string name="notif_place_you_left_ago">You left %1$s %2$s</string>
+    <!-- %2$s and %3$s: when you arrived and left. -->
+    <string name="notif_place_you_visited">You were at %1$s, %2$s-%3$s</string>
+    <!-- How long ago, in the sentences above. -->
+    <plurals name="notif_minutes_ago">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="notif_hours_ago">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="notif_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <!-- In Notifications: an alert went with its place. %1$s: the place. -->
+    <string name="notif_place_alert_removed">A place alert on %1$s was removed because the place was deleted</string>
+
+    <!-- Check-ins, titled by kind. -->
+    <string name="notif_check_in_title">Check-in</string>
+    <string name="notif_check_in_safe_arrival_title">Safe arrival</string>
+    <string name="notif_check_in_all_clear_title">All clear</string>
+    <!-- %1$s: the member, or notif_unnamed_member; %2$s: their message. -->
+    <string name="notif_check_in_message">%1$s: %2$s</string>
+    <!-- %2$s: the place they checked in at. -->
+    <string name="notif_checked_in">%1$s checked in</string>
+    <string name="notif_checked_in_at">%1$s checked in at %2$s</string>
+    <!-- The same in Notifications, by kind. -->
+    <string name="notif_row_checked_in">%1$s has checked in.</string>
+    <string name="notif_row_checked_in_at">%1$s has checked in at %2$s.</string>
+    <string name="notif_row_checked_in_safely">%1$s has checked in safely.</string>
+    <string name="notif_row_checked_in_safely_at">%1$s has checked in safely at %2$s.</string>
+    <string name="notif_row_confirmed_ok">%1$s has confirmed they are OK.</string>
+
+    <!-- An invitation. %1$s: who invited you, or notif_someone; %2$s: the circle. -->
+    <string name="notif_invite_title">Circle invitation</string>
+    <string name="notif_invite_body">%1$s invited you to join %2$s</string>
+    <string name="notif_invite_body_unnamed_circle">%1$s invited you to join a circle</string>
+    <string name="notif_invite_body_names_only">%1$s invited you to a circle</string>
+
+    <!-- A new member. %1$s: who, or notif_someone; %2$s: the circle. The second sentence says what they are
+         shown of the circle's locations. -->
+    <string name="notif_member_joined_title">New circle member</string>
+    <string name="notif_joined_history">%1$s joined %2$s. They can see its location history.</string>
+    <string name="notif_joined_from_now">%1$s joined %2$s. They can see its locations from now on.</string>
+    <string name="notif_joined_any_history">%1$s joined a circle you are in. They can see its location history.</string>
+    <string name="notif_joined_any_from_now">%1$s joined a circle you are in. They can see its locations from now on.</string>
+
+    <!-- A member's battery. %1$s: the member; %2$s (%1$s unnamed): the level, a number. -->
+    <string name="notif_low_battery_title">Low battery</string>
+    <string name="notif_low_battery_body">%1$s\'s phone is at %2$s%%</string>
+    <string name="notif_low_battery_body_unnamed">A member\'s phone is at %1$s%%</string>
+    <!-- When the level didn't come with it. -->
+    <string name="notif_low_battery_body_no_level">%1$s\'s phone battery is low</string>
+    <string name="notif_low_battery_body_unnamed_no_level">A member\'s phone battery is low</string>
+    <!-- A member hasn't shared their location for a while (inactivity_since has the text), and shares again.
+         %1$s: the member, or notif_unnamed_member. -->
+    <string name="notif_inactivity_title">Inactivity</string>
+    <string name="notif_back_online_title">Back online</string>
+    <string name="notif_back_online_body">%1$s is sharing location again</string>
+
+    <!-- Your pause ran out. %1$s: the circle. -->
+    <string name="notif_privacy_resumed_title">Location sharing resumed</string>
+    <string name="notif_privacy_resumed_in">Your pause in %1$s has ended, and %1$s can see your location again.</string>
+    <string name="notif_privacy_resumed">Your pause has ended, and your circle can see your location again.</string>
+
+    <!-- Someone asked to take over a circle whose owner doesn't respond. %1$s: who asked; %2$s: the circle;
+         the last placeholder: the date and time the circle transfers. -->
+    <string name="ownership_claim_title">Someone asked to take over your circle</string>
+    <string name="ownership_claim_named">%1$s asked to take over %2$s. Open Pingolin Track to refuse.</string>
+    <string name="ownership_claim_named_deadline">%1$s asked to take over %2$s. If you do nothing, it transfers to them on %3$s. Open Pingolin Track to refuse.</string>
+    <string name="ownership_claim_named_any">%1$s asked to take over one of your circles. Open Pingolin Track to refuse.</string>
+    <string name="ownership_claim_named_any_deadline">%1$s asked to take over one of your circles. If you do nothing, it transfers to them on %2$s. Open Pingolin Track to refuse.</string>
+    <string name="ownership_claim_body">An admin has asked to take over one of your circles. Open Pingolin Track to refuse.</string>
+    <string name="ownership_claim_body_deadline">An admin has asked to take over one of your circles. If you do nothing, it transfers to them on %1$s. Open Pingolin Track to refuse.</string>
+    <!-- Its title in Notifications. %1$s: who asked. -->
+    <string name="ownership_claim_row_title">%1$s asked to take over your circle</string>
+    <!-- How long until it transfers. -->
+    <string name="ownership_due_today">Due today</string>
+    <plurals name="ownership_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <!-- Your request to take over a circle was refused. %1$s: the circle. -->
+    <string name="ownership_refused_title">Your request to take over was refused</string>
+    <string name="ownership_refused_in">The owner refused your request to take over %1$s. It stays theirs.</string>
+    <string name="ownership_refused">The owner refused your request to take over the circle. It stays theirs.</string>
+    <!-- A circle changed hands. Every member reads the plain one, so it names nobody. -->
+    <string name="ownership_transferred_title">Circle ownership changed</string>
+    <string name="ownership_transferred">A circle you are in has a new owner.</string>
+    <!-- In Notifications. %1$s: the new owner. -->
+    <string name="ownership_transferred_to_you">You are now this circle\'s owner. The previous owner did not respond to a request to take it over.</string>
+    <string name="ownership_transferred_from_you">You did not respond to the request, so this circle has been transferred to %1$s.</string>
+    <string name="ownership_transferred_to">%1$s is now this circle\'s owner. The previous owner did not respond to a request to take it over.</string>
+
+    <!-- The ongoing location notification. Its title is the app's short name. -->
+    <string name="notif_ongoing_title" translatable="false">Track</string>
+    <string name="notif_ongoing_sharing">Location sharing is active</string>
+    <!-- %d: the minutes between the battery saver's updates. -->
+    <plurals name="notif_ongoing_saver">
+        <item quantity="one">Battery saver • updates every %d min</item>
+        <item quantity="other">Battery saver • updates every %d min</item>
+    </plurals>
+    <!-- Once running, what it does, then when it last shared (notif_ongoing_status). -->
+    <string name="notif_ongoing_sharing_active">Location sharing active</string>
+    <plurals name="notif_ongoing_saver_active">
+        <item quantity="one">Battery saver, updates every %d min</item>
+        <item quantity="other">Battery saver, updates every %d min</item>
+    </plurals>
+    <string name="notif_ongoing_waiting">waiting for first send</string>
+    <string name="notif_ongoing_last_shared_now">Last shared: just now</string>
+    <plurals name="notif_ongoing_last_shared_minutes">
+        <item quantity="one">Last shared: %dm ago</item>
+        <item quantity="other">Last shared: %dm ago</item>
+    </plurals>
+    <plurals name="notif_ongoing_last_shared_hours">
+        <item quantity="one">Last shared: %dh ago</item>
+        <item quantity="other">Last shared: %dh ago</item>
+    </plurals>
+    <!-- %1$s: what it does; %2$s: when it last shared. -->
+    <string name="notif_ongoing_status">%1$s • %2$s</string>
+
+    <!-- The notification channels, as the phone's settings list them. The places channel's name is
+         notification_channel_places. -->
+    <string name="notif_channel_location">Location tracking</string>
+    <string name="notif_channel_location_desc">Shows when location tracking is active</string>
+    <string name="notif_channel_alerts">Alerts &amp; notifications</string>
+    <string name="notif_channel_alerts_desc">Place alerts, check-ins, and other notifications</string>
+    <!-- Notify my circle's channel: its name is notif_circle_notifications. -->
+    <string name="notif_channel_circle_desc">When someone in your circle asks for attention</string>
+    <string name="notif_channel_places_desc">Arrivals and departures at your places, detected on this device</string>
+
+    <!-- Changes waiting to sync, and the circles' refusals: texts the code shows. -->
+    <!-- Changes waiting to sync (domain/pending/PendingLines). A change made while this phone is behind waits and goes
+         out by itself; each one shows a line in place, with a tag and Cancel. -->
+
+    <!-- The waiting lines. -->
+    <string name="pending_waiting_invite">Waiting to sync. %1$s will be invited as soon as this phone catches up.</string>
+    <string name="pending_waiting_make_admin">Waiting to sync. %1$s will be made an admin as soon as this phone catches up.</string>
+    <string name="pending_waiting_let_in">Waiting to sync. %1$s will be let in as soon as this phone catches up.</string>
+    <string name="pending_waiting_renew">Waiting to sync. %1$s\'s invitation will be renewed as soon as this phone catches up.</string>
+    <string name="pending_waiting_invite_when_checked">Waiting to sync. %1$s will be invited as soon as Pingolin can check the address.</string>
+    <string name="pending_waiting_renew_when_checked">Waiting to sync. %1$s\'s invitation will be renewed as soon as Pingolin can check the address.</string>
+    <string name="pending_waiting_check_in">Waiting to sync. Your check-in will be sent as soon as this phone catches up, with the time you checked in.</string>
+    <!-- %1$s: the circle. -->
+    <string name="pending_waiting_destination">Waiting to sync. Your destination will be shared with %1$s as soon as this phone catches up.</string>
+    <!-- %1$s: the destination's name, %2$s: the circle. -->
+    <string name="pending_waiting_destination_named">Waiting to sync. %1$s will be shared with %2$s as soon as this phone catches up.</string>
+    <string name="pending_waiting_arrived">Waiting to sync. Your arrival will be sent as soon as this phone catches up.</string>
+    <!-- %1$s: the place, %2$s: the circle. -->
+    <string name="pending_waiting_share_place">Waiting to sync. %1$s will be shared with %2$s as soon as this phone catches up.</string>
+    <!-- %1$s: the place, %2$s: the circle it is copied to. -->
+    <string name="pending_waiting_copy_place">Waiting to sync. %1$s will be copied to %2$s as soon as this phone catches up.</string>
+    <!-- All of a circle's places. %2$s: the circle they are copied to. -->
+    <plurals name="pending_waiting_copy_places">
+        <item quantity="one">Waiting to sync. %1$d place will be copied to %2$s as soon as this phone catches up.</item>
+        <item quantity="other">Waiting to sync. %1$d places will be copied to %2$s as soon as this phone catches up.</item>
+    </plurals>
+    <string name="pending_waiting_edit_place">Waiting to sync. Your changes to %1$s will be saved as soon as this phone catches up.</string>
+    <string name="pending_waiting_new_alert">Waiting to sync. This alert will be set up as soon as this phone catches up.</string>
+    <string name="pending_waiting_alert_change">Waiting to sync. Your changes to this alert will be saved as soon as this phone catches up.</string>
+
+    <!-- A waiting change's tag while it goes out, while it is being cancelled, and while it needs the password. -->
+    <string name="pending_sending">Sending…</string>
+    <string name="pending_cancelling">Cancelling…</string>
+    <string name="pending_waiting_for_password">Waiting for your password</string>
+
+    <!-- How the lines below name a change ("%1$s wasn't done."): at the start of a sentence, and (_mid) inside one
+         ("Cancelled, but %1$s may already have gone out."). -->
+    <string name="pending_what_invite">%1$s\'s invitation</string>
+    <string name="pending_what_invite_mid">%1$s\'s invitation</string>
+    <string name="pending_what_make_admin">Making %1$s an admin</string>
+    <string name="pending_what_make_admin_mid">making %1$s an admin</string>
+    <string name="pending_what_let_in">Letting %1$s in</string>
+    <string name="pending_what_let_in_mid">letting %1$s in</string>
+    <string name="pending_what_renew">Renewing %1$s\'s invitation</string>
+    <string name="pending_what_renew_mid">renewing %1$s\'s invitation</string>
+    <string name="pending_what_check_in">Your check-in</string>
+    <string name="pending_what_check_in_mid">your check-in</string>
+    <string name="pending_what_destination">Your destination</string>
+    <string name="pending_what_destination_mid">your destination</string>
+    <string name="pending_what_arrived">Your arrival</string>
+    <string name="pending_what_arrived_mid">your arrival</string>
+    <string name="pending_what_share_place">Sharing %1$s</string>
+    <string name="pending_what_share_place_mid">sharing %1$s</string>
+    <string name="pending_what_copy_place">Copying %1$s</string>
+    <string name="pending_what_copy_place_mid">copying %1$s</string>
+    <plurals name="pending_what_copy_places">
+        <item quantity="one">Copying %1$d place</item>
+        <item quantity="other">Copying %1$d places</item>
+    </plurals>
+    <plurals name="pending_what_copy_places_mid">
+        <item quantity="one">copying %1$d place</item>
+        <item quantity="other">copying %1$d places</item>
+    </plurals>
+    <string name="pending_what_edit_place">Your change to %1$s</string>
+    <string name="pending_what_edit_place_mid">your change to %1$s</string>
+    <string name="pending_what_alert">This alert</string>
+    <string name="pending_what_alert_mid">this alert</string>
+    <string name="pending_what_alert_change">Your change to this alert</string>
+    <string name="pending_what_alert_change_mid">your change to this alert</string>
+
+    <!-- Not done: one line takes the waiting change's place. %1$s is how the change is named (pending_what_*). -->
+    <string name="pending_too_old">%1$s wasn\'t done: this phone took too long to catch up.</string>
+    <!-- %1$s: an email address, %2$s: the circle. -->
+    <string name="pending_already_in">%1$s is already in %2$s.</string>
+    <string name="pending_already_invited">%1$s already has an invitation to %2$s.</string>
+    <string name="pending_already_let_in">%1$s was already let in.</string>
+    <!-- %1$s: the place, %2$s: the circle. -->
+    <string name="pending_already_shared">%1$s is already shared with %2$s.</string>
+    <!-- %2$s: the member, %3$s: the circle. -->
+    <string name="pending_member_left">%1$s wasn\'t done: %2$s is no longer in %3$s.</string>
+    <!-- The same, for a member whose name this phone doesn't have. %2$s: the circle. -->
+    <string name="pending_member_left_unnamed">%1$s wasn\'t done: they\'re no longer in %2$s.</string>
+    <string name="pending_invitation_ended">%1$s\'s invitation wasn\'t renewed: it was withdrawn or ran out.</string>
+    <!-- %2$s: the place's name. -->
+    <string name="pending_deleted_named">%1$s wasn\'t done: %2$s was deleted.</string>
+    <string name="pending_deleted_invitation">%1$s wasn\'t done: the invitation was deleted.</string>
+    <string name="pending_deleted_place">%1$s wasn\'t done: the place was deleted.</string>
+    <string name="pending_deleted_destination">%1$s wasn\'t done: the destination was deleted.</string>
+    <string name="pending_deleted_alert">%1$s wasn\'t done: the alert was deleted.</string>
+    <string name="pending_place_changed">Your changes to %1$s weren\'t saved: it was changed on another device in the meantime.</string>
+    <string name="pending_alert_changed">Your change to this alert wasn\'t saved: it was changed on another device in the meantime.</string>
+    <!-- %2$s: the circle. -->
+    <string name="pending_not_owner">%1$s wasn\'t done: you\'re no longer an owner or admin of %2$s.</string>
+    <!-- The free plan's limit. %2$s: the circle, %3$d: the limit. -->
+    <plurals name="pending_limit_places">
+        <item quantity="one">%1$s wasn\'t done: %2$s has reached its limit of %3$d place on the free plan.</item>
+        <item quantity="other">%1$s wasn\'t done: %2$s has reached its limit of %3$d places on the free plan.</item>
+    </plurals>
+    <plurals name="pending_limit_place_alerts">
+        <item quantity="one">%1$s wasn\'t done: %2$s has reached its limit of %3$d place alert on the free plan.</item>
+        <item quantity="other">%1$s wasn\'t done: %2$s has reached its limit of %3$d place alerts on the free plan.</item>
+    </plurals>
+    <plurals name="pending_limit_alerts">
+        <item quantity="one">%1$s wasn\'t done: %2$s has reached its limit of %3$d alert on the free plan.</item>
+        <item quantity="other">%1$s wasn\'t done: %2$s has reached its limit of %3$d alerts on the free plan.</item>
+    </plurals>
+    <plurals name="pending_limit_circles">
+        <item quantity="one">%1$s wasn\'t done: %2$s has reached its limit of %3$d circle on the free plan.</item>
+        <item quantity="other">%1$s wasn\'t done: %2$s has reached its limit of %3$d circles on the free plan.</item>
+    </plurals>
+    <plurals name="pending_limit_members">
+        <item quantity="one">%1$s wasn\'t done: %2$s has reached its limit of %3$d member on the free plan.</item>
+        <item quantity="other">%1$s wasn\'t done: %2$s has reached its limit of %3$d members on the free plan.</item>
+    </plurals>
+    <plurals name="pending_limit_destinations">
+        <item quantity="one">%1$s wasn\'t done: %2$s has reached its limit of %3$d destination on the free plan.</item>
+        <item quantity="other">%1$s wasn\'t done: %2$s has reached its limit of %3$d destinations on the free plan.</item>
+    </plurals>
+    <!-- %2$s: the circle. -->
+    <string name="pending_circle_gone">%1$s wasn\'t done: %2$s no longer exists.</string>
+    <!-- %1$s: an email address. -->
+    <string name="pending_invite_details_keep_changing">Their details keep changing, so %1$s wasn\'t invited.</string>
+    <!-- %1$s: the member. -->
+    <string name="pending_admin_details_keep_changing">Their details keep changing, so %1$s wasn\'t made an admin.</string>
+    <string name="pending_let_in_details_keep_changing">Their details keep changing, so %1$s wasn\'t let in.</string>
+    <string name="pending_renewal_details_keep_changing">Their details keep changing, so the invitation wasn\'t renewed.</string>
+    <string name="pending_not_done">%1$s wasn\'t done.</string>
+    <string name="pending_invite_limit">%1$s wasn\'t done: too many invitations in the last 24 hours. Try again later.</string>
+
+    <!-- Cancel after an answer that never came. -->
+    <string name="pending_already_went_out">%1$s had already gone out, so it couldn\'t be cancelled.</string>
+    <!-- %1$s: the change, named inside a sentence (pending_what_*_mid). -->
+    <string name="pending_cancelled_maybe_sent">Cancelled, but %1$s may already have gone out. If it did, it shows as usual.</string>
+
+    <!-- Refused at once, nothing kept. %1$d: the most that may wait per circle, %2$s: the circle. -->
+    <plurals name="pending_too_many">
+        <item quantity="one">Not done: %1$d change is already waiting to go out for %2$s from this phone.</item>
+        <item quantity="other">Not done: %1$d changes are already waiting to go out for %2$s from this phone.</item>
+    </plurals>
+
+    <!-- The sign-out confirmation's extra line. -->
+    <plurals name="pending_sign_out">
+        <item quantity="one">%1$d change waiting to sync on this phone won\'t be made.</item>
+        <item quantity="other">%1$d changes waiting to sync on this phone won\'t be made.</item>
+    </plurals>
+
+    <!-- Removing a member while this phone is behind. %1$s: the member, %2$s: the circle. -->
+    <string name="pending_removed">%1$s was removed from %2$s.</string>
+
+    <!-- What the circles' code (domain/repository/CircleRepository) tells a person. -->
+    <string name="circle_repo_account_changed">This account changed since it was last in this circle, for example after a password reset, so Pingolin didn\'t send the invitation.</string>
+    <!-- A minor's choice of who sees their location. -->
+    <string name="circle_repo_choice_not_saved">Couldn\'t save your choice just now.</string>
+    <string name="circle_repo_circles_not_loaded">Couldn\'t load your circles just now.</string>
+    <!-- %1$s: an email address. -->
+    <string name="circle_repo_address_not_checked">Couldn\'t check %1$s just now.</string>
+    <!-- Asking to take over a circle whose owner is away. -->
+    <string name="circle_repo_claim_not_checked">Couldn\'t check this circle just now.</string>
+    <string name="circle_repo_claim_already_owner">You already own this circle.</string>
+    <string name="circle_repo_claim_not_asked">Couldn\'t ask to take over this circle just now.</string>
+    <string name="circle_repo_claim_not_refused">Couldn\'t refuse the claim just now.</string>
+    <string name="circle_repo_claim_not_withdrawn">Couldn\'t withdraw the claim just now.</string>
+    <!-- An invitation the server refused. -->
+    <string name="circle_repo_invitee_already_member">They\'re already in this circle.</string>
+    <string name="circle_repo_invitee_already_invited">They already have an invitation to this circle.</string>
+    <string name="circle_repo_invitee_bad_email">That email address doesn\'t look right.</string>
+    <string name="circle_repo_invite_not_sent">Couldn\'t send the invitation just now.</string>
+    <string name="circle_repo_invite_limit">Too many invitations in the last 24 hours. Try again later.</string>
+    <string name="circle_repo_circle_not_created">Couldn\'t create the circle just now.</string>
+    <string name="circle_repo_circle_not_deleted">Couldn\'t delete the circle just now.</string>
+    <string name="circle_repo_hand_over_not_done">Couldn\'t hand the circle over just now.</string>
+    <!-- Stands for a member whose name this phone doesn't know, in the member list and the questions about them. -->
+    <string name="circle_repo_unnamed_member">Member</string>
+    <!-- Stands for someone waiting to be let in whose name this phone doesn't know. -->
+    <!-- Stands for a member whose name this phone doesn't know, as the subject of a waiting line
+         ("%1$s will be made an admin as soon as this phone catches up."). -->
+    <string name="circle_repo_members_not_loaded">Couldn\'t load the members just now.</string>
+    <string name="circle_repo_member_list_not_loaded">Couldn\'t load the member list just now.</string>
+    <string name="circle_repo_member_list_not_checked">Couldn\'t check this circle\'s member list just now.</string>
+    <string name="circle_repo_member_not_removed">Couldn\'t remove them just now.</string>
+    <string name="circle_repo_only_member">A circle needs at least one member.</string>
+    <!-- %1$s: the circle's id. -->
+    <string name="circle_repo_circle_not_here">Couldn\'t remove them just now.</string>
+    <!-- Making a member an admin, and letting someone in. -->
+    <string name="circle_repo_admin_details_changed">Their details changed, so they weren\'t made an admin.</string>
+    <string name="circle_repo_promotion_not_done">Nothing was changed. Please try again.</string>
+    <string name="circle_repo_role_not_changed">Couldn\'t change their role just now.</string>
+    <string name="circle_repo_let_in_details_changed">Their details changed, so you\'re asked again.</string>
+    <!-- Invitations this account sent, and renewing one after its invitee's account changed. %1$s: an email address. -->
+    <string name="circle_repo_invitations_not_loaded">Couldn\'t load the invitations just now.</string>
+    <string name="circle_repo_not_signed_in">Not signed in</string>
+    <string name="circle_repo_renewal_ended">The invitation for %1$s can\'t be renewed any more.</string>
+    <string name="circle_repo_renewal_not_now">The invitation for %1$s couldn\'t be renewed just now.</string>
+    <string name="circle_repo_renewal_not_from_here">The invitation for %1$s can\'t be renewed from this phone.</string>
+    <string name="circle_repo_renewal_asked_again">%1$s\'s details changed again, so you\'re asked about the new ones.</string>
+    <!-- Invitations this account received. -->
+    <string name="circle_repo_received_invitations_not_loaded">Couldn\'t load your invitations just now.</string>
+    <string name="circle_repo_join_failed">Couldn\'t join the circle just now.</string>
+    <string name="circle_repo_decline_failed">Couldn\'t decline the invitation just now.</string>
+
+    <!-- Account, backup, export, alerts, check-ins, push, times and the diagnostics journal: texts the code shows. -->
+
+    <!-- Signing in and the account (AuthRepository) -->
+    <plurals name="auth_sign_in_wait">
+        <item quantity="one">Too many login attempts. Please wait %d second before trying again.</item>
+        <item quantity="other">Too many login attempts. Please wait %d seconds before trying again.</item>
+    </plurals>
+    <string name="auth_sign_in_failed">Couldn\'t sign in. Please try again.</string>
+    <string name="auth_sign_in_invalid">Invalid email or password</string>
+    <string name="auth_email_not_verified">Verify your email address first. Open the link we sent you, then sign in again.</string>
+    <string name="auth_sign_in_too_many">Too many attempts. Try again in a few minutes.</string>
+    <string name="auth_sign_in_too_many_for_address">Too many attempts for this email address. Try again later.</string>
+    <string name="auth_two_step_wrong_code">That code isn\'t right. Please try again.</string>
+    <string name="auth_two_step_code_just_used">That code was just used. Wait for the next one and try again.</string>
+    <string name="auth_two_step_too_many">Too many wrong codes. Please wait a while, then sign in again.</string>
+    <string name="auth_two_step_ended">That sign-in has ended. Please sign in again.</string>
+    <string name="auth_data_not_opened">Couldn\'t open your data on this phone. If you changed your password recently, sign in with the new one. Otherwise, use account recovery.</string>
+    <string name="auth_email_not_sent">Couldn\'t send the email just now.</string>
+    <string name="auth_not_signed_in">Not signed in.</string>
+    <string name="auth_invalid_password">Invalid password</string>
+    <string name="auth_delete_failed">Couldn\'t delete your account just now.</string>
+    <string name="auth_unspent_credit">Deleting your account destroys the credit on it, and it can\'t be returned afterwards. Write to help@support.pingolin.com to have it refunded first, or delete anyway.</string>
+
+    <!-- What deleting the account left: billing and the erasure (AuthRepository.deletionNotice) -->
+    <plurals name="auth_app_store_still_running">
+        <item quantity="one">%d App Store subscription is still running. Apple will keep charging you until you cancel it yourself: on your iPhone or iPad, open Settings, tap your name, then Subscriptions.</item>
+        <item quantity="other">%d App Store subscriptions are still running. Apple will keep charging you until you cancel them yourself: on your iPhone or iPad, open Settings, tap your name, then Subscriptions.</item>
+    </plurals>
+    <string name="auth_other_subscription_not_cancelled">Separately, we could not cancel a subscription that is not billed through the App Store, so you may still be charged for that one too. Write to help@support.pingolin.com and we will stop it.</string>
+    <string name="auth_subscription_not_cancelled">We could not cancel your subscription, so you may still be charged. Write to help@support.pingolin.com and we will stop it.</string>
+    <string name="auth_subscription_needs_attention">Your subscription may need attention. Write to help@support.pingolin.com and we will check it.</string>
+    <string name="auth_erasure_queued">Your locations and notes couldn\'t be erased just now. It will be retried until it goes through. To check that it has, write to privacy@mail.pingolin.com.</string>
+    <string name="auth_erasure_failed">We could not record the erasure of your locations and notes, so it may not have happened. Write to privacy@mail.pingolin.com and we will complete it.</string>
+
+    <!-- Restoring a backup file: what didn't come back (RestoreRepository, TrackBackupFile) -->
+    <plurals name="restore_rules_not_restored">
+        <item quantity="one">%d alert rule in the backup was not restored here. Restore it on the web.</item>
+        <item quantity="other">%d alert rules in the backup were not restored here. Restore them on the web.</item>
+    </plurals>
+    <plurals name="restore_locations_not_restored">
+        <item quantity="one">%d location in the backup was not restored here. You can restore history on the web.</item>
+        <item quantity="other">%d locations in the backup were not restored here. You can restore history on the web.</item>
+    </plurals>
+    <string name="restore_check_ins_not_restored">Check-ins are not restored.</string>
+    <string name="restore_membership_not_restored">Circle membership can\'t be restored from a file. Ask a member of the circle for a new invitation.</string>
+    <plurals name="restore_places_made_personal">
+        <item quantity="one">%d place belonged to a circle and was restored as a personal place. Share it with the circle again to put it back.</item>
+        <item quantity="other">%d places belonged to a circle and were restored as personal places. Share them with the circle again to put them back.</item>
+    </plurals>
+    <plurals name="restore_places_skipped">
+        <item quantity="one">%d place couldn\'t be restored: the file had no readable name or location for it.</item>
+        <item quantity="other">%d places couldn\'t be restored: the file had no readable name or location for them.</item>
+    </plurals>
+    <plurals name="restore_privacy_skipped">
+        <item quantity="one">%d circle privacy setting couldn\'t be applied, usually because you\'re no longer in the circle.</item>
+        <item quantity="other">%d circle privacy settings couldn\'t be applied, usually because you\'re no longer in the circle.</item>
+    </plurals>
+    <string name="restore_file_incomplete">This export file is incomplete, so some data is missing.</string>
+    <string name="restore_not_a_track_export">That file isn\'t a Pingolin Track export.</string>
+
+    <!-- Exporting your data (ExportRepository) -->
+    <string name="export_failed_now">Couldn\'t export your data just now.</string>
+    <string name="export_try_shorter_range">The export couldn\'t be completed. Try a shorter date range.</string>
+    <string name="export_no_data">Export returned no data</string>
+
+    <!-- Alerts: inactivity and low battery (InactivityAlertRepository, AlertRuleRepository) -->
+    <string name="alerts_repo_no_members_to_watch">No members to watch for inactivity</string>
+    <string name="alerts_repo_inactivity_needs_subscription">Inactivity alerts need a subscription. If anyone in this circle subscribes, the whole circle gets them.</string>
+    <string name="alerts_repo_members_only">You can only create alerts for members of your circle.</string>
+    <string name="alerts_repo_inactivity_create_failed">Failed to create inactivity alert</string>
+    <string name="alerts_repo_inactivity_update_failed">Failed to update inactivity alert</string>
+    <string name="alerts_repo_inactivity_delete_failed">Failed to delete inactivity alert</string>
+    <string name="alerts_repo_inactivity_load_failed">Failed to fetch inactivity alerts</string>
+    <string name="alerts_repo_rule_create_failed">Failed to create alert rule</string>
+    <string name="alerts_repo_rule_update_failed">Failed to update alert rule</string>
+    <string name="alerts_repo_rule_delete_failed">Failed to delete alert rule</string>
+    <string name="alerts_repo_rule_load_failed">Failed to fetch alert rules</string>
+
+    <!-- Check-ins (CheckInRepository) -->
+    <string name="check_in_repo_saved_locally">Failed to send check-in, saved locally</string>
+
+    <!-- Send now (LocationRepository) and a circle that is gone -->
+    <string name="location_repo_device_registration_failed">Device registration failed</string>
+    <string name="location_repo_privacy_not_checked">Not sent: this circle\'s privacy settings couldn\'t be checked just now.</string>
+    <string name="location_repo_pause_not_placed">Not sent: this phone can\'t yet tell whether sharing was paused when this location was taken.</string>
+    <string name="location_repo_unknown_circle">Unknown circle</string>
+
+    <!-- A write held back while this phone catches up with a circle (CurrentKeyGate) -->
+    <string name="security_waiting_to_sync">Not done: this phone is still waiting to sync this circle\'s settings from another member.</string>
+
+    <!-- This phone's storage, and what the rooted-phone warning lists (DatabasePassphraseManager, RootDetector) -->
+    <string name="security_unlock_phone">Unlock this phone, then try again.</string>
+    <string name="security_root_binaries">Root binaries found</string>
+    <string name="security_su_binary">su binary accessible</string>
+    <string name="security_root_app">Root management app installed</string>
+    <string name="security_dangerous_properties">Dangerous system properties detected</string>
+    <string name="security_writable_paths">System paths are writable</string>
+    <string name="security_test_build">Test-signed Android build detected</string>
+    <string name="security_magisk">Magisk indicators found</string>
+    <string name="security_busybox">BusyBox installed</string>
+    <string name="security_xposed">Xposed framework detected</string>
+
+    <!-- Push registration, as Settings says it (PushNotificationManager) -->
+    <string name="push_service_did_not_answer">The notification service didn\'t answer just now.</string>
+    <string name="push_no_provider">No push provider available</string>
+    <string name="push_registration_started">Registration initiated with %1$s. Endpoint pending.</string>
+
+    <!-- The tracking diagnostics journal in Settings (TrackingJournalFormatter) -->
+    <string name="journal_tracking_started">Tracking started</string>
+    <string name="journal_tracking_stopped">Tracking stopped: %1$s</string>
+    <string name="journal_restart_attempted">Automatic restart attempted</string>
+    <string name="journal_restart_failed">Automatic restart did not work</string>
+    <string name="journal_no_recent_location">Running but no recent location</string>
+    <string name="journal_asked_to_reopen">Asked you to reopen the app</string>
+    <string name="journal_signed_out">Signed out: %1$s</string>
+    <string name="journal_no_location_yet">no location yet</string>
+    <string name="journal_last_location">last location %1$s</string>
+    <!-- What happened, then the last location's age: "Tracking started, last location 3m ago" -->
+    <string name="journal_entry">%1$s, %2$s</string>
+    <!-- The same with a short technical note (an HTTP status, which call signed out), left as it is -->
+    <string name="journal_entry_with_note">%1$s, %2$s (%3$s)</string>
+    <string name="journal_reason_none">no reason recorded</string>
+    <string name="journal_reason_turned_off">turned off</string>
+    <string name="journal_reason_paused">tracking is paused</string>
+    <string name="journal_reason_signed_out">signed out</string>
+    <string name="journal_reason_no_permission">location permission not granted</string>
+    <string name="journal_reason_approximate_only">only approximate location allowed</string>
+    <string name="journal_reason_start_refused">Android refused to start it</string>
+    <string name="journal_reason_shut_down">Android shut it down</string>
+    <string name="journal_reason_you_signed_out">you signed out</string>
+    <string name="journal_reason_session_rejected">the server rejected this device\'s session</string>
+    <string name="journal_reason_token_missing">the sign-in token went missing</string>
+    <string name="journal_reason_sync_error">sync error</string>
+    <string name="journal_reason_unknown">reason unknown</string>
+    <string name="journal_age_just_now">just now</string>
+    <!-- Ages, short on purpose: minutes, hours and minutes, days and hours -->
+    <string name="journal_age_minutes">%1$dm ago</string>
+    <string name="journal_age_hours">%1$dh %2$dm ago</string>
+    <string name="journal_age_days">%1$dd %2$dh ago</string>
+
+    <!-- Failures a screen shows, and the map's own search area. -->
+    <string name="plain_unreachable">Pingolin couldn\'t be reached. Check your connection and try again.</string>
+    <string name="plain_secure_storage">Track couldn\'t set up its secure storage on this phone. Please try again.</string>
+    <string name="plain_database_refused">Track couldn\'t open what it had saved on this phone. Please try again.</string>
+    <string name="api_plan_limit">That\'s beyond what your plan includes.</string>
+    <string name="api_too_many">Too many tries just now. Please wait a moment and try again.</string>
+    <string name="api_trouble">Pingolin is having trouble just now. Please try again in a moment.</string>
+    <string name="api_not_allowed">You don\'t have permission to do that.</string>
+    <string name="api_gone">That isn\'t there any more.</string>
+    <string name="place_repo_circle_not_open">This circle isn\'t open on this phone yet.</string>
+    <string name="place_repo_place_not_saved">Couldn\'t save this place on this phone.</string>
+    <string name="place_repo_personal_setup_failed">Couldn\'t set up your personal places just now.</string>
+    <string name="place_repo_personal_not_ready">Your personal places aren\'t ready on this phone yet.</string>
+    <string name="place_repo_place_circle_not_open">The place\'s circle isn\'t open on this phone yet.</string>
+    <string name="place_repo_that_circle_not_open">That circle isn\'t open on this phone yet.</string>
+    <string name="place_repo_share_with_circle_failed">Couldn\'t share the place with that circle.</string>
+    <string name="place_repo_save_failed">Couldn\'t save the place just now.</string>
+    <string name="place_repo_alert_save_failed">Couldn\'t save the alert just now.</string>
+    <string name="place_repo_share_failed">Couldn\'t share the place just now.</string>
+    <string name="place_repo_unshare_failed">Couldn\'t stop sharing the place just now.</string>
+    <string name="boundary_repo_crossing_failed">Couldn\'t tell your circle you arrived or left just now.</string>
+    <string name="boundary_repo_events_failed">Couldn\'t load the arrivals and departures just now.</string>
+    <string name="boundary_repo_presence_failed">Couldn\'t load who is where just now.</string>
+    <string name="destination_repo_create_failed">Couldn\'t share your destination just now.</string>
+    <string name="destination_repo_update_failed">Couldn\'t update the destination just now.</string>
+    <string name="destination_repo_arrival_failed">Couldn\'t send your arrival just now.</string>
+    <string name="location_repo_history_failed">Couldn\'t load the history just now.</string>
+    <string name="auth_repo_check_email_failed">Couldn\'t check your email just now.</string>
+    <string name="pending_statement_not_saved">Couldn\'t keep this change on this phone just now.</string>
+    <string name="alert_rules_load_failed">Couldn\'t load the alert rules just now.</string>
+    <string name="alert_rule_create_failed">Couldn\'t create the alert rule just now.</string>
+    <string name="alert_rule_update_failed">Couldn\'t update the alert rule just now.</string>
+    <string name="alert_rule_delete_failed">Couldn\'t delete the alert rule just now.</string>
+    <string name="inactivity_alerts_load_failed">Couldn\'t load the inactivity alerts just now.</string>
+    <string name="inactivity_alert_create_failed">Couldn\'t create the inactivity alert just now.</string>
+    <string name="inactivity_alert_update_failed">Couldn\'t update the inactivity alert just now.</string>
+    <string name="inactivity_alert_delete_failed">Couldn\'t delete the inactivity alert just now.</string>
+    <string name="sos_acknowledge_failed">Couldn\'t acknowledge the alert just now.</string>
+    <string name="sos_dismiss_failed">Couldn\'t dismiss the alert just now.</string>
+    <string name="sos_restore_failed">Couldn\'t restore the alert just now.</string>
+    <string name="sos_resolve_failed">Couldn\'t resolve the alert just now.</string>
+    <string name="sos_cancel_failed">Couldn\'t cancel the alert just now.</string>
+    <string name="geocoding_load_failed">Couldn\'t load the search settings just now.</string>
+    <string name="auth_enter_email_and_password">Enter your email and password</string>
+    <string name="auth_enter_code">Enter the verification code</string>
+    <string name="places_search_in_this_area">In this area</string>
+    <string name="places_search_loading_this_area">Loading addresses for this area…</string>
+    <string name="places_search_no_match_in_this_area">Couldn\'t find that address in this area. Try a different street, or pick a spot on the map.</string>
+    <string name="destinations_search_no_match_in_this_area">Couldn\'t find that address in this area. Try a different street.</string>
+    <string name="destination_repo_not_active">This destination is no longer active.</string>
+    <string name="inactivity_alert_time_zone_failed">Couldn\'t update the alert\'s time zone just now.</string>
+    <!-- The report screen's child helpline, by the phone's region. Names, numbers and
+         keywords come from assets/helplines.json; Helplines.ORDER gives each line's values in order. -->
+    <string name="report_helpline_gb">Talk to someone you trust. In the UK, call %1$s free on %2$s or visit %3$s.</string>
+    <string name="report_helpline_ca">Talk to someone you trust. In Canada, call %1$s free on %2$s, or text %3$s to %4$s.</string>
+    <string name="report_helpline_us">Talk to someone you trust. In the US, call or text %1$s, or call %2$s on %3$s.</string>
+    <string name="report_helpline_us_es">Talk to someone you trust. In the US, call %1$s and press 2 for Spanish, text %2$s to %3$s, or call %4$s on %5$s.</string>
+    <string name="report_helpline_nz">Talk to someone you trust. In New Zealand, call %1$s free on %2$s, or text %3$s.</string>
+    <string name="report_helpline_au">Talk to someone you trust. In Australia, call %1$s free on %2$s.</string>
+    <string name="report_helpline_jp">Talk to someone you trust. In Japan, call %1$s free on %2$s.</string>
+    <string name="report_helpline_kr">Talk to someone you trust. In Korea, call the youth helpline %1$s (from a mobile phone, your area code + %1$s), or visit %2$s.</string>
+    <string name="report_helpline_default">Talk to someone you trust, or find a child helpline at %1$s. If you are in immediate danger, contact your local emergency services.</string>
+    <!-- A member this phone doesn't know by name: whole sentences, no stand-in in a name's place. -->
+    <string name="pending_waiting_make_admin_unnamed">Waiting to sync. This person will be made an admin as soon as this phone catches up.</string>
+    <string name="pending_waiting_let_in_unnamed">Waiting to sync. This person will be let in as soon as this phone catches up.</string>
+    <string name="pending_already_let_in_unnamed">This person was already let in.</string>
+    <string name="pending_admin_details_keep_changing_unnamed">Their details keep changing, so they weren\'t made an admin.</string>
+    <string name="pending_let_in_details_keep_changing_unnamed">Their details keep changing, so they weren\'t let in.</string>
+    <string name="pending_what_make_admin_unnamed">Making this person an admin</string>
+    <string name="pending_what_make_admin_mid_unnamed">making this person an admin</string>
+    <string name="pending_what_let_in_unnamed">Letting this person in</string>
+    <string name="pending_what_let_in_mid_unnamed">letting this person in</string>
+    <string name="pending_deleted_someone">%1$s wasn\'t done: their account was deleted.</string>
+    <string name="let_in_title_unnamed">Let this person into %1$s?</string>
+    <string name="unconfirmed_invite_body_unnamed">This person was invited by someone this phone can\'t confirm. If you\'re not sure who it is, check another way first. Their number: %1$s.</string>
+    <string name="membership_question_join_unnamed">Someone is waiting to join %1$s.</string>
+    <string name="membership_question_join_names_only_unnamed">Someone is waiting to join a circle.</string>
+    <string name="member_reset_title_unnamed">Is this really the same person?</string>
+    <string name="member_reset_body_unnamed">This person reset their password, so Pingolin can\'t tell on its own that it\'s still them. If you\'re sure, let them back into %1$s.</string>
+    <string name="member_reset_check_unnamed">If you\'re not sure, check with them another way first. Their number: %1$s</string>
 </resources>

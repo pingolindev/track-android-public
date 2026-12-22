@@ -16,6 +16,8 @@
  * along with Pingolin Track. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -92,13 +94,11 @@ android {
         // tools/i18n-missing.py lists what is owed. ExtraTranslation stays fatal: a translation whose English
         // was deleted would resolve in that language only.
         warning += "MissingTranslation"
+        // Every text a layout shows is a resource (NoHardCodedEnglishTest checks the code too): a literal is an error.
+        error += "HardcodedText"
     }
-    // A language ships only when it is complete, including the text in Kotlin code and layouts, so the
-    // app packages English alone; removing this filter ships all eight languages. `-Ptrack.allLocales`
-    // builds a translated APK for checking the translations.
-    androidResources {
-        if (!project.hasProperty("track.allLocales")) localeFilters += "en"
-    }
+    // Track speaks eight languages: English and values-de/-es/-fr/-ja/-ko/-pt/-b+zh+Hans. Which of them a
+    // build packages is set per environment below (androidComponents, LANGUAGES_PROD and LANGUAGES_DEV).
     namespace = "com.pingolin.track"
     compileSdk = 36
 
@@ -193,6 +193,11 @@ android {
             // Note / admin sessions that don't share location.
             buildConfigField("String", "ACCOUNT_BASE_URL", "\"https://account.pingolindev.com/\"")
             buildConfigField("String", "ENVIRONMENT", "\"DEV\"")
+            // The store age checks' scenarios (StoreAgeScenario): an adb install gets no answer from
+            // Google Play, so a dev build can be told what the store says. Never in a prod build.
+            buildConfigField("boolean", "STORE_AGE_SCENARIOS", "true")
+            // Whether a connection is in Vermont, yes or no (VermontStatus).
+            buildConfigField("String", "REGION_BASE_URL", "\"https://region.pingolindev.com/\"")
         }
         create("prod") {
             dimension = "environment"
@@ -224,6 +229,8 @@ android {
             // rationale.
             buildConfigField("String", "ACCOUNT_BASE_URL", "\"https://account.pingolin.com/\"")
             buildConfigField("String", "ENVIRONMENT", "\"PROD\"")
+            buildConfigField("boolean", "STORE_AGE_SCENARIOS", "false")
+            buildConfigField("String", "REGION_BASE_URL", "\"https://region.pingolin.com/\"")
             // No certificate-pinning flag exists: see the note in
             // di/AppModule.kt (Cloudflare Universal SSL rotates the issuing CA).
         }
@@ -309,6 +316,15 @@ android {
     }
 }
 
+// Unit tests run on the build host's JVM, where conscrypt-android (Android's build of the
+// library) cannot load. They get conscrypt-openjdk-uber instead, which has the same classes
+// under the same names: with both on a classpath, which one a class came from would be chance.
+configurations.configureEach {
+    if (name.endsWith("UnitTestRuntimeClasspath") || name.endsWith("UnitTestCompileClasspath")) {
+        exclude(group = "org.conscrypt", module = "conscrypt-android")
+    }
+}
+
 dependencies {
     // Pingolin Track SDK
     implementation(project(":library"))
@@ -391,6 +407,10 @@ dependencies {
     // the libre classpath with nothing using it.
     "gmsImplementation"("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
+    // Play Age Signals: the age range of the phone's Google account, asked only where a state's law makes
+    // sharing it mandatory (store age checks, StoreAgeCheck). On libre, nothing asks (NoStoreAgeSignals).
+    "gmsImplementation"("com.google.android.play:age-signals:0.0.6")
+
     // MapLibre Maps SDK (open-source, no API key required).
     // Do not drop below 11.5.0, see the 16KB note on targetSdk.
     implementation("org.maplibre.gl:android-sdk:11.11.0")
@@ -400,6 +420,12 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
     implementation("com.squareup.okhttp3:okhttp:5.4.0")
     implementation("com.squareup.okhttp3:logging-interceptor:5.4.0")
+    // TLS with the post-quantum hybrid key exchange (util/PostQuantumTls.kt).
+    // The platform's TLS offers no such group on any
+    // Android version, so the app's OkHttp clients take their handshakes from this library
+    // and name X25519MLKEM768 first; certificate trust stays the platform's. A provider of
+    // its own, never installed as the process default. Keep it current: it carries BoringSSL.
+    implementation("org.conscrypt:conscrypt-android:2.10.0")
 
     // Gson
     implementation("com.google.code.gson:gson:2.13.2")
@@ -475,6 +501,11 @@ dependencies {
     // unchanged.
     testImplementation("com.squareup.okhttp3:mockwebserver:5.4.0")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // The same TLS library as the app's conscrypt-android, in its desktop build, so
+    // PostQuantumTlsTest runs real handshakes on the build host. Robolectric brings an older
+    // one; the unit tests' classpaths leave conscrypt-android out (below), since both define
+    // the same classes.
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.10.0")
     testImplementation("androidx.test:core:1.6.1")
     // WorkManagerTestInitHelper, on the JVM side too: whether a periodic
     // worker is armed at all is a scheduling fact a Robolectric test can
@@ -541,6 +572,8 @@ tasks.register("generateThirdPartyLicenses") {
     // tools/generate-native-licenses.py from mobile-sdk's Cargo.lock and
     // committed, because a Gradle build has no business shelling out to cargo.
     val nativeFile = layout.projectDirectory.file("licenses/native-rust-licenses.json").asFile
+    // Media the APK carries that is not a code dependency (Track's own sounds, CC0).
+    val mediaFile = layout.projectDirectory.file("licenses/bundled-media.json").asFile
     val markdownOut = rootProject.layout.projectDirectory.file("THIRD_PARTY_LICENSES.md").asFile
     val htmlOut = layout.projectDirectory.file("src/main/assets/open_source_licenses.html").asFile
     val appLabel = "Pingolin Track for Android"
@@ -548,6 +581,7 @@ tasks.register("generateThirdPartyLicenses") {
     inputs.file(jsonReport)
     inputs.file(supplementFile)
     inputs.file(nativeFile)
+    inputs.file(mediaFile)
     outputs.file(markdownOut)
     outputs.file(htmlOut)
 
@@ -581,6 +615,9 @@ tasks.register("generateThirdPartyLicenses") {
         @Suppress("UNCHECKED_CAST")
         val nativeComponents = (native["components"] as? List<Map<String, Any?>>).orEmpty()
 
+        @Suppress("UNCHECKED_CAST")
+        val media = ((slurper.parse(mediaFile) as Map<String, Any?>)["media"] as? List<Map<String, Any?>>).orEmpty()
+
         if (nativeComponents.isEmpty()) {
             throw GradleException(
                 "${nativeFile.path} lists no components. The Rust crates linked into " +
@@ -601,6 +638,7 @@ tasks.register("generateThirdPartyLicenses") {
             return when {
                 n.equals("Apache-2.0", true) ||
                     n.equals("Apache 2.0", true) ||
+                    n.equals("Apache 2", true) ||
                     n.equals("Apache License, Version 2.0", true) ||
                     n.equals("The Apache License, Version 2.0", true) ||
                     n.equals("The Apache Software License, Version 2.0", true) ->
@@ -900,6 +938,17 @@ tasks.register("generateThirdPartyLicenses") {
                     }
                     appendLine()
                 }
+
+                if (media.isNotEmpty()) {
+                    appendLine("## Bundled sounds")
+                    appendLine()
+                    media.forEach { item ->
+                        appendLine("- **${item["title"]}** (${item["files"]})")
+                        appendLine("  ${item["license"]} <${item["license_url"]}>")
+                        item["note"]?.toString()?.let { appendLine("  _${it}_") }
+                    }
+                    appendLine()
+                }
             }
         )
 
@@ -1059,6 +1108,20 @@ tasks.register("generateThirdPartyLicenses") {
                     }
                     appendLine("</ul>")
                 }
+                if (media.isNotEmpty()) {
+                    appendLine("<h2>Bundled sounds</h2>")
+                    appendLine("<ul>")
+                    media.forEach { item ->
+                        appendLine(
+                            "<li><strong>${esc(item["title"].toString())}</strong> " +
+                                "<span class=\"coord\">${esc(item["files"].toString())}</span>"
+                        )
+                        appendLine("<br>${esc(item["license"].toString())}: ${link(item["license_url"].toString())}")
+                        item["note"]?.toString()?.let { appendLine("<br><span class=\"muted\">${esc(it)}</span>") }
+                        appendLine("</li>")
+                    }
+                    appendLine("</ul>")
+                }
                 appendLine("</body></html>")
             }
         )
@@ -1106,3 +1169,92 @@ if (!libreOnlyInvocation) {
             it.name.contains("Libre")
     }.configureEach { enabled = false }
 }
+
+// Languages. A PROD build packages English and the languages whose
+// translation has been checked in full: every correction applied
+// or declined, and every string added since that check read as
+// well. A language joins here and in LocaleCoverageTest's approved
+// list in a commit of its own. DEV builds package all eight.
+val LANGUAGES_PROD = listOf("en", "ko", "es", "b+zh+Hans", "de", "ja", "fr", "pt")
+val LANGUAGES_DEV = listOf("en", "fr", "de", "es", "ja", "ko", "pt", "b+zh+Hans")
+androidComponents {
+    onVariants { variant ->
+        val prod = variant.productFlavors.contains("environment" to "prod")
+        variant.androidResources.localeFilters.set(if (prod) LANGUAGES_PROD else LANGUAGES_DEV)
+    }
+}
+
+// Nothing ships in a language with text nobody has checked in that language yet. A PROD build fails while
+// a language in LANGUAGES_PROD has a string that hasn't been checked as it is now: the pair of its English
+// and its translation, so a change to either reopens it (src/test/resources/i18n/reviewed-hashes.json:
+// SHA-256 over "<name>\n<English raw>\n<translation raw>", a plural item's name "<name>#<quantity>", a
+// quantity English lacks paired with its "other", first 16 hex digits). tools/reviewed-strings.py adds a
+// language's pairs once they have been checked, and lists what is pending. DEV builds don't run the check.
+abstract class CheckReviewedStrings : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val res: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val reviewed: RegularFileProperty
+
+    @get:Input
+    abstract val languages: ListProperty<String>
+
+    @get:OutputFile
+    abstract val stamp: RegularFileProperty
+
+    private fun digest(name: String, english: String, raw: String): String =
+        MessageDigest.getInstance("SHA-256").digest("$name\n$english\n$raw".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(16)
+
+    /** The English a translated key pairs with: its own, else (a quantity English lacks) its plural's "other". */
+    private fun englishFor(key: String, english: Map<String, String>): String =
+        english[key] ?: if ('#' in key) english[key.substringBefore('#') + "#other"].orEmpty() else ""
+
+    private fun texts(folder: File): Map<String, String> {
+        val out = mutableMapOf<String, String>()
+        val files = folder.listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") }.orEmpty()
+        for (text in files.sortedBy { it.name }.map { it.readText() }) {
+            Regex("""<string name="([^"]+)"([^>]*)>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(text)
+                .filter { "translatable=\"false\"" !in it.groupValues[2] }
+                .forEach { out[it.groupValues[1]] = it.groupValues[3] }
+            Regex("""<plurals name="([^"]+)"[^>]*>(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL).findAll(text).forEach { p ->
+                Regex("""<item quantity="([^"]+)">(.*?)</item>""", RegexOption.DOT_MATCHES_ALL).findAll(p.groupValues[2])
+                    .forEach { out["${p.groupValues[1]}#${it.groupValues[1]}"] = it.groupValues[2] }
+            }
+        }
+        return out
+    }
+
+    @TaskAction
+    fun check() {
+        @Suppress("UNCHECKED_CAST")
+        val sets = (groovy.json.JsonSlurper().parse(reviewed.get().asFile) as Map<String, Any?>)["languages"] as Map<String, List<String>>
+        val english = texts(res.get().asFile.resolve("values"))
+        val problems = languages.get().filter { it != "en" }.mapNotNull { q ->
+            val lang = if (q == "b+zh+Hans") "zh" else q
+            val known = sets[lang].orEmpty().toSet()
+            val pending = texts(res.get().asFile.resolve("values-$q"))
+                .filter { (k, raw) -> digest(k, englishFor(k, english), raw) !in known }.keys.sorted()
+            if (pending.isEmpty()) null else "$lang: ${pending.size} not checked: ${pending.joinToString(", ")}"
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "A PROD build packages strings that haven't been checked. Add them with tools/reviewed-strings.py " +
+                    "once they have been, or take the language out of LANGUAGES_PROD:\n" +
+                    problems.joinToString("\n"),
+            )
+        }
+        stamp.get().asFile.writeText("every PROD language's strings are reviewed\n")
+    }
+}
+
+val checkReviewedStrings = tasks.register<CheckReviewedStrings>("checkReviewedStrings") {
+    res.set(layout.projectDirectory.dir("src/main/res"))
+    reviewed.set(layout.projectDirectory.file("src/test/resources/i18n/reviewed-hashes.json"))
+    languages.set(LANGUAGES_PROD)
+    stamp.set(layout.buildDirectory.file("reviewed-strings/checked"))
+}
+tasks.matching { it.name.startsWith("preProd") && it.name.endsWith("Build") }.configureEach { dependsOn(checkReviewedStrings) }

@@ -18,6 +18,8 @@
 
 package com.pingolin.track.ui.notifications
 
+import android.content.Context
+import android.content.res.Resources
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -32,8 +34,8 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
- * Relative day label ("Today" / "Yesterday" / "N days ago" / …) for a
- * notification timestamp, computed against local calendar days.
+ * How many days back a notification timestamp is, counted in local calendar
+ * days.
  *
  * Not a UTC day bucket: its boundary is UTC midnight, i.e.
  * mid-afternoon/evening for users west of UTC, so an event from earlier the
@@ -43,24 +45,34 @@ import java.time.temporal.ChronoUnit
  * [zone] and [now] are parameters (not read straight from the system) so the
  * timezone behaviour is deterministically unit-testable.
  */
-internal fun notificationRelativeLabel(
+internal fun notificationDaysAgo(
     epochMillis: Long,
     zone: ZoneId = ZoneId.systemDefault(),
     now: Instant = Instant.now()
-): String {
+): Int {
     val then = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
     val today = now.atZone(zone).toLocalDate()
-    val daysAgo = ChronoUnit.DAYS.between(then, today).toInt()
-    return when {
-        // <= 0 also covers a timestamp slightly in the future (server/device
-        // clock skew); show "Today" rather than a negative count.
-        daysAgo <= 0 -> "Today"
-        daysAgo == 1 -> "Yesterday"
-        daysAgo < 7 -> "$daysAgo days ago"
-        daysAgo < 30 -> "${daysAgo / 7} week${if (daysAgo / 7 == 1) "" else "s"} ago"
-        else -> "${daysAgo / 30} month${if (daysAgo / 30 == 1) "" else "s"} ago"
-    }
+    return ChronoUnit.DAYS.between(then, today).toInt()
 }
+
+/** The day label for [daysAgo] local days back: "Today", "Yesterday", "3 days ago", "2 weeks ago", "2 months ago". */
+internal fun relativeDayLabel(resources: Resources, daysAgo: Int): String = when {
+    // <= 0 also covers a timestamp slightly in the future (server/device
+    // clock skew): show "Today" rather than a negative count.
+    daysAgo <= 0 -> resources.getString(R.string.notifications_today)
+    daysAgo == 1 -> resources.getString(R.string.notifications_yesterday)
+    daysAgo < 7 -> resources.getQuantityString(R.plurals.notifications_days_ago, daysAgo, daysAgo)
+    daysAgo < 30 -> (daysAgo / 7).let { resources.getQuantityString(R.plurals.notifications_weeks_ago, it, it) }
+    else -> (daysAgo / 30).let { resources.getQuantityString(R.plurals.notifications_months_ago, it, it) }
+}
+
+/** Relative day label ("Today" / "Yesterday" / "N days ago" / …) for a notification timestamp ([notificationDaysAgo]). */
+internal fun notificationRelativeLabel(
+    context: Context,
+    epochMillis: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    now: Instant = Instant.now()
+): String = relativeDayLabel(context.resources, notificationDaysAgo(epochMillis, zone, now))
 
 /**
  * Day label plus the clock time: "Today, 7:25 PM".
@@ -75,15 +87,20 @@ internal fun notificationRelativeLabel(
  * notification landed.
  *
  * [formatTime] is injected so the caller can pass Android's
- * DateFormat.getTimeFormat(context), which honours the device's 24-hour
- * setting, while tests stay deterministic and JVM-only.
+ * DateFormat.getTimeFormat(context), which honours the
+ * device's 24-hour setting, while tests stay deterministic.
  */
 internal fun notificationTimestampLabel(
+    context: Context,
     epochMillis: Long,
     formatTime: (Long) -> String,
     zone: ZoneId = ZoneId.systemDefault(),
     now: Instant = Instant.now()
-): String = "${notificationRelativeLabel(epochMillis, zone, now)}, ${formatTime(epochMillis)}"
+): String = context.getString(
+    R.string.notifications_day_and_time,
+    notificationRelativeLabel(context, epochMillis, zone, now),
+    formatTime(epochMillis),
+)
 
 class NotificationsAdapter(
     private val onNotificationClick: (NotificationEntity) -> Unit
@@ -122,7 +139,7 @@ class NotificationsAdapter(
             val timeFormat = android.text.format.DateFormat.getTimeFormat(itemView.context)
             tvTime.text = notification.createdAt
                 ?.let { millis ->
-                    notificationTimestampLabel(millis, { timeFormat.format(java.util.Date(it)) })
+                    notificationTimestampLabel(itemView.context, millis, { timeFormat.format(java.util.Date(it)) })
                 }
                 ?: formatDayBucket(notification.createdDayBucket)
 
@@ -134,15 +151,7 @@ class NotificationsAdapter(
         /** Legacy fallback: relative label from the UTC day bucket. */
         private fun formatDayBucket(dayBucket: Int): String {
             val currentDayBucket = (System.currentTimeMillis() / 86400000L).toInt()
-            val daysAgo = currentDayBucket - dayBucket
-
-            return when {
-                daysAgo <= 0 -> "Today"
-                daysAgo == 1 -> "Yesterday"
-                daysAgo < 7 -> "$daysAgo days ago"
-                daysAgo < 30 -> "${daysAgo / 7} week${if (daysAgo / 7 == 1) "" else "s"} ago"
-                else -> "${daysAgo / 30} month${if (daysAgo / 30 == 1) "" else "s"} ago"
-            }
+            return relativeDayLabel(itemView.resources, currentDayBucket - dayBucket)
         }
     }
 

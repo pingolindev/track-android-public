@@ -319,6 +319,44 @@ class SessionManagerTest {
     }
 
     @Test
+    fun `a store hold stops sharing, a change awaiting a parent as the younger-age screen does`() {
+        val dir = java.nio.file.Files.createTempDirectory("store-hold").toFile()
+        try {
+            val marks = com.pingolin.track.domain.storeage.StoreAgeMarks { dir }
+            sessionManager.storeAgeMarks = { marks }
+            val me = "0a0a0000-0000-4000-8000-0000000000a1"
+            sessionManager.saveUser(me, "e@e", "D", "pk")
+            sessionManager.saveTokens("access-xyz", "refresh-abc", expiresIn = 3600)
+            sessionManager.setTrackingEnabled(true)
+            assertTrue(sessionManager.shouldBeTracking())
+
+            // A significant change awaiting a parent: held, so nothing is shared, restarted at boot or woken.
+            marks.holdChange("privacy-1.1")
+            assertTrue(sessionManager.isStoreHeld())
+            assertTrue(sessionManager.isHeldBack())
+            assertFalse("nothing is tracked for it", sessionManager.shouldBeTracking())
+
+            // Another account signing in on this phone meets the same hold (the Google account's consent).
+            sessionManager.saveUser("0b0b0000-0000-4000-8000-0000000000b2", "f@f", "E", "pk")
+            assertTrue(sessionManager.isHeldBack())
+
+            // Play's approval reached the change: sharing may go on.
+            marks.releaseChange()
+            assertFalse(sessionManager.isStoreHeld())
+            assertTrue(sessionManager.shouldBeTracking())
+
+            // The younger-age screen holds only the account it names.
+            marks.holdYounger(me)
+            assertFalse("another account", sessionManager.isHeldBack())
+            sessionManager.saveUser(me, "e@e", "D", "pk")
+            assertTrue(sessionManager.isHeldBack())
+            assertFalse(sessionManager.shouldBeTracking())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `an account waiting for an admin's approval goes with its session`() {
         assertFalse("nothing kept is no waiting", sessionManager.isRegistrationPending())
         sessionManager.keepRegistrationReview(pending = true, rejected = false)
@@ -822,5 +860,26 @@ class SessionManagerTest {
         assertNull(sessionManager.takePauseTrackingMovedNote())
         sessionManager.markPauseTrackingMovedNote(hadCircles = false)
         assertEquals(false, sessionManager.takePauseTrackingMovedNote())
+    }
+
+    /**
+     * Battery Saver's longest step is 30 minutes. A saved
+     * "1 hour" reads as 30, and is saved back once, so every reader of the step agrees.
+     */
+    @Test
+    fun `a saved one-hour battery saver step moves to thirty minutes`() {
+        for (kept in listOf(5, 15, 30)) {
+            sessionManager.setBatterySaverInterval(kept)
+            assertEquals(kept, sessionManager.getBatterySaverInterval())
+        }
+        sessionManager.setBatterySaverInterval(60)
+        assertEquals(30, sessionManager.getBatterySaverInterval())
+        assertEquals("saved back", 30, fakePrefs.data["battery_saver_interval"])
+        assertEquals(30, sessionManager.getBatterySaverInterval())
+    }
+
+    @Test
+    fun `the battery saver step defaults to fifteen minutes`() {
+        assertEquals(15, sessionManager.getBatterySaverInterval())
     }
 }

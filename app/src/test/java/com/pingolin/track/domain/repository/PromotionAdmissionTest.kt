@@ -18,10 +18,12 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.domain.repository.MembershipStatements.Kind
 import com.pingolin.track.domain.repository.TrustHarness.Companion.sharing
 import com.pingolin.track.domain.repository.TrustHarness.Companion.signing
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.KeyAccessApprovals.Origin
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
@@ -115,7 +117,7 @@ class PromotionAdmissionTest {
 
         assertNull(h.repository.promotionQuestion("c-1", "erin"))
         assertEquals(
-            CircleRepository.PROMOTION_NOT_DONE,
+            EnglishWords.get(R.string.circle_repo_promotion_not_done),
             h.repository.updateMemberRole("c-1", "erin", "admin", sharing("erin") to signing("erin")).exceptionOrNull()?.message,
         )
         coVerify(exactly = 0) { h.tracksApi.storeMembershipStatement(any(), "erin", any()) }

@@ -22,6 +22,7 @@ import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.CurrentKeyGate
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.every
@@ -51,7 +52,7 @@ class PendingChangeTriggersTest {
             every { getActiveVersion("c-1") } answers { held }
             every { isBehind("c-1") } returns false
         }
-        val gate = CurrentKeyGate(circleDao, crypto, mockk(relaxed = true), mockk(relaxed = true))
+        val gate = CurrentKeyGate(circleDao, crypto, mockk(relaxed = true), mockk(relaxed = true), EnglishWords)
         val scheduler = mockk<PendingChangeScheduler>(relaxed = true)
         val triggers = PendingChangeTriggers(gate, scheduler, mockk<SessionManager> { every { isLoggedIn() } returns true })
         val scope = TestScope(StandardTestDispatcher(testScheduler))
@@ -78,7 +79,7 @@ class PendingChangeTriggersTest {
             every { getActiveVersion("c-1") } returns 4
             every { isBehind("c-1") } answers { recordsBehind }
         }
-        val gate = CurrentKeyGate(circleDao, crypto, mockk(relaxed = true), mockk(relaxed = true))
+        val gate = CurrentKeyGate(circleDao, crypto, mockk(relaxed = true), mockk(relaxed = true), EnglishWords)
         val scheduler = mockk<PendingChangeScheduler>(relaxed = true)
         val triggers = PendingChangeTriggers(gate, scheduler, mockk<SessionManager> { every { isLoggedIn() } returns true })
         val scope = TestScope(StandardTestDispatcher(testScheduler))

@@ -1,0 +1,555 @@
+{
+  "format": 1,
+  "moment": "2026-12-13T09:14:05.120Z",
+  "moment_ms": 1797153245120,
+  "readers": [
+    {
+      "name": "no history_shown_from: every point shows",
+      "member": {},
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797149645120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245119,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245121,
+          "shown": true
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": true
+        },
+        {
+          "t_ms": null,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "null: every point shows",
+      "member": {
+        "history_shown_from": null
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797149645120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245119,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245121,
+          "shown": true
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": true
+        },
+        {
+          "t_ms": null,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "the server's form: before it hidden, at and after it shown",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797149645120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245119,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245121,
+          "shown": true
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "no readable sealed time while there is a value: hidden",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120Z"
+      },
+      "points": [
+        {
+          "t_ms": null,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "whole seconds",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797153244999,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245000,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "one fraction digit is tenths",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.1Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797153245099,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245100,
+          "shown": true
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "two fraction digits are hundredths",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.12Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797153245119,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "+00:00 is Z",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120+00:00"
+      },
+      "points": [
+        {
+          "t_ms": 1797153245119,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "an offset east of UTC",
+      "member": {
+        "history_shown_from": "2026-12-13T10:14:05.120+01:00"
+      },
+      "points": [
+        {
+          "t_ms": 1797153245119,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "an offset west of UTC, across midnight",
+      "member": {
+        "history_shown_from": "2026-12-13T01:14:05.120-08:00"
+      },
+      "points": [
+        {
+          "t_ms": 1797153245119,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "a leap day",
+      "member": {
+        "history_shown_from": "2028-02-29T00:00:00.000Z"
+      },
+      "points": [
+        {
+          "t_ms": 1835395199999,
+          "shown": false
+        },
+        {
+          "t_ms": 1835395200000,
+          "shown": true
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13 09:14:05.120Z'",
+      "member": {
+        "history_shown_from": "2026-12-13 09:14:05.120Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:14:05.120'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:14:05.120456Z'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120456Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:14Z'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-13-01T09:14:05.120Z'",
+      "member": {
+        "history_shown_from": "2026-13-01T09:14:05.120Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-02-29T09:14:05.120Z'",
+      "member": {
+        "history_shown_from": "2026-02-29T09:14:05.120Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T24:00:00.000Z'",
+      "member": {
+        "history_shown_from": "2026-12-13T24:00:00.000Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:60:05.120Z'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:60:05.120Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:14:60.000Z'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:60.000Z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:14:05.120+24:00'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120+24:00"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13T09:14:05.120+0100'",
+      "member": {
+        "history_shown_from": "2026-12-13T09:14:05.120+0100"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: '2026-12-13t09:14:05.120z'",
+      "member": {
+        "history_shown_from": "2026-12-13t09:14:05.120z"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: ''",
+      "member": {
+        "history_shown_from": ""
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not an instant, every point hidden: 'yesterday'",
+      "member": {
+        "history_shown_from": "yesterday"
+      },
+      "points": [
+        {
+          "t_ms": 1797066845120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797153245120,
+          "shown": false
+        },
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    },
+    {
+      "name": "not a string: every point hidden",
+      "member": {
+        "history_shown_from": 1765617245120
+      },
+      "points": [
+        {
+          "t_ms": 1797239645120,
+          "shown": false
+        }
+      ]
+    }
+  ],
+  "server": [
+    {
+      "stored": "2026-12-13T09:14:05.119001Z",
+      "wire": "2026-12-13T09:14:05.120Z"
+    },
+    {
+      "stored": "2026-12-13T09:14:05.120000Z",
+      "wire": "2026-12-13T09:14:05.120Z"
+    },
+    {
+      "stored": "2026-12-13T09:14:05.000000Z",
+      "wire": "2026-12-13T09:14:05.000Z"
+    },
+    {
+      "stored": "2026-12-13T09:14:05.999999Z",
+      "wire": "2026-12-13T09:14:06.000Z"
+    },
+    {
+      "stored": "2026-12-31T23:59:59.999500Z",
+      "wire": "2027-01-01T00:00:00.000Z"
+    }
+  ]
+}

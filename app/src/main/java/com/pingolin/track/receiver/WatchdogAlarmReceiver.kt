@@ -136,7 +136,7 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
             nowMs = System.currentTimeMillis(),
             // The poll the service is really using, not just the send interval: a
             // STILL phone below 20 % battery polls every 20 minutes and a battery
-            // saver one up to hourly. See TrackingHealth.watchdogPollIntervalMs.
+            // saver one every 30 minutes at most. See TrackingHealth.watchdogPollIntervalMs.
             pollIntervalMs = TrackingHealth.watchdogPollIntervalMs(
                 userIntervalMs = sessionManager.getTrackingIntervalMs(),
                 livePollIntervalMs = LocationTrackingService.publishedPollIntervalMs,

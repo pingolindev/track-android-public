@@ -22,6 +22,7 @@ import android.content.Context
 import android.view.LayoutInflater
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.pingolin.track.R
 import com.pingolin.track.databinding.DialogCreateCircleBinding
 
 /**
@@ -39,11 +40,11 @@ object CreateCircleSheet {
     fun show(context: Context, onCreate: (name: String, answered: (agreed: Boolean) -> Unit) -> Unit): AlertDialog {
         val binding = DialogCreateCircleBinding.inflate(LayoutInflater.from(context))
         val dialog = MaterialAlertDialogBuilder(context)
-            .setTitle("Create Circle")
+            .setTitle(R.string.circles_create_title)
             .setView(binding.root)
             // No listener here: the builder's would dismiss on every press.
-            .setPositiveButton("Create", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(R.string.circles_create_confirm, null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
         val create = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         // One notice at a time: a second press while it is up would stack another, and

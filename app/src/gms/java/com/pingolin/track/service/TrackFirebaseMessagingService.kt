@@ -18,9 +18,7 @@
 
 package com.pingolin.track.service
 
-import android.content.Intent
 import android.util.Log
-import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.pingolin.track.data.remote.api.TrackApi
@@ -65,6 +63,10 @@ class TrackFirebaseMessagingService : FirebaseMessagingService() {
      */
     @Inject
     lateinit var tickleFetcher: NotificationTickleFetcher
+
+    /** A minor's phone says whether it is in Vermont with every registration. */
+    @Inject
+    lateinit var vermontStatus: com.pingolin.track.domain.vermont.VermontStatus
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -266,10 +268,10 @@ class TrackFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
         try {
-            val intent = Intent(applicationContext, LocationTrackingService::class.java)
-                .apply { action = LocationTrackingService.ACTION_START }
-            ContextCompat.startForegroundService(applicationContext, intent)
-            Log.i(TAG, "wake_location: started LocationTrackingService")
+            // A running service checks in now; a dead one starts again where location is
+            // allowed all the time (PushSignals.wake).
+            val outcome = PushSignals.wake(applicationContext, "FCM")
+            Log.i(TAG, "wake_location: $outcome")
         } catch (e: Exception) {
             // ForegroundServiceStartNotAllowedException, SecurityException
             // (missing FG service permission grant), etc. Nothing more we
@@ -293,16 +295,19 @@ class TrackFirebaseMessagingService : FirebaseMessagingService() {
 
             Log.d(TAG, "Syncing FCM push token with backend for device: $deviceId")
 
+            val vermont = vermontStatus.forRegistration()
             val response = tracksApi.updateDevicePushToken(
                 deviceId = deviceId,
                 request = UpdatePushTokenRequest(
                     pushToken = token,
                     pushType = SessionManager.PUSH_TYPE_FCM,
-                    pushEndpoint = null
+                    pushEndpoint = null,
+                    vermont = vermont,
                 )
             )
 
             if (response.isSuccessful && response.body()?.success == true) {
+                vermontStatus.registered(vermont)
                 sessionManager.setPushTokenSynced(true)
                 Log.d(TAG, "FCM push token synced successfully")
             } else {

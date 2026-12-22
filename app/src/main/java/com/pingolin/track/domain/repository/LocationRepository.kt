@@ -19,6 +19,7 @@
 package com.pingolin.track.domain.repository
 
 import android.os.Looper
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.LocationDao
 import com.pingolin.track.data.local.dao.PendingLocationDao
@@ -35,6 +36,7 @@ import com.pingolin.track.location.LocationUpdateListener
 import com.pingolin.track.location.LocationUpdateRequest
 import com.pingolin.track.util.QueueMonitor
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.hasKeyInUse
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
@@ -215,9 +217,13 @@ class LocationRepository @Inject constructor(
     // How wide a bubble each circle got when: a point goes no finer than the one in force when it was
     // taken. Fed by every privacy row CircleRepository stores, as the pauses are.
     private val approximateIntervals: com.pingolin.track.util.ApproximateIntervals,
+    /** What Send now says when a send can't go, and a gone circle's name when it has none, in the phone's language. */
+    private val words: Words,
     /** The account's privacy zones: a circle is sent a zone's centre while this phone is in it. */
     private val privacyZones: com.pingolin.track.domain.privacyzones.PrivacyZoneLock =
         com.pingolin.track.domain.privacyzones.PrivacyZoneLock.NONE,
+    /** Whether a minor's phone is in Vermont: told with the registration, and looked at again with each upload. */
+    private val vermontStatus: dagger.Lazy<com.pingolin.track.domain.vermont.VermontStatus>? = null,
 ) {
     /**
      * The (circle, member, fix time) of each of [rows] whose fix is already held with alerts on its
@@ -385,6 +391,25 @@ class LocationRepository @Inject constructor(
         /** Whether a refusal at [nowElapsedMs] may re-register, the last one at [lastElapsedMs] (null: never). */
         internal fun rejectionReregistrationDue(nowElapsedMs: Long, lastElapsedMs: Long?): Boolean =
             lastElapsedMs == null || nowElapsedMs - lastElapsedMs >= REJECTION_REREGISTRATION_COOLDOWN_MS
+
+        /**
+         * A circle the server refused as gone is checked against the circle list at most this often,
+         * and the whole list prunes local circles at most this often too.
+         */
+        internal const val GONE_CIRCLE_CHECK_SPACING_MS = 30L * 60_000L
+
+        /** Whether a gone-circle check at [nowElapsedMs] is due, the last one at [lastElapsedMs] (null: never). */
+        internal fun goneCircleCheckDue(nowElapsedMs: Long, lastElapsedMs: Long?): Boolean =
+            lastElapsedMs == null || nowElapsedMs - lastElapsedMs >= GONE_CIRCLE_CHECK_SPACING_MS
+
+        /**
+         * Whether a refusal reads as "this account has no such circle": a 404 or 403, or the server's
+         * words for it. Only ever a reason to ask the circle list, never to delete on its own.
+         */
+        internal fun refusalLooksLikeGoneCircle(code: Int?, error: String?): Boolean =
+            code == 404 || code == 403 ||
+                error?.contains("Circle not found", ignoreCase = true) == true ||
+                error?.contains("not a member", ignoreCase = true) == true
 
         /** How long the fresh fix after a privacy zone change may take before it is left to the next send. */
         const val FRESH_FIX_TIMEOUT_MS = 30_000L
@@ -606,7 +631,19 @@ class LocationRepository @Inject constructor(
      * publishing the same way.
      */
     private fun publishSelfPosition(location: android.location.Location, isHistoryReplay: Boolean) {
-        SelfPosition.from(location, isHistoryReplay)?.let { _selfLocation.value = it }
+        SelfPosition.from(location, isHistoryReplay)?.let {
+            _selfLocation.value = it
+            lookForVermont()
+        }
+    }
+
+    /**
+     * With each upload of a live position, where a minor's phone is: the newest
+     * fix against the boundary, the network at most every 30 minutes. Nothing while a look is running.
+     */
+    private fun lookForVermont() {
+        if (!sessionManager.isMinor()) return
+        vermontStatus?.get()?.let { status -> queueScope.launch { status.check(wait = false) } }
     }
 
     fun observeLatestLocationsByCircle(circleId: String): Flow<List<LocationEntity>> =
@@ -637,15 +674,17 @@ class LocationRepository @Inject constructor(
     suspend fun purgeHiddenHistory(circleId: String, roster: List<com.pingolin.track.data.local.entity.CircleMemberEntity>): Int {
         if (circleId == SELF_CIRCLE_ID || circleId == SELF_CIRCLE_UUID) return 0
         val me = sessionManager.getUserId()
+        // A minor who hasn't shared their location with this account leaves nothing
+        // here at all: no position, last known or past, kept from before their choice.
         val hiding = roster.filter {
-            com.pingolin.track.ui.circles.MemberSharing.historyOff(it) &&
+            (com.pingolin.track.ui.circles.MemberSharing.historyOff(it) || it.locationHiddenFromYou) &&
                 it.userId != me && !com.pingolin.track.util.AccountIds.same(it.userId, me)
         }
         if (hiding.isEmpty()) return 0
         val stored = locationDao.userIdsIn(circleId)
         var gone = 0
         for (member in hiding) {
-            val bothOff = member.locationSharing == com.pingolin.track.ui.circles.MemberSharing.OFF
+            val bothOff = member.locationSharing == com.pingolin.track.ui.circles.MemberSharing.OFF || member.locationHiddenFromYou
             for (spelling in stored.filter { com.pingolin.track.util.AccountIds.same(it, member.userId) || it == member.userId }) {
                 gone += if (bothOff) locationDao.deleteMember(circleId, spelling) else locationDao.deleteAllButNewest(circleId, spelling)
             }
@@ -910,14 +949,28 @@ class LocationRepository @Inject constructor(
     internal var wallNow: () -> Long = System::currentTimeMillis
 
     /**
-     * Post-quantum writers: whether a published personal copy carries the SDK's seal of it to
-     * the account's own X-Wing key. Dev builds only, as the circle writers
-     * (CircleRepository.pqSealWritersEnabled).
+     * Post-quantum writers: whether a published personal copy
+     * carries the SDK's seal of it to the account's own X-Wing key. On in every build, as the
+     * circle writers (CircleRepository.pqSealWritersEnabled); tests swap in a stand-in.
      */
-    internal var pqSealWritersEnabled: () -> Boolean = { com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV" }
+    internal var pqSealWritersEnabled: () -> Boolean = { true }
 
     /** Seals alone: the personal copy may go as the seal alone, where seals are written. */
     internal var pqSealAloneWritersEnabled: () -> Boolean = { pqSealWritersEnabled() }
+
+    /**
+     * The writers' rule for post-quantum-only accounts: whether this account is
+     * held to pairs by its own post-quantum-only statement, kept on this device. Its personal copy
+     * is then a seal signed by both halves, alone, or it is not written. "Cannot say" holds: it
+     * never writes a classical copy. Tests swap in a stand-in.
+     */
+    internal var ownHeldToPairs: (String) -> Boolean = { userId ->
+        userId.isNotBlank() && runCatching { cryptoManager.ownPqOnly(userId) != uniffi.pingolin_mobile.PqOnlyKept.NONE }.getOrDefault(true)
+    }
+
+    /** The personal copy of an account held to pairs as it may go: a whole seal with its ML-DSA half and no classical wrap. */
+    private fun com.pingolin.track.data.remote.dto.StoreSelfKeyRequest.goesFromHeldAccount(): Boolean =
+        encryptedSelfKey == null && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty() && !pqWrapSignatureMldsa.isNullOrEmpty()
 
     /** The personal copy as the seal alone when [alone] and the seal is whole; else as built. */
     private fun com.pingolin.track.data.remote.dto.StoreSelfKeyRequest.sealAloneIf(alone: Boolean) =
@@ -1142,16 +1195,17 @@ class LocationRepository @Inject constructor(
         // as sent whatever the guards say about keeping it.
         newestOwnFix.offer(location)
         newestOwnFix.noteSent(location)
+        lookForVermont()
         return try {
             val userId = sessionManager.getUserId()
             if (userId == null) {
                 Log.e(TAG, "sendLocation failed: No user ID")
-                return Result.failure(Exception("No user"))
+                return Result.failure(Exception(words.get(R.string.auth_not_signed_in)))
             }
 
             if (!ensureDeviceRegistered()) {
                 Log.e(TAG, "sendLocation failed: Device registration failed")
-                return Result.failure(Exception("Device registration failed"))
+                return Result.failure(Exception(words.get(R.string.location_repo_device_registration_failed)))
             }
 
             val deviceId = sessionManager.getDeviceId()
@@ -1186,7 +1240,7 @@ class LocationRepository @Inject constructor(
             // (possibly exact) fix to a circle whose privacy is unknown.
             if (!circleRepository.get().ensurePrivacyPrimed(circleId)) {
                 Log.w(TAG, "sendLocation: privacy posture unknown for $circleId — deferring realtime send (fail closed)")
-                return Result.failure(Exception("Privacy posture unknown; deferring realtime send"))
+                return Result.failure(Exception(words.get(R.string.location_repo_privacy_not_checked)))
             }
 
             // Per-circle privacy gate (parity with the automated service/worker
@@ -1207,11 +1261,11 @@ class LocationRepository @Inject constructor(
                     privacySettingDao.get(circleId)
                 } catch (e: Exception) {
                     Log.w(TAG, "sendLocation: privacy read failed for $circleId: ${e.message} — deferring (fail closed)")
-                    return Result.failure(Exception("Privacy posture unknown; deferring realtime send"))
+                    return Result.failure(Exception(words.get(R.string.location_repo_privacy_not_checked)))
                 }
                 if (privacy == null) {
                     Log.w(TAG, "sendLocation: privacy row missing for $circleId after priming — deferring (fail closed)")
-                    return Result.failure(Exception("Privacy posture unknown; deferring realtime send"))
+                    return Result.failure(Exception(words.get(R.string.location_repo_privacy_not_checked)))
                 }
                 // Mode AND deadline (see [isSharingPausedAt]). A pause with no
                 // deadline is the server's "until I resume"; reading only the
@@ -1229,7 +1283,10 @@ class LocationRepository @Inject constructor(
                         Log.d(TAG, "sendLocation: skipping $circleId — taken during a pause there")
                         return Result.success(SendOutcome.PAUSED)
                     }
-                    PauseGate.HOLD -> return Result.failure(Exception("A late point the pause record can't place yet; not sent"))
+                    PauseGate.HOLD -> {
+                        Log.d(TAG, "sendLocation: $circleId — a late point the pause record can't place yet; not sent")
+                        return Result.failure(Exception(words.get(R.string.location_repo_pause_not_placed)))
+                    }
                     PauseGate.SEND -> Unit
                 }
                 // The battery switch AND "Allow alerts on me".
@@ -1506,6 +1563,9 @@ class LocationRepository @Inject constructor(
          */
         historyOnly: Boolean = false,
     ): Result<Unit> {
+        // A store age check holds this account (its screen is up in place of the app): nothing is sent, whatever
+        // asked for it (a push's member_joined send among them). The service and its workers are stopped already.
+        if (sessionManager.isStoreHeld()) return Result.failure(IllegalStateException("Held by a store age check"))
         // Resolved once, here, so the payload, the SDK envelope, the local row and
         // the "last shared" event can never disagree about which time this is.
         val sendTimestamp = sendTimestampFor(livenessOnly, location.time, System.currentTimeMillis())
@@ -1520,7 +1580,7 @@ class LocationRepository @Inject constructor(
             val userId = sessionManager.getUserId()
             if (userId == null) {
                 Log.e(TAG, "sendEnvelopeLocation failed: No user ID")
-                return Result.failure(Exception("No user"))
+                return Result.failure(IllegalStateException("No user"))
             }
 
             // Publish our own position for the map's self marker. Driven from the
@@ -1531,7 +1591,7 @@ class LocationRepository @Inject constructor(
 
             if (!ensureDeviceRegistered()) {
                 Log.e(TAG, "sendEnvelopeLocation failed: Device registration failed")
-                return Result.failure(Exception("Device registration failed"))
+                return Result.failure(IllegalStateException("Device registration failed"))
             }
 
             val deviceId = sessionManager.getDeviceId()
@@ -1553,7 +1613,7 @@ class LocationRepository @Inject constructor(
             val zonedTargetIds = circleTargetIds - sosTargetIds
             val zonesKnown = zonedTargetIds.isEmpty() || zones.known() || zones.sync()
             if (!zonesKnown) {
-                if (historyOnly) return Result.failure(Exception("Privacy zones not known yet; kept for later"))
+                if (historyOnly) return Result.failure(IllegalStateException("Privacy zones not known yet; kept for later"))
                 if (!livenessOnly && !isHistoryReplay) for (c in zonedTargetIds) queueForCircle(c, location, batteryLevel)
                 Log.d(TAG, "sendEnvelope: ${zonedTargetIds.size} circle(s) kept until this phone has the privacy zones")
             }
@@ -1930,12 +1990,12 @@ class LocationRepository @Inject constructor(
 
                 Log.d(TAG, "Envelope $logKind stored locally for $localCircleId")
             }
-            if (historyUndelivered) return Result.failure(Exception("Kept location not sent; kept for later"))
+            if (historyUndelivered) return Result.failure(IllegalStateException("Kept location not sent; kept for later"))
             // Attempted every target and landed none: report it, so the caller does not
             // advance its "last successful send" clock on a check-in that went nowhere.
             if (livenessOnly && livenessAttempted && !livenessDelivered) {
                 Log.w(TAG, "Liveness check-in reached no target (stream unavailable)")
-                return Result.failure(Exception("Liveness check-in not delivered"))
+                return Result.failure(IllegalStateException("Liveness check-in not delivered"))
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -1981,6 +2041,12 @@ class LocationRepository @Inject constructor(
                         Log.e(TAG, "Device re-registration failed")
                     }
                 }
+            }
+
+            // A location sent to a circle the server no longer has (deleted, or this account
+            // removed from it). The refusal names no circle: compare them all with the list.
+            if (refusalLooksLikeGoneCircle(null, error)) {
+                queueScope.launch { pruneGoneCircles() }
             }
         }
 
@@ -2453,6 +2519,7 @@ class LocationRepository @Inject constructor(
             // this key so the server records it with the bytes. The sdk makes all
             // three from the key held under the creation's temp id.
             val publishable = cryptoManager.publishablePersonalKey(creationData.tempCircleId, selfUserId)
+            val held = ownHeldToPairs(selfUserId)
 
             val request = com.pingolin.track.data.remote.dto.StoreSelfKeyRequest(
                 encryptedSelfKey = com.pingolin.track.data.remote.dto.EncryptedBlobRequest(
@@ -2468,7 +2535,11 @@ class LocationRepository @Inject constructor(
                 pqWrapSignatureMldsa = publishable.pqWrapSignatureMldsaHex.takeIf {
                     pqSealWritersEnabled() && !publishable.pqWrapHex.isNullOrEmpty() && !publishable.pqWrapSignatureHex.isNullOrEmpty()
                 },
-            ).let { it.sealAloneIf(!it.pqWrap.isNullOrEmpty() && accountReadsSealAlone()) }
+            ).let { it.sealAloneIf(!it.pqWrap.isNullOrEmpty() && (held || accountReadsSealAlone())) }
+            if (held && !request.goesFromHeldAccount()) {
+                Log.i(TAG, "No personal copy published: only a seal may go for this account and none could be made")
+                return false
+            }
             if (rotateForSealsAlone && request.encryptedSelfKey != null) {
                 Log.i(TAG, "No seal for the new personal key here; the published copy is kept")
                 return false
@@ -2739,13 +2810,24 @@ class LocationRepository @Inject constructor(
     }
 
     /**
-     * A wake from the server (`republish_requested`: another phone of this account can't use
-     * the published copy): run the check now rather than at the next hourly one. The
-     * holder's check decides whether anything is signed or published.
+     * A wake from the server: run the check now rather than at the next hourly one when
+     * `republish_requested` is set (another phone of this account can't use the published
+     * copy; the holder's check decides whether anything is signed or published), or when the
+     * record names a personal key this phone doesn't hold (another device
+     * replaced the key, as a reset does). Until it adopts that key, this
+     * phone seals under the old one, whose fixes no reader shows as current.
      */
     suspend fun onSilentWake() {
         val bundle = runCatching { tracksApi.getSelfKey(sealAlone = sealAloneParam()).body()?.data }.getOrNull() ?: return
-        if (bundle.republishRequested) verifySelfKeySlots(force = true)
+        if (bundle.republishRequested || recordNamesAnotherKey(bundle)) verifySelfKeySlots(force = true)
+    }
+
+    /** Whether the account's record names a personal key other than the one in use here. */
+    internal fun recordNamesAnotherKey(bundle: com.pingolin.track.data.remote.dto.CircleKeyBundleResponse): Boolean {
+        val recorded = bundle.userPseudonym?.takeIf { it.isNotEmpty() } ?: return false
+        val userId = sessionManager.getUserId()?.takeIf { it.isNotEmpty() } ?: return false
+        val held = runCatching { cryptoManager.deriveUserPseudonym(SELF_CIRCLE_ID, userId) }.getOrNull() ?: return false
+        return held != recorded
     }
 
     /**
@@ -3064,9 +3146,9 @@ class LocationRepository @Inject constructor(
             // under exactly this key. The sdk refuses a key taken on trust: one this
             // device never had from its own account is never published from here.
             val publishable = cryptoManager.publishablePersonalKey(keyId, selfUserId)
+            val held = ownHeldToPairs(selfUserId)
 
-            val response = tracksApi.storeSelfKey(
-                com.pingolin.track.data.remote.dto.StoreSelfKeyRequest(
+            val republished = com.pingolin.track.data.remote.dto.StoreSelfKeyRequest(
                     encryptedSelfKey = com.pingolin.track.data.remote.dto.EncryptedBlobRequest(
                         nonce = publishable.encryptedKey.nonce,
                         ciphertext = publishable.encryptedKey.ciphertext
@@ -3088,15 +3170,20 @@ class LocationRepository @Inject constructor(
                     pqWrapSignatureMldsa = publishable.pqWrapSignatureMldsaHex.takeIf {
                         pqSealWritersEnabled() && !publishable.pqWrapHex.isNullOrEmpty() && !publishable.pqWrapSignatureHex.isNullOrEmpty()
                     },
-                ).let { it.sealAloneIf(!it.pqWrap.isNullOrEmpty() && accountReadsSealAlone()) }
-            )
+                ).let { it.sealAloneIf(!it.pqWrap.isNullOrEmpty() && (held || accountReadsSealAlone())) }
+            if (held && !republished.goesFromHeldAccount()) {
+                // Only a seal may go for this account and none could be made: nothing is published.
+                Log.w(TAG, "republishSelfKey: only a seal may go for this account and none could be made")
+                return@withContext Result.failure(IllegalStateException("Couldn't repair your other devices just now."))
+            }
+            val response = tracksApi.storeSelfKey(republished)
 
             if (response.isSuccessful && response.body()?.success == true) {
                 Log.i(TAG, "Personal key re-published to server from this device")
                 Result.success(Unit)
             } else {
                 Log.w(TAG, "republishSelfKey: server refused: ${response.body()?.error ?: "HTTP " + response.code()}")
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't repair your other devices just now.")))
+                Result.failure(IllegalStateException("republishSelfKey refused: HTTP ${response.code()}"))
             }
         } catch (e: Exception) {
             Log.e(TAG, "republishSelfKey failed", e)
@@ -3231,13 +3318,16 @@ class LocationRepository @Inject constructor(
             val pushType = sessionManager.getPushType()
             val pushEndpoint = sessionManager.getPushEndpoint()
 
+            // A minor's phone says whether it is in Vermont with every registration.
+            val vermont = vermontStatus?.get()?.forRegistration()
             val request = CreateDeviceRequest(
                 deviceId = deviceId,
                 encryptedDeviceName = encryptedName,
                 encryptedDeviceType = encryptedType,
                 pushToken = pushToken,
                 pushType = pushType,
-                pushEndpoint = pushEndpoint
+                pushEndpoint = pushEndpoint,
+                vermont = vermont,
             )
 
             if (BuildConfig.DEBUG) {
@@ -3246,6 +3336,7 @@ class LocationRepository @Inject constructor(
             val response = tracksApi.createDevice(request)
 
             if (response.isSuccessful && response.body()?.success == true) {
+                vermontStatus?.get()?.registered(vermont)
                 val returnedDevice = response.body()?.data
                 if (returnedDevice != null) {
                     // Server should use the device_id we provided (idempotent registration)
@@ -3332,13 +3423,13 @@ class LocationRepository @Inject constructor(
             val userId = sessionManager.getUserId()
             if (userId == null) {
                 Log.e(TAG, "sendSelfTrackingLocation failed: No user ID")
-                return Result.failure(Exception("No user"))
+                return Result.failure(Exception(words.get(R.string.auth_not_signed_in)))
             }
 
             // Ensure device is registered (also ensures personal key exists)
             if (!ensureDeviceRegistered()) {
                 Log.e(TAG, "sendSelfTrackingLocation failed: Device registration failed")
-                return Result.failure(Exception("Device registration failed"))
+                return Result.failure(Exception(words.get(R.string.location_repo_device_registration_failed)))
             }
 
             val deviceId = sessionManager.getDeviceId()
@@ -3779,7 +3870,7 @@ class LocationRepository @Inject constructor(
                             (if (stillAMember == true) "still contains it" else "could not be checked") +
                             " — treating as transient, keeping local state"
                     )
-                    return Result.failure(Exception("Locations unavailable for $circleId"))
+                    return Result.failure(IllegalStateException("Locations unavailable for $circleId"))
                 }
                 // Announce the removal once, on the transition.
                 //
@@ -3800,7 +3891,7 @@ class LocationRepository @Inject constructor(
                     circleDao.deleteById(circleId)
                     uxEventBus.emit(
                         com.pingolin.track.util.UxEvent.CircleGone(
-                            circleName = existing.name ?: "Unknown circle"
+                            circleName = existing.name ?: words.get(R.string.location_repo_unknown_circle)
                         )
                     )
                 } else {
@@ -3961,7 +4052,7 @@ class LocationRepository @Inject constructor(
                 Result.success(fetchResult)
             } else {
                 Log.w(TAG, "refreshLatestLocations: API returned unsuccessful response for $circleId")
-                Result.failure(Exception("Failed to fetch locations"))
+                Result.failure(IllegalStateException("Failed to fetch locations"))
             }
         } catch (e: Exception) {
             // The poll-failure path behind the map's "Couldn't reach server, showing
@@ -3980,7 +4071,7 @@ class LocationRepository @Inject constructor(
     }
 
     /** Exception thrown when a circle no longer exists on the server */
-    class CircleNotFoundException(val circleId: String) : Exception("Circle not found: $circleId")
+    class CircleNotFoundException(val circleId: String) : Exception("Circle not found: $circleId"), com.pingolin.track.util.ForLogsOnly
 
     /**
      * This device holds no key for the circle, so there is nothing to fetch or
@@ -3994,7 +4085,8 @@ class LocationRepository @Inject constructor(
      * rejoin, not to go find signal.
      */
     class CircleKeyUnavailableException(val circleId: String) :
-        Exception("Awaiting sync for circle settings from another member. Locations will be queued until synced.")
+        Exception("Awaiting sync for circle settings from another member. Locations will be queued until synced."),
+        com.pingolin.track.util.ForLogsOnly
 
     // ===== Locations for a circle this device cannot share with yet =====
 
@@ -4263,8 +4355,18 @@ class LocationRepository @Inject constructor(
                     }
                 }
 
+                // A minor's history shows from the moment they turned it on: the server holds back what it
+                // received before it, and a point of theirs sealed before it, received after, stops here. Neither
+                // drawn, nor kept, nor judged. The moment comes with the member list as last stored.
+                val shownFrom = if (circleId == SELF_CIRCLE_ID) emptyMap() else circleRepository.get().storedMembers(circleId)
+                    .mapNotNull { member -> member.historyShownFrom?.let { member.userId to it } }.toMap()
+                fun shownHere(location: LocationEntity): Boolean = shownFrom.isEmpty() || com.pingolin.track.domain.history.HistoryShownFrom.shown(
+                    shownFrom.entries.firstOrNull { (id, _) -> id == location.userId || com.pingolin.track.util.AccountIds.same(id, location.userId) }?.value,
+                    location.timestamp,
+                )
                 val locations = results.filterIsInstance<DecryptionResult.Success>()
                     .map { it.location }
+                    .filter { shownHere(it) }
                 val keyMissing = results.filterIsInstance<DecryptionResult.KeyMissing>().size
                 val failures = results.filterIsInstance<DecryptionResult.DecryptionFailed>().size
                 // A key (or key version) this device lacks: ask the next
@@ -4280,7 +4382,7 @@ class LocationRepository @Inject constructor(
                 val forAlerts = locationResponses.zip(results).mapNotNull { (dto, result) ->
                     // History (a row only an older key opened) is shown, and judged by
                     // nobody.
-                    (result as? DecryptionResult.Success)?.location?.takeUnless { dto.historyOnly || !it.keyCurrent }
+                    (result as? DecryptionResult.Success)?.location?.takeUnless { dto.historyOnly || !it.keyCurrent || !shownHere(it) }
                 }
                 if (locations.isNotEmpty()) {
                     persistAndEvaluate(locations, forAlerts, fromServer = true)
@@ -4339,7 +4441,7 @@ class LocationRepository @Inject constructor(
                 ))
             } else {
                 Log.e(TAG, "Failed to fetch location history: ${response.body()?.error} (code: ${response.code()})")
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't load the history just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.location_repo_history_failed))))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception fetching location history", e)
@@ -4718,6 +4820,9 @@ class LocationRepository @Inject constructor(
                 Log.w(TAG, "Failed to publish session key for circle $circleId: ${response.body()?.error}")
                 // Invalidate the locally-created session key so encryption falls back to circle key
                 cryptoManager.invalidateSessionKeysForCircle(circleId)
+                // A circle deleted, or this account removed from it: ask the circle list. The status
+                // alone decides; the refusal's words are not read.
+                if (refusalLooksLikeGoneCircle(response.code(), null)) confirmCircleGone(circleId)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to ensure session key for circle $circleId: ${e.message}")
@@ -4727,6 +4832,49 @@ class LocationRepository @Inject constructor(
             } catch (invalidateEx: Exception) {
                 Log.w(TAG, "Failed to invalidate session key for circle $circleId: ${invalidateEx.message}")
             }
+        }
+    }
+
+    /** When each circle was last checked after a refusal ([confirmCircleGone]), in elapsed ms. */
+    private val goneCircleCheckedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** When local circles were last compared with the whole circle list ([pruneGoneCircles]). */
+    @Volatile private var lastGoneCirclePruneAt: Long? = null
+
+    /**
+     * The server refused [circleId] in a way that reads as gone. Ask the circle list given whole, the
+     * one place that knows, and forget the circle here when it confirms, so this phone stops
+     * publishing to it: a phone kept a deleted circle for as long as the app stayed in the
+     * background, and failed to publish to it every few minutes. At most once a half hour a circle;
+     * an answer that isn't definite keeps everything.
+     */
+    private suspend fun confirmCircleGone(circleId: String) {
+        val now = elapsedNow()
+        if (!goneCircleCheckDue(now, goneCircleCheckedAt[circleId])) return
+        goneCircleCheckedAt[circleId] = now
+        val stillAMember = runCatching { circleRepository.get().isStillAMember(circleId) }.getOrNull()
+        if (stillAMember == false) {
+            Log.i(TAG, "Forgetting circle $circleId: the circle list confirms it is gone")
+            runCatching { circleRepository.get().deleteLocalCircle(circleId) }
+                .onFailure { Log.w(TAG, "Could not forget circle $circleId: ${it.message}") }
+        }
+    }
+
+    /**
+     * A location refused as sent to a circle that isn't there names no circle. Compare the local
+     * circles with the circle list given whole, and forget each one it lacks once the list says
+     * so again ([confirmCircleGone]). The local rows are read before the list, so a circle joined
+     * meanwhile is never among them. At most once a half hour.
+     */
+    internal suspend fun pruneGoneCircles() {
+        val now = elapsedNow()
+        if (!goneCircleCheckDue(now, lastGoneCirclePruneAt)) return
+        lastGoneCirclePruneAt = now
+        val local = runCatching { circleDao.getAll() }.getOrNull() ?: return
+        val whole = runCatching { circleRepository.get().refreshCirclesWhole() }.getOrNull() ?: return
+        for (circle in local) {
+            if (circle.id in whole || circle.id == SELF_CIRCLE_ID || circle.id == SELF_CIRCLE_UUID) continue
+            confirmCircleGone(circle.id)
         }
     }
 
@@ -4755,6 +4903,8 @@ class LocationRepository @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) // resetReplayCache()
     fun wipeInMemory() {
         freshByUser.clear()
+        goneCircleCheckedAt.clear()
+        lastGoneCirclePruneAt = null
         _frozenLocations.value = emptyMap()
         frozenGrace.clear()
         lastAcceptedMemberTs.clear()

@@ -183,6 +183,7 @@ class AlertsCheckWorkerTest {
         val alertHandler = com.pingolin.track.util.AlertHandler(
             mockk(relaxed = true), h.repository, mockk(relaxed = true), h.sessionManager,
             mockk(relaxed = true), dagger.Lazy { mockk(relaxed = true) }, dagger.Lazy { mockk(relaxed = true) },
+            com.pingolin.track.testutil.EnglishWords,
         )
         val work = MemberJoinedWorker(
             mockk<Context>(relaxed = true),

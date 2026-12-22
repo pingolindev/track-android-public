@@ -111,6 +111,16 @@ internal fun CityResult.label(): String = townLabel(name, admin1, admin1Name, co
 internal fun SmartSearchScope.label(): String = townLabel(name, admin1, admin1Name, countryCode)
 
 /**
+ * A line about the area a search looks in: [town] with the town's label ("In Austin, TX"), or the whole sentence
+ * [nearby] for the map's own area ("In this area"), as languages don't all fit "this area" into one slot.
+ */
+internal fun android.content.Context.searchScopeLine(
+    scope: SmartSearchScope,
+    @androidx.annotation.StringRes town: Int,
+    @androidx.annotation.StringRes nearby: Int,
+): String = if (scope.nearby) getString(nearby) else getString(town, scope.label())
+
+/**
  * "Fairfax District, Los Angeles, CA 90036" (the parts below the street line).
  *
  * The user's own country is omitted: "USA" on every row of a domestic search is

@@ -23,6 +23,7 @@ import com.pingolin.track.data.local.dao.AlertRuleDao
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.domain.repository.AlertRuleRepository
 import com.pingolin.track.domain.repository.CurrentKeyGate
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.testutil.startOnIpv4Loopback
@@ -99,7 +100,7 @@ class RuleChannelsTest {
         }
         val gate = mockk<CurrentKeyGate> { coEvery { requireCurrentKey("c-1") } returns Unit }
         val session = mockk<SessionManager>(relaxed = true) { every { getUserId() } returns "me" }
-        val rules = AlertRuleRepository(api, mockk<AlertRuleDao>(relaxed = true), session, crypto, gate, pendingChangesIn(InMemoryPendingChangeDao()))
+        val rules = AlertRuleRepository(api, mockk<AlertRuleDao>(relaxed = true), session, crypto, gate, pendingChangesIn(InMemoryPendingChangeDao()), words = EnglishWords)
 
         // What AlertRulesViewModel.createLowBatteryAlert sends for every new rule.
         assertTrue(rules.createLowBatteryAlert("c-1", "sam", 15, notifyPush = true, notifyEmail = false).isSuccess)

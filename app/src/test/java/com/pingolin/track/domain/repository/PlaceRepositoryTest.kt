@@ -87,6 +87,7 @@ class PlaceRepositoryTest {
             // relaxed mock keeps that explicit rather than accidental.
             circleRepository = { circleRepositoryMock },
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 

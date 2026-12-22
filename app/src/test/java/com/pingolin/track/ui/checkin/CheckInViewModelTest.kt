@@ -250,7 +250,8 @@ class CheckInViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is CheckInUiState.Error)
-        assertEquals("Could not get current location", (state as CheckInUiState.Error).message)
+        assertNull((state as CheckInUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.check_in_location_unavailable, state.fallback)
     }
 
     @Test
@@ -348,7 +349,16 @@ class CheckInViewModelTest {
         every { sessionManager.getUserId() } returns "u-1"
         every { sessionManager.getDisplayName() } returns "Alice"
 
-        assertEquals("Alice", viewModel.getMemberName("u-1"))
+        assertEquals("Alice", viewModel.getMemberName("u-1") { "word $it" })
+    }
+
+    @Test
+    fun `getMemberName says the screen's own words where there is no name`() {
+        every { sessionManager.getUserId() } returns "u-1"
+        every { sessionManager.getDisplayName() } returns null
+
+        assertEquals("word ${com.pingolin.track.R.string.map_you}", viewModel.getMemberName("u-1") { "word $it" })
+        assertEquals("word ${com.pingolin.track.R.string.check_in_name_loading}", viewModel.getMemberName("u-2") { "word $it" })
     }
 
     @Test

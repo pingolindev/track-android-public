@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.flowOf
 fun quietPendingChanges(): PendingChanges = mockk(relaxed = true) {
     every { observe() } returns flowOf(emptyList())
     every { observeNotices() } returns flowOf(emptyList())
+    every { words } returns EnglishWords
 }
 
 /**
@@ -55,4 +56,5 @@ fun pendingChangesIn(
             com.pingolin.track.data.local.entity.CircleMemberEntity(arg(0), arg(1), "Sam", "member", joinedAt = 0)
         }
     },
+    EnglishWords,
 ).also { it.now = now }

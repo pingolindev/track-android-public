@@ -56,6 +56,16 @@ class ReceivedInvitesAdapter(
     /** Invitations this phone will join by itself once they are renewed. */
     private var waitingToJoin: Set<String> = emptySet()
 
+    /** A known minor: they choose who in the circle sees them, so the card doesn't say everyone will. */
+    private var knownMinor = false
+
+    fun setKnownMinor(minor: Boolean) {
+        if (minor == knownMinor) return
+        knownMinor = minor
+        @Suppress("NotifyDataSetChanged") // a handful of rows
+        notifyDataSetChanged()
+    }
+
     fun setWaitingToJoin(inviteIds: Set<String>) {
         if (inviteIds == waitingToJoin) return
         waitingToJoin = inviteIds
@@ -67,42 +77,55 @@ class ReceivedInvitesAdapter(
         private val binding: ItemReceivedInviteBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        private val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        private val dateFormat = SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdyyyy"),
+            Locale.getDefault(),
+        )
 
         fun bind(invite: ReceivedInviteResponse) {
             val inviterName = invite.inviterDisplayName
             val circleName = invite.circleName
+            val context = binding.root.context
 
             // Show invite with circle name and inviter name when available
             binding.tvCircleId.text = when {
                 !inviterName.isNullOrBlank() && !circleName.isNullOrBlank() ->
-                    "$inviterName invited you to join \"$circleName\""
+                    context.getString(
+                        R.string.invite_received_from_to,
+                        inviterName,
+                        circleNameIn(context, R.string.invite_received_from_to, 2, circleName),
+                    )
                 !circleName.isNullOrBlank() ->
-                    "Invitation to join \"$circleName\""
+                    context.getString(R.string.invite_received_to, circleNameIn(context, R.string.invite_received_to, 1, circleName))
                 !inviterName.isNullOrBlank() ->
-                    "$inviterName invited you to join a circle"
-                else -> "Circle invitation"
+                    context.getString(R.string.invite_received_from, inviterName)
+                else -> context.getString(R.string.invite_received_generic)
             }
 
-            // Show invite source context
+            // Show invite source context. An invitation sent to someone is an email one (the
+            // server makes no other kind); any other kind has no line here.
+            val byEmail = invite.inviteType == "email"
+            binding.tvInvitedBy.visibility = if (byEmail) android.view.View.VISIBLE else android.view.View.GONE
             binding.tvInvitedBy.text = when {
-                !inviterName.isNullOrBlank() -> "Via ${invite.inviteType} invite from $inviterName"
-                else -> "Via ${invite.inviteType} invite"
+                !byEmail -> null
+                !inviterName.isNullOrBlank() -> context.getString(R.string.invite_received_via_email_from, inviterName)
+                else -> context.getString(R.string.invite_received_via_email)
             }
 
             // Show expiration date, or, while it waits to be renewed, what is
             // happening: the app accepts it by itself once it has been.
             val expiresDate = Date(invite.expiresDayBucket.toLong() * 86400 * 1000L)
-            val context = binding.root.context
             val joiningByItself = invite.id in waitingToJoin
             binding.tvExpires.text = when {
                 // The person already said yes: this phone joins it by itself once it is renewed.
                 joiningByItself && !inviterName.isNullOrBlank() -> context.getString(R.string.invite_joining_when_confirmed, inviterName)
                 joiningByItself -> context.getString(R.string.invite_joining_when_confirmed_unknown)
-                !invite.renewalRequested -> "Expires ${dateFormat.format(expiresDate)}"
+                !invite.renewalRequested -> context.getString(R.string.invite_expires_on, dateFormat.format(expiresDate))
                 !inviterName.isNullOrBlank() -> context.getString(R.string.invite_renewing, inviterName)
                 else -> context.getString(R.string.invite_renewing_unknown)
             }
+            // What joining means: for a known minor, that they choose who sees them.
+            binding.tvJoinMeans.setText(if (knownMinor) R.string.invite_join_means_minor else R.string.invite_join_means)
             // Nothing to press while it joins by itself.
             binding.btnAccept.visibility = if (joiningByItself) android.view.View.GONE else android.view.View.VISIBLE
 

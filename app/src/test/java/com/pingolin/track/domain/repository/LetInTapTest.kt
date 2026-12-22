@@ -27,6 +27,7 @@ import com.pingolin.track.domain.pending.PendingInputs
 import com.pingolin.track.domain.pending.PendingLines
 import com.pingolin.track.domain.repository.TrustHarness.Companion.sharing
 import com.pingolin.track.domain.repository.TrustHarness.Companion.signing
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.util.KeyAccessApprovals.Origin
@@ -63,8 +64,9 @@ class LetInTapTest {
     private val executors = PendingExecutors(
         mockk(), mockk(), mockk(), mockk(), mockk(), { h.repository }, mockk(), mockk(), h.sessionManager,
         { mockk<AuthRepository> { every { signingKeyMissing() } returns false } },
+        EnglishWords,
     )
-    private val runner = PendingChangeRunner(dao, store, h.sessionManager, h.circleDao, h.repository, mockk(relaxed = true), executors)
+    private val runner = PendingChangeRunner(dao, store, h.sessionManager, h.circleDao, h.repository, mockk(relaxed = true), executors, EnglishWords)
 
     @After
     fun tearDown() = clearAllMocks()
@@ -154,7 +156,7 @@ class LetInTapTest {
 
         assertTrue(dao.changes.value.isEmpty())
         assertEquals(
-            PendingLines.notOwner(PendingInputs.letInSubject("Newcomer"), "Family"),
+            PendingLines.notOwner(EnglishWords, PendingInputs.letInSubject(EnglishWords, "Newcomer"), "Family"),
             dao.notices.value.single().line,
         )
         assertEquals("no choice", null, h.origins()["newcomer"])
@@ -226,7 +228,7 @@ class LetInTapTest {
         advanceUntilIdle()
 
         assertTrue("ended", dao.changes.value.isEmpty())
-        assertEquals(PendingLines.tooOld(PendingInputs.letInSubject("Newcomer")), dao.notices.value.single().line)
+        assertEquals(PendingLines.tooOld(EnglishWords, PendingInputs.letInSubject(EnglishWords, "Newcomer")), dao.notices.value.single().line)
         assertEquals("no choice left behind", null, h.origins()["newcomer"])
         assertFalse("nothing handed over", delivered.containsKey("newcomer"))
     }
@@ -240,7 +242,7 @@ class LetInTapTest {
 
         val tapped = h.repository.letIn(request)
 
-        assertEquals(PendingLines.tooMany("Family"), tapped.exceptionOrNull()?.message)
+        assertEquals(PendingLines.tooMany(EnglishWords, "Family"), tapped.exceptionOrNull()?.message)
         assertEquals("the question stays", listOf(request), h.repository.keyAccessRequests.value)
         assertEquals(PendingChanges.MAX_PER_CIRCLE, dao.changes.value.size)
     }

@@ -12,7 +12,7 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:title="Devices"
+        app:title="@string/devices_title"
         app:navigationContentDescription="@string/navigate_back"
         app:navigationIcon="@drawable/ic_back"
         app:menu="@menu/menu_devices" />
@@ -76,7 +76,7 @@
                 android:id="@+id/tvEmpty"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="No tracking devices yet"
+                android:text="@string/devices_empty"
                 android:textSize="16sp"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:gravity="center" />
@@ -85,7 +85,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Grant location permission and start tracking on a phone to see it here."
+                android:text="@string/devices_empty_hint"
                 android:textSize="13sp"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:alpha="0.7"
@@ -106,7 +106,7 @@
                 android:id="@+id/tvError"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Can't load your devices right now. Trying again…"
+                android:text="@string/devices_load_failed"
                 android:textSize="16sp"
                 android:textColor="?attr/colorError"
                 android:gravity="center" />
@@ -134,7 +134,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="12dp"
-            android:text="Only devices that share location appear here."
+            android:text="@string/devices_footer"
             android:textSize="12sp"
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>

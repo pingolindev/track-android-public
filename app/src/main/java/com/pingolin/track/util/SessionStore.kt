@@ -42,4 +42,4 @@ fun SessionManager.storeRefusal(): Exception? = try {
  * IOException, so its caller takes it as a lost connection, and one that never left, so an
  * SOS raise reads waiting, not "maybe sent", and a queued change waits.
  */
-class StoreRefusedIOException(cause: Throwable) : java.io.IOException("The session store can't be opened now", cause)
+class StoreRefusedIOException(cause: Throwable) : java.io.IOException("The session store can't be opened now", cause), ForLogsOnly

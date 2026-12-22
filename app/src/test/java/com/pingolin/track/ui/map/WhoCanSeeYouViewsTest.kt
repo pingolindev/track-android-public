@@ -80,11 +80,28 @@ class WhoCanSeeYouViewsTest {
         assertNull(onlyYou.icon)
     }
 
+    @Test
+    fun `a known minor whose notifications are off is told under the state, first in what is read out`() {
+        val off = MaterialButton(activity).also { WhoCanSeeYouPill.show(it, SignState.Sharing(2, null), notificationsOff = true) }
+        assertEquals("2 can see you\nNotifications off", off.text.toString())
+        assertEquals("Notifications off. 2 people can see your location. Show who.", off.contentDescription)
+        val on = MaterialButton(activity).also { WhoCanSeeYouPill.show(it, SignState.Sharing(2, null), notificationsOff = false) }
+        assertEquals("2 can see you", on.text.toString())
+
+        val family = SignCircle("family", "Family", listOf("m"), listOf("Mum"), paused = false,
+            approximateMiles = null, historyVisible = false, alertsAllowed = true)
+        val (shown, _) = sheet(Sign(SignState.Sharing(1, null), listOf(family), notificationsOff = true))
+        assertEquals(View.VISIBLE, shown.tvSignNotifications.visibility)
+        assertEquals("Notifications off", shown.tvSignNotifications.text.toString())
+        val (hidden, _) = sheet(Sign(SignState.Sharing(1, null), listOf(family)))
+        assertEquals(View.GONE, hidden.tvSignNotifications.visibility)
+    }
+
     private fun sheet(sign: Sign): Pair<SheetWhoCanSeeYouBinding, MutableList<String>> {
         val inflater = LayoutInflater.from(activity)
         val b = SheetWhoCanSeeYouBinding.inflate(inflater)
         val opened = mutableListOf<String>()
-        WhoCanSeeYouSheetContent.bind(b, sign, inflater) { opened += it }
+        WhoCanSeeYouSheetContent.bind(b, sign, inflater, useMiles = true) { opened += it }
         return b to opened
     }
 
@@ -130,5 +147,41 @@ class WhoCanSeeYouViewsTest {
         assertEquals(0, none.signCircles.childCount)
         assertEquals("You're in a privacy zone. Your circles see its center.",
             sheet(Sign(SignState.Sharing(1, ""), listOf(paused.copy(paused = false)))).first.tvSignZone.text.toString())
+    }
+
+    @Test
+    fun `sending only while Track runs keeps the count in the amber look, and the sheet says what happens and how to allow it`() {
+        val limited = pill(SignState.Limited(2, null))
+        assertEquals("2 can see you", limited.text.toString())
+        assertEquals("2 people can see your location while Track runs. Show who.", limited.contentDescription)
+        assertTrue("outlined amber", limited.strokeWidth > 0)
+        assertNotNull(limited.icon)
+        assertEquals("the amber of Not sending", pill(SignState.NotSending).backgroundTintList, limited.backgroundTintList)
+        assertEquals("1 person can see your location while Track runs. Show who.", pill(SignState.Limited(1, "Home")).contentDescription)
+
+        val family = SignCircle("family", "Family", listOf("m", "d"), listOf("Mum", "Dad"), paused = false,
+            approximateMiles = null, historyVisible = false, alertsAllowed = true)
+        val inflater = LayoutInflater.from(activity)
+        val b = SheetWhoCanSeeYouBinding.inflate(inflater)
+        var asked = 0
+        WhoCanSeeYouSheetContent.bind(b, Sign(SignState.Limited(2, "Home"), listOf(family)), inflater, useMiles = true, allowAllTheTime = { asked++ }) {}
+        assertEquals("2 people see where you are now.", b.tvSignSummary.text.toString())
+        assertEquals("You're in Home. Your circles see its center.", b.tvSignZone.text.toString())
+        assertEquals(View.VISIBLE, b.tvSignLimited.visibility)
+        assertEquals(
+            "If your phone stops Track, your circles see only your last location until you open it.",
+            b.tvSignLimited.text.toString(),
+        )
+        assertEquals(View.VISIBLE, b.btnSignAllowAllTheTime.visibility)
+        assertEquals("Allow all the time", b.btnSignAllowAllTheTime.text.toString())
+        b.btnSignAllowAllTheTime.performClick()
+        assertEquals(1, asked)
+
+        // Every other state hides both.
+        for (other in listOf(SignState.Sharing(2, null), SignState.Paused, SignState.NotSending, SignState.OnlyYou)) {
+            val (o, _) = sheet(Sign(other, listOf(family)))
+            assertEquals("$other", View.GONE, o.tvSignLimited.visibility)
+            assertEquals("$other", View.GONE, o.btnSignAllowAllTheTime.visibility)
+        }
     }
 }

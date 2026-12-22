@@ -20,6 +20,7 @@ package com.pingolin.track.util
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.*
@@ -43,6 +44,8 @@ class RootDetectorTest {
         context = mockk(relaxed = true)
         packageManager = mockk(relaxed = true)
         every { context.packageManager } returns packageManager
+        // The reasons are shown to the person, in the phone's language: here its English.
+        every { context.getString(any()) } answers { EnglishWords.get(firstArg<Int>()) }
     }
 
     @Test

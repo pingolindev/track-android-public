@@ -40,7 +40,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Expired"
+                    android:text="@string/destinations_status_expired"
                     android:textSize="11sp"
                     android:visibility="gone"
                     app:chipBackgroundColor="@color/error_container"
@@ -70,7 +70,7 @@
             android:id="@+id/btnRevoke"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Revoke"
+            android:text="@string/pending_invite_revoke"
             style="@style/Widget.Material3.Button.TextButton" />
 
     </LinearLayout>

@@ -200,8 +200,8 @@ class LateJoinerVectorTest {
         assertTrue(
             raise.contains(
                 "inviterName = LateJoiners.inviterName(q) { signer ->\n" +
-                    "                    names[signer]?.takeUnless { it.isBlank() || it == UNNAMED_MEMBER }\n" +
-                    "                        ?: circleMemberDao.anyDisplayName(signer)?.takeUnless { it == UNNAMED_MEMBER }\n" +
+                    "                    names[signer]?.takeUnless { it.isBlank() || it == unnamedMember }\n" +
+                    "                        ?: circleMemberDao.anyDisplayName(signer)?.takeUnless { it == unnamedMember }\n" +
                     "                },"
             )
         )

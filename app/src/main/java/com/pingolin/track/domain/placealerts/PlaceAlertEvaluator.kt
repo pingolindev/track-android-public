@@ -19,6 +19,7 @@
 package com.pingolin.track.domain.placealerts
 
 import android.util.Log
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleMemberDao
 import com.pingolin.track.data.local.dao.NotificationDao
 import com.pingolin.track.data.local.dao.PlaceAlertDao
@@ -36,6 +37,7 @@ import com.pingolin.track.data.local.entity.PlaceEntity
 import com.pingolin.track.domain.repository.PlaceRepository
 import com.pingolin.track.util.AlertHandler
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -83,7 +85,20 @@ class PlaceAlertEvaluator @Inject constructor(
     // Lazy: CircleRepository -> LocationRepository -> PlaceAlertEvaluator. Only to fetch an alert circle's
     // roster again when a member's name isn't here yet ([displayNameFor]).
     private val circleRepository: dagger.Lazy<com.pingolin.track.domain.repository.CircleRepository>,
+    private val words: Words,
+    /** For a visit's times in the phone's own 12- or 24-hour clock; none in plain JVM tests, which read 24-hour. */
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context? = null,
 ) {
+    /** A time as this phone shows one: its 12- or 24-hour setting, in the app's language. */
+    private fun clock(): ((Long) -> String)? = context?.let { c ->
+        val locale = com.pingolin.track.util.uiLocale(c)
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(
+            locale, if (android.text.format.DateFormat.is24HourFormat(c)) "Hm" else "hm",
+        )
+        val format = java.text.SimpleDateFormat(pattern, locale);
+        { millis -> format.format(java.util.Date(millis)) }
+    }
+
     companion object {
         private const val TAG = "PlaceAlertEvaluator"
 
@@ -383,7 +398,8 @@ class PlaceAlertEvaluator @Inject constructor(
             finalInside = reconciliation.state.isInside,
             now = now,
         )
-        val memberName = displayNameFor(userId, homeCircleOf(alerts, place))
+        val homeCircle = homeCircleOf(alerts, place)
+        val memberName = displayNameFor(userId, homeCircle)
 
         for (decision in decisions) {
             // Which of this place's alerts actually asked for this crossing?
@@ -408,6 +424,7 @@ class PlaceAlertEvaluator @Inject constructor(
                 decision = decision,
                 push = push,
                 now = now,
+                circleId = homeCircle,
             )
         }
     }
@@ -423,14 +440,19 @@ class PlaceAlertEvaluator @Inject constructor(
         decision: PlaceAlertRules.Decision,
         push: Boolean,
         now: Long,
+        /** The alert's circle, for the post's sound: the same circle and member as the server's push of it. */
+        circleId: String? = null,
     ) {
         val surfacing = decision.surfacing
+        val isSelf = userId == sessionManager.getUserId()
         val body = PlaceAlertRules.describe(
+            words = words,
             surfacing = surfacing,
             memberName = memberName,
             placeName = place.name,
             now = now,
-            isSelf = userId == sessionManager.getUserId(),
+            isSelf = isSelf,
+            clock = clock(),
         )
 
         val claimed = gate.withLock {
@@ -516,7 +538,7 @@ class PlaceAlertEvaluator @Inject constructor(
                     id = localRowId,
                     circleId = null,
                     notificationType = notificationTypeFor(surfacing),
-                    title = PlaceAlertRules.titleFor(surfacing),
+                    title = PlaceAlertRules.titleFor(words, surfacing),
                     body = body,
                     metadata = null,
                     isRead = false,
@@ -544,12 +566,17 @@ class PlaceAlertEvaluator @Inject constructor(
             notificationTypeFor(surfacing),
             mapOf(
                 "user_name" to memberName,
+                // The member is this account: its words say "You arrived at a place".
+                AlertHandler.KEY_MEMBER_IS_ME to isSelf.toString(),
                 "place_name" to place.name,
                 "place_id" to place.id,
+                // Its sound: the member who crossed and the alert's circle (AlertHandler.KEY_SOUND_PERSON).
+                AlertHandler.KEY_SOUND_PERSON to userId,
+                "circle_id" to (circleId ?: ""),
                 "body" to body,
                 // "Visit" for a collapsed pass-through, which is neither a plain
                 // arrival nor a plain departure.
-                "title" to PlaceAlertRules.titleFor(surfacing),
+                "title" to PlaceAlertRules.titleFor(words, surfacing),
                 // Stable per-crossing id, so a re-post replaces rather than stacks,
                 // except when this crossing replaces a server push already in the
                 // shade, in which case it borrows that push's id so Android replaces
@@ -779,8 +806,11 @@ class PlaceAlertEvaluator @Inject constructor(
      */
     data class ServerPushCopy(
         val memberName: String,
-        val placeName: String,
+        /** Never null here; null in AlertHandler's own unnamed copy, which says "a place". */
+        val placeName: String?,
         val transition: PlaceAlertRules.Transition?,
+        /** The member is this account: the words say "You arrived at Home". */
+        val memberIsMe: Boolean = false,
     )
 
     /**
@@ -820,6 +850,7 @@ class PlaceAlertEvaluator @Inject constructor(
             memberName = displayNameFor(userId, circleId = null),
             placeName = place.name,
             transition = deriveTransition(placeId, eventTypeHash),
+            memberIsMe = userId == sessionManager.getUserId(),
         )
     }
 
@@ -900,19 +931,20 @@ class PlaceAlertEvaluator @Inject constructor(
      * server push passes none, so it never waits on the network ([resolveServerPushCopy]).
      */
     private suspend fun displayNameFor(userId: String, circleId: String?): String {
-        if (userId == sessionManager.getUserId()) return "You"
+        if (userId == sessionManager.getUserId()) return words.get(R.string.notif_you)
         openedName(userId)?.let { return it }
+        val unnamed = words.get(R.string.notif_unnamed_member)
         val circle = circleId
             ?.takeUnless { it.isBlank() || com.pingolin.track.util.AccountIds.isPersonalSlot(it) }
             ?.let { com.pingolin.track.util.AccountIds.storeKey(it) }
-            ?: return "A member"
+            ?: return unnamed
         val now = System.currentTimeMillis()
         val last = rosterRefetchedAt[circle]
-        if (last != null && now - last in 0 until ROSTER_REFETCH_MIN_MS) return "A member"
+        if (last != null && now - last in 0 until ROSTER_REFETCH_MIN_MS) return unnamed
         rosterRefetchedAt[circle] = now
         runCatching { circleRepository.get().refreshRoster(circle) }
             .onFailure { Log.w(TAG, "Roster refetch for a name failed: ${it.javaClass.simpleName}") }
-        return openedName(userId) ?: "A member"
+        return openedName(userId) ?: unnamed
     }
 
     private suspend fun openedName(userId: String): String? =

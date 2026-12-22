@@ -53,7 +53,9 @@ class PushTokenSyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val tracksApi: TrackApi,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    /** A minor's phone says whether it is in Vermont with every registration. */
+    private val vermontStatus: com.pingolin.track.domain.vermont.VermontStatus,
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
@@ -130,16 +132,19 @@ class PushTokenSyncWorker @AssistedInject constructor(
         return try {
             Log.d(TAG, "Syncing push token for device: $deviceId, type: $pushType")
 
+            val vermont = vermontStatus.forRegistration()
             val response = tracksApi.updateDevicePushToken(
                 deviceId = deviceId,
                 request = UpdatePushTokenRequest(
                     pushToken = pushToken,
                     pushType = pushType,
-                    pushEndpoint = pushEndpoint
+                    pushEndpoint = pushEndpoint,
+                    vermont = vermont,
                 )
             )
 
             if (response.isSuccessful && response.body()?.success == true) {
+                vermontStatus.registered(vermont)
                 sessionManager.setPushTokenSynced(true)
                 Log.i(TAG, "Push token synced successfully")
                 Result.success()

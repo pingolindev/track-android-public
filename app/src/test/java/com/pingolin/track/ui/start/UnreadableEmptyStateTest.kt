@@ -121,7 +121,6 @@ class UnreadableEmptyStateTest {
             "notifications/NotificationsFragment.kt" to "UnreadableEmptyState.show(binding.emptyState, notifications.isEmpty())",
             "alerts/AlertsFragment.kt" to "UnreadableEmptyState.show(binding.emptyState, empty, binding.fabCreateRule)",
             "alerts/history/AlertEventsFragment.kt" to "UnreadableEmptyState.show(binding.emptyState, events.isEmpty())",
-            "alerts/inactivity/InactivityAlertsFragment.kt" to "UnreadableEmptyState.show(binding.emptyState, alerts.isEmpty(), binding.fabCreateAlert)",
             "checkin/CheckInFragment.kt" to "UnreadableEmptyState.show(binding.emptyState, empty)",
             "destinations/DestinationsFragment.kt" to "UnreadableEmptyState.show(binding.emptyState, empty, binding.fabCreateDestination)",
         )

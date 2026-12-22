@@ -145,6 +145,7 @@ class SosReceiverRulesTest {
             circleDao = circleDao,
             circleMemberDao = memberDao,
             positions = quietPositions(session),
+            words = com.pingolin.track.testutil.EnglishWords,
         ).also {
             it.now = { NOW }
             it.openOn = kotlinx.coroutines.Dispatchers.Unconfined
@@ -718,7 +719,7 @@ class SosReceiverRulesTest {
         )
         coEvery { api.getNotifications(any(), any(), any()) } returns
             Response.success(ApiResponse(success = true, data = NotificationsListResponse(notifications = listOf(row)), error = null))
-        assertTrue(NotificationTickleFetcher(session, alerts, api, mockk(), repo, crypto, mockk(), mockk()).fetchAndShowNotifications())
+        assertTrue(NotificationTickleFetcher(session, alerts, api, mockk(), repo, crypto, mockk(), mockk(), com.pingolin.track.testutil.EnglishWords).fetchAndShowNotifications())
     }
 
     @Test

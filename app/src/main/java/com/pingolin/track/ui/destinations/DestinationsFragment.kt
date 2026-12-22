@@ -47,6 +47,7 @@ import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.plainTextOrNull
 import com.pingolin.track.util.showDestructive
 import com.pingolin.track.ui.places.label
+import com.pingolin.track.ui.places.searchScopeLine
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,6 +73,9 @@ class DestinationsFragment : Fragment() {
      *  privacy-preserving, query never leaves the device). */
     @Inject
     lateinit var geocodingRepository: GeocodingRepository
+
+    @Inject
+    lateinit var reportSender: com.pingolin.track.ui.report.ReportSender
 
     /** Circle-effective premium signal: destinations are freemium (free: 1
      *  active destination at a time, premium: unlimited), so the create flow uses
@@ -113,6 +117,22 @@ class DestinationsFragment : Fragment() {
         observeViewModel()
     }
 
+    /** Report a destination somebody else set, with a copy of its name if the reporter agrees. */
+    private fun reportDestination(destination: com.pingolin.track.data.local.entity.DestinationEntity) {
+        com.pingolin.track.ui.report.ReportDialog.show(
+            requireContext(),
+            viewLifecycleOwner,
+            reportSender,
+            com.pingolin.track.ui.report.ReportSubject(
+                kind = com.pingolin.track.ui.report.ReportSubject.Kind.DESTINATION,
+                circleId = destination.circleId,
+                reportedUserId = null,
+                subjectId = destination.id,
+                copyText = destination.destName,
+            ),
+        )
+    }
+
     private fun setupRecyclerView() {
         adapter = DestinationAdapter(
             onDestinationClick = { /* Show details */ },
@@ -130,6 +150,7 @@ class DestinationsFragment : Fragment() {
                     ).show()
                 }
             },
+            onReportClick = { destination -> reportDestination(destination) },
             formatEtaDate = { dayBucket -> dateTimeFormatter.formatDayBucket(dayBucket) }
         )
 
@@ -364,7 +385,7 @@ class DestinationsFragment : Fragment() {
                         limit = 6,
                         onProgress = { scope ->
                             if (scope != null) {
-                                dialogBinding.tvSearchLoading.text = getString(R.string.places_search_loading, scope.label())
+                                dialogBinding.tvSearchLoading.text = requireContext().searchScopeLine(scope, R.string.places_search_loading, R.string.places_search_loading_this_area)
                                 dialogBinding.tvSearchLoading.visibility = View.VISIBLE
                             } else {
                                 dialogBinding.tvSearchLoading.visibility = View.GONE
@@ -374,7 +395,7 @@ class DestinationsFragment : Fragment() {
                     dialogBinding.tvSearchLoading.visibility = View.GONE
 
                     if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
-                        val scopeLabel = result.scopedTo?.let { scope -> getString(R.string.places_search_in, scope.label()) }
+                        val scopeLabel = result.scopedTo?.let { scope -> requireContext().searchScopeLine(scope, R.string.places_search_in, R.string.places_search_in_this_area) }
                         searchAdapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
                         dialogBinding.rvSearchResults.visibility = View.VISIBLE
                         dialogBinding.tvSearchEmpty.visibility = View.GONE
@@ -383,7 +404,7 @@ class DestinationsFragment : Fragment() {
                         dialogBinding.rvSearchResults.visibility = View.GONE
                         dialogBinding.tvSearchEmpty.text = result.scopedTo?.let { scope ->
                             // The dialog's own lines: no map here to pick a spot on.
-                            getString(R.string.destinations_search_no_match_in, scope.label())
+                            requireContext().searchScopeLine(scope, R.string.destinations_search_no_match_in, R.string.destinations_search_no_match_in_this_area)
                         } ?: getString(R.string.destinations_search_no_match)
                         dialogBinding.tvSearchEmpty.visibility = View.VISIBLE
                     }

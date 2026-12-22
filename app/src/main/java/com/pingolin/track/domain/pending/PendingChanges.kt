@@ -26,6 +26,7 @@ import com.pingolin.track.data.local.entity.DroppedNoticeEntity
 import com.pingolin.track.data.local.entity.PendingChangeEntity
 import com.google.gson.annotations.SerializedName
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -52,17 +53,20 @@ class QueuedForSync(
  * A run signed a statement whose id couldn't be saved: nothing was sent, and the change
  * waits (fail closed).
  */
-class StatementNotSaved : Exception("Couldn't keep this change on this phone just now.")
+class StatementNotSaved(message: String? = null) : Exception(message)
 
-/** A re-check couldn't read what it needed (the directory, a list): nothing was sent, it waits. */
-class CouldNotCheck : Exception("Couldn't check just now.")
+/**
+ * A re-check couldn't read what it needed (the directory, a list): nothing was sent, it waits.
+ * It has no words of its own: on a screen, the screen's line for what didn't happen is shown.
+ */
+class CouldNotCheck(message: String? = null) : Exception(message)
 
 /**
  * The member a change that signs would sign for was removed in the circle's refresh
  * records after its person decided. It ends with [PendingLines.memberLeft]'s line and
  * signs nothing.
  */
-class RemovedSinceDecided : Exception("Removed since the person decided.")
+class RemovedSinceDecided : Exception("Removed since the person decided."), com.pingolin.track.util.ForLogsOnly
 
 /**
  * A statement a run of a change that keeps statement ids signed: its id, when its request
@@ -121,6 +125,8 @@ class PendingChanges @Inject constructor(
     private val scheduler: PendingChangeScheduler,
     private val circleDao: CircleDao,
     private val circleMemberDao: CircleMemberDao,
+    /** The lines' words, in the phone's language: the lists of changes waiting read them here too. */
+    val words: Words,
 ) {
     /** The phone's clock; tests move it. */
     internal var now: () -> Long = { System.currentTimeMillis() }
@@ -155,13 +161,18 @@ class PendingChanges @Inject constructor(
      * action reports: [QueuedForSync] with its waiting line, or, at the caps,
      * [PendingLines.tooMany]'s line and nothing kept. [expiresAt] ends it sooner than the
      * kind's age limit (a renewal's invitation running out, a destination's arrival time).
-     * [seen] is what the run compares against.
+     * [seen] is what the run compares against. A new change takes [id] as its id, and so as
+     * the request id it goes out under, when one is given: an action already sent once under
+     * it, which may have reached the server ([maybeSent]: kept as such), is then the same
+     * request again. The same tap twice keeps the first change's.
      */
     suspend fun <T> queue(
         circleId: String,
         inputs: PendingInputs,
         seen: String? = null,
         expiresAt: Long? = null,
+        id: String? = null,
+        maybeSent: Boolean = false,
     ): Result<T> {
         val account = account()
             ?: return Result.failure(IllegalStateException("Not signed in"))
@@ -199,11 +210,11 @@ class PendingChanges @Inject constructor(
                 same.copy(inputs = merged, seen = seen ?: same.seen, expiresAt = restarted).also { dao.update(it) }
             } else {
                 if (dao.countInCircle(account, circleId) >= MAX_PER_CIRCLE || dao.countForAccount(account) >= MAX_PER_ACCOUNT) {
-                    return Result.failure(Exception(PendingLines.tooMany(inputs.circleName)))
+                    return Result.failure(Exception(PendingLines.tooMany(words, inputs.circleName)))
                 }
                 created = true
                 PendingChangeEntity(
-                    id = UUID.randomUUID().toString(),
+                    id = id ?: UUID.randomUUID().toString(),
                     account = account,
                     circleId = circleId,
                     kind = kind.name,
@@ -213,12 +224,13 @@ class PendingChanges @Inject constructor(
                     createdAt = at,
                     expiresAt = limit,
                     state = WAITING,
+                    lastOutcome = if (maybeSent) LOST_ANSWER else null,
                 ).also { dao.insert(it) }
             }
         }
         Log.i(TAG, "Kept ${kind.name} for $circleId until this phone catches up (${kept.id})")
         scheduler.kick()
-        return Result.failure(QueuedForSync(kept.id, PendingInputs.waitingLine(inputs), created))
+        return Result.failure(QueuedForSync(kept.id, PendingInputs.waitingLine(words, inputs), created))
     }
 
     /** The circle's name as this phone shows it, for the lines. */
@@ -286,7 +298,7 @@ class PendingChanges @Inject constructor(
                 }
                 else -> {
                     val notice = if (change.lastOutcome == LOST_ANSWER) {
-                        PendingInputs.read(change)?.let { notice(change, PendingLines.cancelledMaybeSent(PendingInputs.subject(it))) }
+                        PendingInputs.read(change)?.let { notice(change, PendingLines.cancelledMaybeSent(words, PendingInputs.subject(words, it))) }
                     } else null
                     dao.end(change.id, notice)
                     Cancelled.REMOVED

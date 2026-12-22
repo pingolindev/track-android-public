@@ -19,10 +19,12 @@
 package com.pingolin.track.service
 
 import android.util.Log
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ReceivedInviteResponse
 import com.pingolin.track.util.AlertHandler
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -53,6 +55,8 @@ class NotificationTickleFetcher @Inject constructor(
     private val notificationNames: com.pingolin.track.domain.repository.NotificationNames,
     /** Who answered my request before this one, from the alert's own list. */
     private val myAlertResponders: com.pingolin.track.domain.repository.MyAlertResponders,
+    /** "Someone": who closed an alert, when this device can't name them. */
+    private val words: Words,
 ) {
 
     companion object {
@@ -244,6 +248,11 @@ class NotificationTickleFetcher @Inject constructor(
                     // ("X arrived at Y") is added below only from what this device
                     // decrypts itself.
                     val alertData = alertDataFor(notif)
+                    // Whom it is about, for its sound: this app's own reading of the row, never a key the server
+                    // writes (KEY_SOUND_PERSON is not among SERVER_METADATA_KEYS).
+                    runCatching {
+                        notificationNames.soundPerson(notif.notificationType, notif.circleId, notif.metadata.orEmpty().mapValues { it.value.toString() })
+                    }.getOrNull()?.let { alertData[AlertHandler.KEY_SOUND_PERSON] = it }
 
                     // Prefer the sealed event time over the row's
                     // created_at.
@@ -461,7 +470,7 @@ class NotificationTickleFetcher @Inject constructor(
         }
         if (notif.notificationType == AlertHandler.TYPE_SOS_RESOLVED) {
             // Only who closed it, never whose request it was: AlertHandler.sosResolvedCopy.
-            if (names.closer) alertData[AlertHandler.KEY_CLOSER_NAME] = names.person ?: "Someone"
+            if (names.closer) alertData[AlertHandler.KEY_CLOSER_NAME] = names.person ?: words.get(R.string.notif_someone)
             return
         }
         names.person?.let { alertData["user_name"] = it }

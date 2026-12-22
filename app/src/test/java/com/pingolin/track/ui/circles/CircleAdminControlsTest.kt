@@ -74,7 +74,7 @@ class CircleAdminControlsTest {
     @Test
     fun `an owner may change a member's role and remove them, an admin only remove, a member neither`() {
         val security = activity.getString(R.string.member_security_details)
-        assertEquals(listOf(security, "Change Role", "Remove"), menuFor(owner, row("dana", "member")))
+        assertEquals(listOf(security, "Change role", "Remove"), menuFor(owner, row("dana", "member")))
         assertEquals(listOf(security, "Remove"), menuFor(admin, row("dana", "member")))
         assertEquals("an admin removes another admin, as the server allows", listOf(security, "Remove"), menuFor(admin, row("erin", "admin")))
         assertEquals(listOf(security), menuFor(member, row("dana", "member")))

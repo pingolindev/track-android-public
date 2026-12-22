@@ -197,6 +197,15 @@ class MotionDetectionManager @Inject constructor(
     private val stillness = StillnessWindow()
 
     @Volatile private var isStarted = false
+
+    // What [movedSince] answers from, in elapsed realtime ms (0 = never/none). In memory only: a new
+    // process watches from its own start, and a fix from before it gets "don't know".
+    /** When this process began watching the sensors; 0 while it isn't. */
+    @Volatile private var watchingSinceElapsed = 0L
+    /** Since when no motion is known: the watch's start, or the last commit to STILL. */
+    @Volatile private var quietSinceElapsed = 0L
+    /** Elapsed realtime, for [movedSince]; a test sets it. */
+    internal var elapsedNow: () -> Long = { android.os.SystemClock.elapsedRealtime() }
     /** Guards the two registration pairs; every register/unregister goes through it. */
     private val sensorLock = Any()
     private var accelerometerRegistered = false
@@ -279,6 +288,8 @@ class MotionDetectionManager @Inject constructor(
             return
         }
         isStarted = true
+        val watchStart = elapsedNow()
+        watchingSinceElapsed = watchStart
 
         // Restore last known state, exactly as the gms copy does, so the polling
         // profile is sane before the first sensor event lands.
@@ -291,6 +302,7 @@ class MotionDetectionManager @Inject constructor(
         // significant motion would wait forever for a trigger that only fires on
         // the way into motion; a device that has since been put down would never
         // reach STILL.
+        if (_motionState.value != MotionState.MOVING) quietSinceElapsed = watchStart
         if (_motionState.value == MotionState.MOVING) watchForStillness() else watchForMotion()
         Log.i(TAG, "Sensor motion detection started (state=${_motionState.value})")
     }
@@ -298,6 +310,7 @@ class MotionDetectionManager @Inject constructor(
     fun stop() {
         if (!isStarted) return
         isStarted = false
+        watchingSinceElapsed = 0L
         synchronized(sensorLock) {
             significantMotion?.let { runCatching { sensorManager?.cancelTriggerSensor(motionTrigger, it) } }
             if (stationaryArmed) {
@@ -316,11 +329,30 @@ class MotionDetectionManager @Inject constructor(
 
     fun updateState(newState: MotionState) {
         val oldState = _motionState.value
+        if (newState == MotionState.STILL && oldState != MotionState.STILL) {
+            quietSinceElapsed = elapsedNow()
+        }
         _motionState.value = newState
         sessionManager.setLastMotionState(newState)
         if (oldState != newState) {
             Log.i(TAG, "Motion state changed: $oldState -> $newState")
         }
+    }
+
+    /**
+     * Whether the phone has moved since [elapsedMs] (elapsed realtime), as far as the sensors can say:
+     * false when this process has watched since before then and no motion has been known since; true
+     * while moving, or when the phone came to rest only after then; null when it wasn't watching then
+     * (no sensors, stopped, or a process started since). The one source for
+     * [com.pingolin.track.service.StillResend].
+     */
+    fun movedSince(elapsedMs: Long): Boolean? {
+        val since = watchingSinceElapsed
+        if (!isStarted || since == 0L || since > elapsedMs) return null
+        if (_motionState.value == MotionState.MOVING) return true
+        val quiet = quietSinceElapsed
+        if (quiet == 0L) return null
+        return quiet > elapsedMs
     }
 
     /** Arm the cheap edge: wait for the hardware to tell us motion began. */

@@ -32,10 +32,10 @@ import javax.inject.Singleton
  * GMS flavour [FcmTokenProvider], the real thing, backed by Firebase Cloud
  * Messaging.
  *
- * Each method is one direct Firebase call: [isAvailable] is
- * `isGooglePlayServicesAvailable()`, [token] is
- * `FirebaseMessaging.getInstance().token.await()`, [deleteToken] is
- * `deleteToken().await()`. The libre counterpart is `NoFcmTokenProvider`.
+ * Each method is a direct Firebase call: [isAvailable] is
+ * `isGooglePlayServicesAvailable()`, [token] turns auto-init on and is
+ * `FirebaseMessaging.getInstance().token.await()`, [deleteToken] turns it off
+ * and is `deleteToken().await()`. The libre counterpart is `NoFcmTokenProvider`.
  */
 @Singleton
 class FirebaseFcmTokenProvider @Inject constructor(
@@ -62,9 +62,27 @@ class FirebaseFcmTokenProvider @Inject constructor(
         }
     }
 
-    override suspend fun token(): String = FirebaseMessaging.getInstance().token.await()
+    /**
+     * The manifest keeps FCM from making a token at first launch (`firebase_messaging_auto_init_enabled` false), so
+     * the first token is made here, when the app registers for push. Auto-init goes on with it, so Firebase keeps
+     * that token fresh from then on.
+     */
+    override suspend fun token(): String {
+        val messaging = FirebaseMessaging.getInstance()
+        messaging.isAutoInitEnabled = true
+        return messaging.token.await()
+    }
 
+    /** Auto-init goes off first: with it on, Firebase makes a new token at the next start. */
     override suspend fun deleteToken() {
-        FirebaseMessaging.getInstance().deleteToken().await()
+        val messaging = FirebaseMessaging.getInstance()
+        messaging.isAutoInitEnabled = false
+        messaging.deleteToken().await()
+    }
+
+    /** Called at every start of a registered install, so a failure is only logged. */
+    override fun keepFresh() {
+        runCatching { FirebaseMessaging.getInstance().isAutoInitEnabled = true }
+            .onFailure { Log.w(TAG, "FCM auto-init not turned on", it) }
     }
 }

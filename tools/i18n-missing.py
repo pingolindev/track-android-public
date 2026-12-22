@@ -52,12 +52,20 @@ FOLDERS = {'de': 'values-de', 'es': 'values-es', 'fr': 'values-fr', 'ja': 'value
            'pt': 'values-pt', 'zh': 'values-b+zh+Hans'}
 
 
-def entries(folder):
-    path = os.path.join(RES, folder, 'strings.xml')
-    if not os.path.exists(path):
+def strings_files(folder):
+    """strings.xml and any strings_<part>.xml beside it, strings.xml first."""
+    where = os.path.join(RES, folder)
+    if not os.path.isdir(where):
         return []
-    root = ET.parse(path).getroot()
-    return [el for el in root if el.tag in ('string', 'plurals') and el.get('translatable') != 'false']
+    names = sorted(n for n in os.listdir(where) if n.startswith('strings') and n.endswith('.xml'))
+    return [os.path.join(where, n) for n in sorted(names, key=lambda n: (n != 'strings.xml', n))]
+
+
+def entries(folder):
+    out = []
+    for path in strings_files(folder):
+        out += [el for el in ET.parse(path).getroot() if el.tag in ('string', 'plurals') and el.get('translatable') != 'false']
+    return out
 
 
 def names(folder):
@@ -107,9 +115,9 @@ def main(argv):
         for name in argv[1:]:
             block = re.compile(r'\n[ \t]*<(string|plurals) name="' + re.escape(name) + r'"[^>]*>.*?</\1>', re.S)
             for folder in FOLDERS.values():
-                path = os.path.join(RES, folder, 'strings.xml')
-                text = open(path, encoding='utf-8').read()
-                open(path, 'w', encoding='utf-8').write(block.sub('', text))
+                for path in strings_files(folder):
+                    text = open(path, encoding='utf-8').read()
+                    open(path, 'w', encoding='utf-8').write(block.sub('', text))
             if os.path.exists(SNAPSHOT):
                 kept = [line for line in open(SNAPSHOT, encoding='utf-8').read().splitlines() if line.strip() != name]
                 open(SNAPSHOT, 'w', encoding='utf-8').write('\n'.join(kept) + '\n')

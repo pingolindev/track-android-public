@@ -23,6 +23,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.data.local.entity.SosAlertEntity
 import com.pingolin.track.domain.repository.CurrentKeyGate
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.every
 import io.mockk.mockk
@@ -66,7 +67,7 @@ class SosSharingExemptionTest {
             ApplicationProvider.getApplicationContext(),
             TrackDatabase::class.java
         ).allowMainThreadQueries().build()
-        gate = CurrentKeyGate(db.circleDao(), cryptoManager, db.sosAlertDao(), sessionManager)
+        gate = CurrentKeyGate(db.circleDao(), cryptoManager, db.sosAlertDao(), sessionManager, EnglishWords)
     }
 
     @After

@@ -85,10 +85,7 @@ class DevicesFragment : Fragment() {
         adapter = DevicesAdapter(
             onRenameCurrent = { session -> showRenameDialog(session) },
             onRowMenu = { session, anchor -> showRowMenu(session, anchor) },
-            onSectionAction = { title ->
-                // The only section with an action is "Older (N)" ("Sign out all").
-                if (title.startsWith("Older")) confirmBulkRevoke()
-            },
+            onSignOutAll = { confirmBulkRevoke() },
         )
         binding.recyclerDevices.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerDevices.adapter = adapter
@@ -109,7 +106,7 @@ class DevicesFragment : Fragment() {
     private fun render(state: DevicesUiState) {
         binding.loadingContainer.visibility = if (state.loading) View.VISIBLE else View.GONE
         binding.errorContainer.visibility = if (!state.loading && state.error != null) View.VISIBLE else View.GONE
-        binding.tvError.text = state.error ?: getString(android.R.string.unknownName)
+        binding.tvError.text = getString(state.error ?: android.R.string.unknownName)
         val showEmpty = !state.loading && state.error == null && state.items.isEmpty()
         binding.emptyContainer.visibility = if (showEmpty) View.VISIBLE else View.GONE
         binding.recyclerDevices.visibility = if (!state.loading && state.error == null && !showEmpty)
@@ -125,19 +122,21 @@ class DevicesFragment : Fragment() {
 
     private fun showEvent(event: DevicesEvent) {
         val msg = when (event) {
-            DevicesEvent.Renamed -> "Renamed"
-            DevicesEvent.RenameFailed -> "Rename failed"
-            DevicesEvent.Revoked -> "Signed out"
-            DevicesEvent.RevokeFailed -> "Sign-out failed"
+            DevicesEvent.Renamed -> getString(R.string.devices_renamed)
+            DevicesEvent.RenameFailed -> getString(R.string.devices_rename_failed)
+            DevicesEvent.Revoked -> getString(R.string.devices_signed_out)
+            DevicesEvent.RevokeFailed -> getString(R.string.devices_sign_out_failed)
             // Says why, because the section above it may well be showing rows.
             // Those are push registrations with no sign-in behind them: there is
             // no session to end, so signing out cannot reach them.
-            DevicesEvent.NoOthersToRevoke ->
-                "Nothing to sign out: those devices have no linked sign-in"
+            DevicesEvent.NoOthersToRevoke -> getString(R.string.devices_nothing_to_sign_out)
             is DevicesEvent.BulkRevoked -> when {
-                event.failed == 0 -> "Signed out ${event.ok} device${if (event.ok == 1) "" else "s"}"
-                event.ok == 0 -> "Sign-out failed for all ${event.failed}"
-                else -> "Signed out ${event.ok}, ${event.failed} failed"
+                event.failed == 0 ->
+                    resources.getQuantityString(R.plurals.devices_signed_out_count, event.ok, event.ok)
+                event.ok == 0 ->
+                    resources.getQuantityString(R.plurals.devices_sign_out_failed_all, event.failed, event.failed)
+                else ->
+                    resources.getQuantityString(R.plurals.devices_signed_out_some_failed, event.failed, event.ok, event.failed)
             }
         }
         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
@@ -145,8 +144,8 @@ class DevicesFragment : Fragment() {
 
     private fun showRowMenu(session: SessionInfo, anchor: View) {
         val popup = PopupMenu(requireContext(), anchor)
-        popup.menu.add(0, 1, 0, "Rename")
-        popup.menu.add(0, 2, 1, "Sign out")
+        popup.menu.add(0, 1, 0, R.string.devices_rename)
+        popup.menu.add(0, 2, 1, R.string.devices_sign_out)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> { showRenameDialog(session); true }
@@ -160,7 +159,7 @@ class DevicesFragment : Fragment() {
     private fun showRenameDialog(session: SessionInfo) {
         val input = EditText(requireContext()).apply {
             inputType = InputType.TYPE_CLASS_TEXT
-            hint = "Pixel 7, Asha's iPhone, …"
+            setHint(R.string.devices_rename_hint)
             setText(session.deviceName ?: "")
         }
         val padding = (16 * resources.displayMetrics.density).toInt()
@@ -169,23 +168,27 @@ class DevicesFragment : Fragment() {
             addView(input)
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Rename device")
-            .setMessage("Leave blank to reset to auto-detected.")
+            .setTitle(R.string.devices_rename_title)
+            .setMessage(R.string.devices_rename_message)
             .setView(container)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 viewModel.rename(session.id, input.text.toString().trim().ifEmpty { null })
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun confirmRevoke(session: SessionInfo) {
-        val label = session.deviceName?.takeIf { it.isNotBlank() } ?: "this device"
+        // A device with no name has its own whole question.
+        val name = session.deviceName?.takeIf { it.isNotBlank() }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Sign out $label?")
-            .setMessage("This signs the device out and stops push notifications to it.")
-            .setPositiveButton("Sign out") { _, _ -> viewModel.revoke(session.id) }
-            .setNegativeButton("Cancel", null)
+            .setTitle(
+                if (name != null) getString(R.string.devices_sign_out_named_title, name)
+                else getString(R.string.devices_sign_out_this_title)
+            )
+            .setMessage(R.string.devices_sign_out_message)
+            .setPositiveButton(R.string.devices_sign_out) { _, _ -> viewModel.revoke(session.id) }
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 
@@ -196,19 +199,14 @@ class DevicesFragment : Fragment() {
             // action when nothing in the section is revocable. Same wording as the
             // NoOthersToRevoke event so the explanation does not depend on which
             // path got here.
-            Toast.makeText(
-                requireContext(),
-                "Nothing to sign out: those devices have no linked sign-in",
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(requireContext(), R.string.devices_nothing_to_sign_out, Toast.LENGTH_SHORT).show()
             return
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Sign out other devices?")
-            .setMessage("Signs out $otherCount device${if (otherCount == 1) "" else "s"}. " +
-                "You'll stay signed in here.")
-            .setPositiveButton("Sign out all") { _, _ -> viewModel.revokeAllOthers() }
-            .setNegativeButton("Cancel", null)
+            .setTitle(R.string.devices_sign_out_others_title)
+            .setMessage(resources.getQuantityString(R.plurals.devices_sign_out_others_message, otherCount, otherCount))
+            .setPositiveButton(R.string.devices_sign_out_all) { _, _ -> viewModel.revokeAllOthers() }
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 

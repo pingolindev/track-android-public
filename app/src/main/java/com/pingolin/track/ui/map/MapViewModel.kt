@@ -152,6 +152,14 @@ class MapViewModel @Inject constructor(
      * Real-time sharing off wins over a pause, as on the server; a pause counts by its mode
      * as well as its end, so one with no end ("until I resume") is still a pause.
      */
+    /**
+     * Whether [userId] is a minor who hasn't shared their location with this account
+     * in [circleId]: nothing of where they are comes here, so the map says so at once.
+     */
+    suspend fun locationHiddenFromYou(circleId: String, userId: String): Boolean =
+        userId != sessionManager.getUserId() &&
+            (try { circleRepository.member(circleId, userId) } catch (_: Exception) { null })?.locationHiddenFromYou == true
+
     suspend fun sharingStatus(circleId: String, userId: String): com.pingolin.track.ui.circles.SharingStatus {
         val now = System.currentTimeMillis()
         if (userId == sessionManager.getUserId()) {
@@ -752,10 +760,12 @@ class MapViewModel @Inject constructor(
      *
      * Unlike [onMapTapped] this returns a single combined line rather than a
      * separate name and address, because it becomes the dialog's address field.
+     * [join] puts the POI name and the address into that line, in the screen's words.
      */
     suspend fun geocodeLocation(
         latitude: Double,
         longitude: Double,
+        join: (name: String, address: String) -> String,
         tileGeocodeFallback: (suspend () -> String?)? = null,
         poiNameExtractor: (suspend () -> String?)? = null
     ): String? {
@@ -782,7 +792,7 @@ class MapViewModel @Inject constructor(
         } else null
 
         return when {
-            poiName != null && addressText != null -> "$poiName, $addressText"
+            poiName != null && addressText != null -> join(poiName, addressText)
             poiName != null -> poiName
             else -> addressText
         }
@@ -1080,14 +1090,16 @@ class MapViewModel @Inject constructor(
      * brought before is gone too) and the addresses of where they were, all but where they are
      * now. Their live position is not history and stays. When the list shows someone's history
      * again, a time range on screen is read again: the server brings it all back, the time it was
-     * off included. A live map has nothing to read again.
+     * off included (a minor's only from the moment they turned it on). A live map has nothing to
+     * read again. A minor's points from before the moment the list now has go from the history held:
+     * they may have turned it on again since it was read.
      */
     private fun onRosterForHistory(roster: List<CircleMemberEntity>) {
         val circleId = roster.firstOrNull()?.circleId ?: return
         val hidden = roster
             .filter { com.pingolin.track.ui.circles.MemberSharing.historyOff(it) && !isCurrentUser(it.userId) }
             .mapTo(HashSet()) { it.userId }
-        _locationHistory.update { withoutHiddenHistories(it, hidden) }
+        _locationHistory.update { withoutPointsBeforeTheirMoment(withoutHiddenHistories(it, hidden), roster) }
         forgetHiddenAddresses(hidden)
         val before = _hiddenHistory.value
         _hiddenHistory.value = circleId to hidden
@@ -1109,6 +1121,28 @@ class MapViewModel @Inject constructor(
         if (hidden.isEmpty()) return history
         val kept = history.filterKeys { key -> hidden.none { it == key || com.pingolin.track.util.AccountIds.same(it, key) } }
         return if (kept.size == history.size) history else kept
+    }
+
+    /**
+     * [history] without a member's points sealed before the moment [roster] says their history starts, in
+     * any spelling of their id; a member whose moment is not an instant loses their whole trail. Never this
+     * account's own: a moment is what others see of it. The same map when nothing goes.
+     */
+    private fun withoutPointsBeforeTheirMoment(
+        history: Map<String, List<LocationEntity>>,
+        roster: List<CircleMemberEntity>,
+    ): Map<String, List<LocationEntity>> {
+        val moments = roster.filter { it.historyShownFrom != null && !isCurrentUser(it.userId) }
+        if (moments.isEmpty() || history.isEmpty()) return history
+        var changed = false
+        val kept = history.mapNotNull { (key, points) ->
+            val value = moments.firstOrNull { it.userId == key || com.pingolin.track.util.AccountIds.same(it.userId, key) }
+                ?.historyShownFrom ?: return@mapNotNull key to points
+            val shown = points.filter { com.pingolin.track.domain.history.HistoryShownFrom.shown(value, it.timestamp) }
+            if (shown.size != points.size) changed = true
+            if (shown.isEmpty()) null else key to shown
+        }.toMap()
+        return if (changed) kept else history
     }
 
     /** The addresses of where [hidden] were, all but where the map shows them now. */
@@ -1565,7 +1599,8 @@ class MapViewModel @Inject constructor(
      * @param memberFilter "__all__" for all, "__you__" for current user, or a specific userId
      * @return Pair of (jsonString, pointCount)
      */
-    suspend fun getExportCoordinates(memberFilter: String): Pair<String, Int> = withContext(Dispatchers.IO) {
+    /** [youLabel]: what the export calls this account ("You" in the reader's language). */
+    suspend fun getExportCoordinates(memberFilter: String, youLabel: String): Pair<String, Int> = withContext(Dispatchers.IO) {
         val history = _locationHistory.value
         val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
@@ -1581,7 +1616,7 @@ class MapViewModel @Inject constructor(
         }
 
         for ((userId, locations) in filteredHistory) {
-            val memberName = if (userId == currentUserId) "You" else getMemberName(userId)
+            val memberName = if (userId == currentUserId) youLabel else getMemberName(userId)
             for (loc in locations) {
                 entries.add(JSONObject().apply {
                     put("member", memberName)

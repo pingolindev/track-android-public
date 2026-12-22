@@ -290,7 +290,7 @@ class PlaceAlertRulesTest {
         // Rule 3: stamped with the real crossing time, never live-sounding language.
         assertEquals(
             "Alice arrived at Home 15 minutes ago and is still there",
-            PlaceAlertRules.describe(surfacing, "Alice", "Home", now, utc),
+            PlaceAlertRules.describe(com.pingolin.track.testutil.EnglishWords, surfacing, "Alice", "Home", now, utc),
         )
     }
 
@@ -305,7 +305,7 @@ class PlaceAlertRulesTest {
 
         assertEquals(
             "Alice arrived at Home",
-            PlaceAlertRules.describe(decisions.single().surfacing, "Alice", "Home", now, utc),
+            PlaceAlertRules.describe(com.pingolin.track.testutil.EnglishWords, decisions.single().surfacing, "Alice", "Home", now, utc),
         )
     }
 
@@ -329,9 +329,14 @@ class PlaceAlertRulesTest {
         assertTrue(surfacing is Surfacing.PassThrough)
         // Both halves must still be claimed in the ledger so neither can resurface.
         assertEquals(2, surfacing.crossings.size)
-        val copy = PlaceAlertRules.describe(surfacing, "Alice", "Home", now, utc)
+        val copy = PlaceAlertRules.describe(com.pingolin.track.testutil.EnglishWords, surfacing, "Alice", "Home", now, utc)
         assertTrue("expected a past-framed span, got: $copy", copy.startsWith("Alice was at Home, "))
         assertTrue("expected a clock range, got: $copy", copy.contains("-"))
+        // The phone's own clock writes the times when it is given (PlaceAlertEvaluator: its 12- or 24-hour setting).
+        val twelve = PlaceAlertRules.describe(
+            com.pingolin.track.testutil.EnglishWords, surfacing, "Alice", "Home", now, utc, clock = { if (it == enteredAt) "9:05 AM" else "9:40 AM" },
+        )
+        assertEquals("Alice was at Home, 9:05 AM-9:40 AM", twelve)
     }
 
     @Test

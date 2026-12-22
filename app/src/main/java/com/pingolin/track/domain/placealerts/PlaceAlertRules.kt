@@ -18,8 +18,10 @@
 
 package com.pingolin.track.domain.placealerts
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.PlaceAlertEntity
 import com.pingolin.track.data.local.entity.PlaceAlertShownEntity
+import com.pingolin.track.util.Words
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
@@ -684,14 +686,14 @@ object PlaceAlertRules {
     }
 
     /** "5 minutes ago" / "2 hours ago", correctly singularised. */
-    fun agoLabel(elapsedMs: Long): String {
+    fun agoLabel(words: Words, elapsedMs: Long): String {
         val minutes = (elapsedMs / 60_000L).coerceAtLeast(1L)
         val (n, unit) = when {
-            minutes < 60L -> minutes to "minute"
-            minutes < 1440L -> (minutes / 60L) to "hour"
-            else -> (minutes / 1440L) to "day"
+            minutes < 60L -> minutes to R.plurals.notif_minutes_ago
+            minutes < 1440L -> (minutes / 60L) to R.plurals.notif_hours_ago
+            else -> (minutes / 1440L) to R.plurals.notif_days_ago
         }
-        return "$n $unit${if (n == 1L) "" else "s"} ago"
+        return words.plural(unit, n.toInt(), n.toInt())
     }
 
     /**
@@ -700,44 +702,55 @@ object PlaceAlertRules {
      * pass-through renders as a single "was at X" span, not two pings.
      */
     fun describe(
+        words: Words,
         surfacing: Surfacing,
         memberName: String,
         placeName: String,
         now: Long,
         zone: ZoneId = ZoneId.systemDefault(),
-        /** True when the subject is the reader themselves ("You"), which takes a
-         *  second-person verb, "you ARE still there", not "you IS still there". */
+        /** True when the subject is the reader themselves: told in the second person
+         *  ("You arrived at Home and are still there"), and [memberName] is not said. */
         isSelf: Boolean = false,
+        /** A visit's times as the phone shows them (its 12- or 24-hour setting); null writes them 24-hour. */
+        clock: ((Long) -> String)? = null,
     ): String = when (surfacing) {
         is Surfacing.Arrival -> {
             val lag = now - surfacing.at
             when {
-                lag <= LIVE_LAG_TOLERANCE_MS -> "$memberName arrived at $placeName"
-                surfacing.stillInside -> {
-                    val verb = if (isSelf) "are" else "is"
-                    "$memberName arrived at $placeName ${agoLabel(lag)} and $verb still there"
-                }
-                else -> "$memberName arrived at $placeName ${agoLabel(lag)}"
+                lag <= LIVE_LAG_TOLERANCE_MS ->
+                    if (isSelf) words.get(R.string.notif_place_you_arrived, placeName)
+                    else words.get(R.string.notif_place_arrived, memberName, placeName)
+                surfacing.stillInside ->
+                    if (isSelf) words.get(R.string.notif_place_you_arrived_ago_still_there, placeName, agoLabel(words, lag))
+                    else words.get(R.string.notif_place_arrived_ago_still_there, memberName, placeName, agoLabel(words, lag))
+                else ->
+                    if (isSelf) words.get(R.string.notif_place_you_arrived_ago, placeName, agoLabel(words, lag))
+                    else words.get(R.string.notif_place_arrived_ago, memberName, placeName, agoLabel(words, lag))
             }
         }
         is Surfacing.Departure -> {
             val lag = now - surfacing.at
-            if (lag <= LIVE_LAG_TOLERANCE_MS) {
-                "$memberName left $placeName"
-            } else {
-                "$memberName left $placeName ${agoLabel(lag)}"
+            when {
+                lag <= LIVE_LAG_TOLERANCE_MS ->
+                    if (isSelf) words.get(R.string.notif_place_you_left, placeName)
+                    else words.get(R.string.notif_place_left, memberName, placeName)
+                isSelf -> words.get(R.string.notif_place_you_left_ago, placeName, agoLabel(words, lag))
+                else -> words.get(R.string.notif_place_left_ago, memberName, placeName, agoLabel(words, lag))
             }
         }
-        is Surfacing.PassThrough ->
-            "$memberName was at $placeName, " +
-                "${clockLabel(surfacing.enter.crossedAt, zone)}-${clockLabel(surfacing.exit.crossedAt, zone)}"
+        is Surfacing.PassThrough -> {
+            val from = clock?.invoke(surfacing.enter.crossedAt) ?: clockLabel(surfacing.enter.crossedAt, zone)
+            val to = clock?.invoke(surfacing.exit.crossedAt) ?: clockLabel(surfacing.exit.crossedAt, zone)
+            if (isSelf) words.get(R.string.notif_place_you_visited, placeName, from, to)
+            else words.get(R.string.notif_place_visited, memberName, placeName, from, to)
+        }
     }
 
     /** Notification title for a surfacing. */
-    fun titleFor(surfacing: Surfacing): String = when (surfacing) {
-        is Surfacing.Arrival -> "Arrival"
-        is Surfacing.Departure -> "Departure"
-        is Surfacing.PassThrough -> "Visit"
+    fun titleFor(words: Words, surfacing: Surfacing): String = when (surfacing) {
+        is Surfacing.Arrival -> words.get(R.string.notif_place_arrival_title)
+        is Surfacing.Departure -> words.get(R.string.notif_place_departure_title)
+        is Surfacing.PassThrough -> words.get(R.string.notif_place_visit_title)
     }
 
     private fun clockLabel(millis: Long, zone: ZoneId): String {

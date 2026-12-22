@@ -69,6 +69,8 @@ object LocationConsentDialog {
      * @param onGrant invoked when the user agrees, with the notice version they were
      *   shown. The caller joins or creates with it; this dialog does no I/O.
      * @param onDecline invoked on "Not now".
+     * @param minorChooses a known minor: one line above the notice says they choose who in
+     *   the circle sees them. The notice's own text, as served and digested, is left whole.
      */
     fun show(
         context: Context,
@@ -77,13 +79,14 @@ object LocationConsentDialog {
         purpose: Purpose,
         onGrant: (noticeVersion: String) -> Unit,
         onDecline: () -> Unit,
+        minorChooses: Boolean = false,
     ) {
         val text = notice?.text ?: bundledNotice(context)
         val version = notice?.version ?: versionOf(text) ?: "unknown"
 
         MaterialAlertDialogBuilder(context)
             .setTitle(context.getString(R.string.location_notice_title, circleName))
-            .setView(buildBody(context, text))
+            .setView(buildBody(context, text, minorChooses))
             .setCancelable(false)
             .setPositiveButton(purpose.acceptLabel) { _, _ -> onGrant(version) }
             .setNegativeButton(R.string.location_notice_decline) { _, _ -> onDecline() }
@@ -92,13 +95,15 @@ object LocationConsentDialog {
 
     /**
      * The notice as the server serves it, for when fetching it failed: a
-     * byte-for-byte copy of the server's current notice (`location_notice_v1_7.md`,
+     * byte-for-byte copy of the server's current notice (`location_notice_v1_8.md`,
      * in res/raw), so what is shown is exactly the text a consent given against it is
      * digested as. The server still stamps its own version and digest. A new notice
-     * version means a new copy here (LocationNoticeBundledTest pins it).
+     * version means a new copy here (LocationNoticeBundledTest pins it). A language's own copy is in
+     * res/raw-<language>/ under the same name, byte for byte the server's file for that language, and
+     * declares its own version ("1.8-fr"), which the grant names.
      */
     private fun bundledNotice(context: Context): String =
-        context.resources.openRawResource(R.raw.location_notice_v1_7).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        context.resources.openRawResource(R.raw.location_notice_v1_8).bufferedReader(Charsets.UTF_8).use { it.readText() }
 
     /** The version the text itself declares (`version: 1.1`), as the server reads it. */
     internal fun versionOf(text: String): String? =
@@ -111,12 +116,27 @@ object LocationConsentDialog {
      * uses, and anything unrecognised falls through to a paragraph, so an
      * unsupported construct degrades to readable text instead of vanishing.
      */
-    private fun buildBody(context: Context, markdown: String): View {
+    private fun buildBody(context: Context, markdown: String, minorChooses: Boolean = false): View {
         val pad = (16 * context.resources.displayMetrics.density).toInt()
 
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad + pad / 2, pad / 2, pad + pad / 2, 0)
+        }
+
+        // A known minor chooses who in the circle sees them: said first, apart from the notice.
+        if (minorChooses) {
+            column.addView(
+                TextView(context).apply {
+                    id = R.id.tvMinorChooses
+                    setText(R.string.minor_join_choose)
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextColor(ContextCompat.getColor(context, R.color.on_surface))
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = pad / 3 },
+            )
         }
 
         for (block in parse(markdown)) {

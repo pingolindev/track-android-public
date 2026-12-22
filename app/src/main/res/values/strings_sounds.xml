@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification sounds: the Settings screen, a circle's
+     and a person's Sound rows, the sounds' names, the
+     warnings about "Notify my circle", and the names and
+     descriptions of Android's notification categories. -->
+<resources>
+    <!-- Settings row and screen title -->
+    <string name="sounds_title">Sounds</string>
+    <!-- Row label on a circle's and a person's page -->
+    <string name="sound_row">Sound</string>
+    <!-- Picker choice: the phone's own sound (for a kind) or the kind's choice (for a circle or person) -->
+    <string name="sound_default">Default</string>
+    <!-- Picker choice: no sound -->
+    <string name="sound_silent">Silent</string>
+    <!-- Last picker choice on Android: opens the phone's own sound list -->
+    <string name="sound_more">More sounds</string>
+    <!-- Sound name: two notes rising -->
+    <string name="sound_name_chime">Chime</string>
+    <!-- Sound name: one struck bell -->
+    <string name="sound_name_bell">Bell</string>
+    <!-- Sound name: three short beeps -->
+    <string name="sound_name_pulse">Pulse</string>
+    <!-- Sound name: a falling drop of water -->
+    <string name="sound_name_drop">Drop</string>
+    <!-- Sound name: three soft knocks -->
+    <string name="sound_name_knock">Knock</string>
+    <!-- Sound name: three notes going up -->
+    <string name="sound_name_rise">Rise</string>
+    <!-- Sound name: the sound only "Notify my circle" uses; never "emergency" -->
+    <string name="sound_name_circle">Circle alert</string>
+    <!-- Hint under the Sound row on a circle's page. iOS uses its own word for circle notifications (es del círculo, fr du cercle, pt do círculo) -->
+    <string name="sound_circle_hint">For this circle\'s alerts, except circle notifications.</string>
+    <!-- Hint under the Sound row on a person's page (same iOS note as above) -->
+    <string name="sound_person_hint">For alerts about this person, except circle notifications.</string>
+    <!-- Shown with a person's sound when notifications show no names: the sound can say who it is -->
+    <string name="sound_person_nearby">People nearby may tell who it is.</string>
+    <!-- Value of a setting row -->
+    <string name="sounds_on">On</string>
+    <!-- Value of a setting row -->
+    <string name="sounds_off">Off</string>
+    <!-- Android Settings row for circle notifications; Do Not Disturb as Android names it in each language -->
+    <string name="sounds_dnd_row">Ring in Do Not Disturb</string>
+    <!-- Title of the one-time question on Android -->
+    <string name="sounds_dnd_ask_title">Ring in Do Not Disturb?</string>
+    <!-- Body of the one-time question; the next screen is Android's Do Not Disturb access list -->
+    <string name="sounds_dnd_ask_body">Circle notifications can ring when Do Not Disturb is on. Allow Track on the next screen.</string>
+    <!-- Button -->
+    <string name="sounds_dnd_ask_continue">Continue</string>
+    <!-- Button -->
+    <string name="sounds_dnd_ask_not_now">Not now</string>
+    <!-- Warning on the Alerts tab and in Sounds -->
+    <string name="sounds_warn_notifications_off">Notifications are off for Track.</string>
+    <!-- Warning -->
+    <string name="sounds_warn_circle_off">Circle notifications are off on this phone.</string>
+    <!-- Warning -->
+    <string name="sounds_warn_circle_silent">Circle notifications are silent on this phone.</string>
+    <!-- Warning while Do Not Disturb is on -->
+    <string name="sounds_warn_dnd">Circle notifications won\'t ring in Do Not Disturb.</string>
+    <!-- Button under a warning (iOS reuses its existing "Open Settings") -->
+    <string name="sounds_open_settings">Open settings</string>
+    <!-- Android notification category name (phone settings) -->
+    <string name="notif_channel_other_name">Other notifications</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_other_desc">Circle changes and other notices</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_place_desc">Arrivals and departures at your places</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_check_ins_desc">When someone in your circle checks in</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_alert_rules_desc">Low battery, no updates and missed check-ins</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_destinations_desc">Shared destinations and arrivals</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_invites_desc">Invitations to join a circle</string>
+    <!-- Android notification category description -->
+    <string name="notif_channel_member_joined_desc">When someone joins your circle</string>
+    <!-- Android notification category group name: one category per Track sound -->
+    <string name="notif_channel_sounds_group">Track sounds</string>
+    <!-- Android notification category description, one per Track sound -->
+    <string name="notif_channel_sound_desc">Alerts you gave this sound</string>
+</resources>

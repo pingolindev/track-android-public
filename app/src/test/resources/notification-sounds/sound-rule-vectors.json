@@ -1,0 +1,1704 @@
+{
+ "about": "Track notification sounds: the rule in sound_rule.py and its answers. Regenerate with `python3 sound_rule.py`; never edit by hand.",
+ "version": 1,
+ "sounds": [
+  "chime",
+  "bell",
+  "pulse",
+  "drop",
+  "knock",
+  "rise",
+  "circle"
+ ],
+ "routine": [
+  "chime",
+  "bell",
+  "pulse",
+  "drop",
+  "knock",
+  "rise"
+ ],
+ "kinds": [
+  "sos",
+  "place_alert",
+  "check_in",
+  "safety_alert",
+  "destination",
+  "circle_invite",
+  "member_joined"
+ ],
+ "kind_of_type": {
+  "sos": "sos",
+  "sos_alert": "sos",
+  "emergency": "sos",
+  "place_alert": "place_alert",
+  "place_alert_enter": "place_alert",
+  "place_alert_exit": "place_alert",
+  "boundary_enter": "place_alert",
+  "boundary_exit": "place_alert",
+  "place_arrival": "place_alert",
+  "place_departure": "place_alert",
+  "check_in": "check_in",
+  "missed_check_in": "check_in",
+  "inactivity": "safety_alert",
+  "inactivity_alert": "safety_alert",
+  "inactivity_recovered": "safety_alert",
+  "battery_low": "safety_alert",
+  "low_battery": "safety_alert",
+  "offline": "safety_alert",
+  "destination_shared": "destination",
+  "destination_arrival": "destination",
+  "route_arrival": "destination",
+  "circle_invite": "circle_invite",
+  "member_joined": "member_joined"
+ },
+ "circle_kinds": [
+  "place_alert",
+  "check_in",
+  "safety_alert",
+  "destination",
+  "member_joined"
+ ],
+ "person_kinds": [
+  "place_alert",
+  "check_in",
+  "safety_alert",
+  "destination"
+ ],
+ "cases": [
+  {
+   "name": "no settings: battery_low",
+   "alert_type": "battery_low",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: boundary_enter",
+   "alert_type": "boundary_enter",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: boundary_exit",
+   "alert_type": "boundary_exit",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: check_in",
+   "alert_type": "check_in",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: circle_invite",
+   "alert_type": "circle_invite",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: destination_arrival",
+   "alert_type": "destination_arrival",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: destination_shared",
+   "alert_type": "destination_shared",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: emergency",
+   "alert_type": "emergency",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "no settings: inactivity",
+   "alert_type": "inactivity",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: inactivity_alert",
+   "alert_type": "inactivity_alert",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: inactivity_recovered",
+   "alert_type": "inactivity_recovered",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: low_battery",
+   "alert_type": "low_battery",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: member_joined",
+   "alert_type": "member_joined",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: missed_check_in",
+   "alert_type": "missed_check_in",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: offline",
+   "alert_type": "offline",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: place_alert",
+   "alert_type": "place_alert",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: place_alert_enter",
+   "alert_type": "place_alert_enter",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: place_alert_exit",
+   "alert_type": "place_alert_exit",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: place_arrival",
+   "alert_type": "place_arrival",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: place_departure",
+   "alert_type": "place_departure",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: route_arrival",
+   "alert_type": "route_arrival",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no settings: sos",
+   "alert_type": "sos",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "no settings: sos_alert",
+   "alert_type": "sos_alert",
+   "settings": null,
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "kind by the table: sos_acknowledged",
+   "alert_type": "sos_acknowledged",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: sos_resolved",
+   "alert_type": "sos_resolved",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: circle_ownership_claim",
+   "alert_type": "circle_ownership_claim",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: privacy_resumed",
+   "alert_type": "privacy_resumed",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: key_rotation_required",
+   "alert_type": "key_rotation_required",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: signed_out",
+   "alert_type": "signed_out",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: empty",
+   "alert_type": "",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "unchanged"
+  },
+  {
+   "name": "kind by the table: PLACE_ALERT_ENTER",
+   "alert_type": "PLACE_ALERT_ENTER",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "kind by the table: Check_In",
+   "alert_type": "Check_In",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "place_alert_enter: person first",
+   "alert_type": "place_alert_enter",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "place_alert_enter: a silent person",
+   "alert_type": "place_alert_enter",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "11111111-2222-4333-8444-555555555555",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "place_alert_enter: circle when the person has no choice",
+   "alert_type": "place_alert_enter",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "7f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "place_alert_enter: a silent circle",
+   "alert_type": "place_alert_enter",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000b",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "place_alert_enter: type when neither has a choice",
+   "alert_type": "place_alert_enter",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-0000000000ff",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "chime"
+  },
+  {
+   "name": "place_alert_enter: me is never a person",
+   "alert_type": "place_alert_enter",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "people": {
+     "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11": "silent"
+    }
+   },
+   "circle": null,
+   "person": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "check_in: person first",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "check_in: a silent person",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "11111111-2222-4333-8444-555555555555",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "check_in: circle when the person has no choice",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "7f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "check_in: a silent circle",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000b",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "check_in: type when neither has a choice",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-0000000000ff",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "check_in: me is never a person",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "people": {
+     "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11": "silent"
+    }
+   },
+   "circle": null,
+   "person": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "battery_low: person first",
+   "alert_type": "battery_low",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "battery_low: a silent person",
+   "alert_type": "battery_low",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "11111111-2222-4333-8444-555555555555",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "battery_low: circle when the person has no choice",
+   "alert_type": "battery_low",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "7f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "battery_low: a silent circle",
+   "alert_type": "battery_low",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000b",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "battery_low: type when neither has a choice",
+   "alert_type": "battery_low",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-0000000000ff",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "battery_low: me is never a person",
+   "alert_type": "battery_low",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "people": {
+     "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11": "silent"
+    }
+   },
+   "circle": null,
+   "person": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "destination_arrival: person first",
+   "alert_type": "destination_arrival",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "destination_arrival: a silent person",
+   "alert_type": "destination_arrival",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "11111111-2222-4333-8444-555555555555",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "destination_arrival: circle when the person has no choice",
+   "alert_type": "destination_arrival",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "7f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "destination_arrival: a silent circle",
+   "alert_type": "destination_arrival",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000b",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "silent"
+  },
+  {
+   "name": "destination_arrival: type when neither has a choice",
+   "alert_type": "destination_arrival",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-0000000000ff",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "rise"
+  },
+  {
+   "name": "destination_arrival: me is never a person",
+   "alert_type": "destination_arrival",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "people": {
+     "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11": "silent"
+    }
+   },
+   "circle": null,
+   "person": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "member joined: circle applies",
+   "alert_type": "member_joined",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "member joined: no person choice",
+   "alert_type": "member_joined",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop"
+    }
+   },
+   "circle": null,
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "member joined: type",
+   "alert_type": "member_joined",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "pulse"
+  },
+  {
+   "name": "invite: no circle choice",
+   "alert_type": "circle_invite",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "knock"
+  },
+  {
+   "name": "invite: type",
+   "alert_type": "circle_invite",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "knock"
+  },
+  {
+   "name": "sos: type choice",
+   "alert_type": "sos",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "chime",
+     "check_in": "silent",
+     "safety_alert": "default",
+     "destination": "rise",
+     "circle_invite": "knock",
+     "member_joined": "pulse",
+     "sos": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "bell",
+     "0a1b2c3d-0000-4000-8000-00000000000b": "silent"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop",
+     "11111111-2222-4333-8444-555555555555": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "sos: no circle or person choice",
+   "alert_type": "sos_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "drop"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "silent"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "sos: never silent",
+   "alert_type": "emergency",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "sos": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "sos: default",
+   "alert_type": "sos",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "sos": "default"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "sos: circle",
+   "alert_type": "sos",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "sos": "circle"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "sos: unknown",
+   "alert_type": "sos",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "sos": "siren"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "sos: nothing chosen",
+   "alert_type": "sos",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11"
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "circle"
+  },
+  {
+   "name": "type: circle is only for sos",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "circle"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "type: unknown sound",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "check_in": "trumpet"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "type: not a string",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "check_in": 3
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "person: default is not an override",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "check_in": "bell"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "default"
+    }
+   },
+   "circle": null,
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "person: circle sound is not an override",
+   "alert_type": "check_in",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "check_in": "bell"
+    },
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "circle"
+    }
+   },
+   "circle": null,
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "circle: unknown sound falls through",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "bell"
+    },
+    "circles": {
+     "0a1b2c3d-0000-4000-8000-00000000000a": "gong"
+    }
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "person: upper-case key is skipped",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "bell"
+    },
+    "people": {
+     "9C84CF25-ABA6-49EF-843A-3FA2A3A957F2": "drop"
+    }
+   },
+   "circle": null,
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "bell"
+  },
+  {
+   "name": "person: upper-case id handed in still matches",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "people": {
+     "9c84cf25-aba6-49ef-843a-3fa2a3a957f2": "drop"
+    }
+   },
+   "circle": null,
+   "person": "9C84CF25-ABA6-49EF-843A-3FA2A3A957F2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "circle: not a UUID",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "circles": {
+     "not-a-uuid": "drop"
+    }
+   },
+   "circle": "not-a-uuid",
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "tables of the wrong shape",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": [],
+    "circles": "x",
+    "people": 1
+   },
+   "circle": "0a1b2c3d-0000-4000-8000-00000000000a",
+   "person": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "another owner",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "9c84cf25-aba6-49ef-843a-3fa2a3a957f2",
+    "types": {
+     "place_alert": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "owner in upper case",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6F1C2B8E-0D1E-4B8A-9A52-3F1F0E6C9D11",
+    "types": {
+     "place_alert": "drop"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "drop"
+  },
+  {
+   "name": "no owner",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "types": {
+     "place_alert": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "version 2",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 2,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "no version",
+   "alert_type": "place_alert",
+   "settings": {
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "version true",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": true,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "not an object",
+   "alert_type": "place_alert",
+   "settings": [
+    "silent"
+   ],
+   "circle": null,
+   "person": null,
+   "me": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+   "expect": "default"
+  },
+  {
+   "name": "signed out (no me)",
+   "alert_type": "place_alert",
+   "settings": {
+    "v": 1,
+    "owner": "6f1c2b8e-0d1e-4b8a-9a52-3f1f0e6c9d11",
+    "types": {
+     "place_alert": "silent"
+    }
+   },
+   "circle": null,
+   "person": null,
+   "me": null,
+   "expect": "default"
+  }
+ ]
+}

@@ -21,6 +21,7 @@ package com.pingolin.track.domain.backup
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.DataExportResponse
 import com.pingolin.track.domain.repository.DecryptedCheckIn
 import com.pingolin.track.domain.repository.DecryptedCircleMembership
@@ -29,6 +30,7 @@ import com.pingolin.track.domain.repository.DecryptedDevice
 import com.pingolin.track.domain.repository.DecryptedLocation
 import com.pingolin.track.domain.repository.DecryptedOwnPhoto
 import com.pingolin.track.domain.repository.DecryptedPlace
+import com.pingolin.track.util.Words
 
 /**
  * The Track backup file, as written and read on Android.
@@ -205,6 +207,7 @@ object TrackBackupFile {
         addProperty("role", c.role)
         addProperty("key_version", c.keyVersion)
         addProperty("joined_day_bucket", c.joinedDayBucket)
+        if (c.nameWithheld) addProperty("name_withheld", true)
         markUnverified(c.keyUnverified)
     }
 
@@ -301,7 +304,7 @@ object TrackBackupFile {
     }
 
     /**
-     * Parse and sanity-check a backup file.
+     * Parse and sanity-check a backup file. A refusal is said in [words].
      *
      * Strict about the envelope, forgiving about the contents. The file is a
      * decrypted dump with no guarantees beyond what the writer put in it, so a
@@ -309,13 +312,15 @@ object TrackBackupFile {
      * The one hard refusal is a file that is not a Track export at all: silently
      * finding zero places in someone's Note backup is worse than saying so.
      */
-    fun read(text: String): ReadResult {
+    fun read(text: String, words: Words): ReadResult {
         val parsed = try {
             JsonParser.parseString(text)
         } catch (e: Exception) {
-            return ReadResult.Failed("Couldn't read that file: ${e.message}")
+            // The parser's own words are for developers, and can quote the file: only its kind is logged.
+            android.util.Log.w("TrackBackupFile", "Not readable as JSON: ${e.javaClass.simpleName}")
+            return ReadResult.Failed(words.get(R.string.settings_restore_unreadable))
         }
-        if (!parsed.isJsonObject) return ReadResult.Failed(NOT_A_BACKUP)
+        if (!parsed.isJsonObject) return ReadResult.Failed(words.get(R.string.restore_not_a_track_export))
         val file = parsed.asJsonObject
 
         // A sealed container is also JSON and comes from the same file picker,
@@ -333,23 +338,24 @@ object TrackBackupFile {
             file.getAsJsonObject("export")?.stringOrNull("product") == PRODUCT ||
                 file.getAsJsonObject("metadata")?.stringOrNull("user_id") != null ||
                 file.get("places")?.isJsonArray == true
-        if (!looksLikeTrack) return ReadResult.Failed(NOT_A_BACKUP)
+        if (!looksLikeTrack) return ReadResult.Failed(words.get(R.string.restore_not_a_track_export))
 
         return ReadResult.Ok(file)
     }
 
-    /** What the file itself admits it is missing, for the user to see up front. */
-    fun warnings(file: JsonObject): List<String> {
+    /**
+     * What the file itself admits it is missing, for the user to see up front: its own
+     * reason as the file says it, else a line in [words].
+     */
+    fun warnings(file: JsonObject, words: Words): List<String> {
         val export = file.getAsJsonObject("export") ?: return emptyList()
         val complete = export.get("is_complete")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true
         if (complete) return emptyList()
         return listOf(
             export.stringOrNull("incomplete_reason")
-                ?: "This export file is incomplete, so some data is missing."
+                ?: words.get(R.string.restore_file_incomplete)
         )
     }
-
-    private const val NOT_A_BACKUP = "That file isn't a Pingolin Track export."
 
     internal fun JsonObject.stringOrNull(field: String): String? =
         get(field)?.takeIf { it.isJsonPrimitive }?.asString

@@ -18,6 +18,7 @@
 
 package com.pingolin.track.ui.circles
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
@@ -53,6 +54,11 @@ class CirclesAdapter(
     private val onLockedInfoClick: (CircleEntity) -> Unit = {},
     /** The row's waiting-to-sync line: open that circle's list of changes. */
     private val onPendingClick: (CircleEntity) -> Unit = {},
+    /**
+     * Report the circle's name: offered to a member who doesn't own it, while this phone can read it and Pingolin
+     * hasn't hidden it.
+     */
+    private val onReportClick: (CircleEntity) -> Unit = {},
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     companion object {
@@ -62,12 +68,12 @@ class CirclesAdapter(
         /**
          * The name a row shows: any placeholder, including the raw hex or blob
          * an older app version stored for a failed decrypt, reads as the one
-         * [LockedCircle.PLACEHOLDER_NAME].
+         * locked-circle name ([LockedCircle.PLACEHOLDER_NAME] in English).
          */
-        fun sanitizeCircleName(name: String): String {
+        fun sanitizeCircleName(context: Context, name: String): String {
             return when {
-                name.isBlank() -> "Circle (unnamed)"
-                LockedCircle.isPlaceholder(name) -> LockedCircle.PLACEHOLDER_NAME
+                name.isBlank() -> context.getString(R.string.circles_unnamed)
+                LockedCircle.isPlaceholder(name) -> context.getString(R.string.circles_locked_name)
                 else -> name
             }
         }
@@ -99,9 +105,9 @@ class CirclesAdapter(
     }
 
     /** Circle id -> its line about changes waiting to sync; see CirclesViewModel. */
-    private var pendingLines: Map<String, String> = emptyMap()
+    private var pendingLines: Map<String, PendingLine> = emptyMap()
 
-    fun setPendingLines(lines: Map<String, String>) {
+    fun setPendingLines(lines: Map<String, PendingLine>) {
         if (lines == pendingLines) return
         pendingLines = lines
         if (items.isNotEmpty()) notifyItemRangeChanged(0, items.size)
@@ -231,13 +237,17 @@ class CirclesAdapter(
         private val binding: ItemCircleBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        private val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        private val dateFormat = SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdyyyy"),
+            Locale.getDefault(),
+        )
 
         fun bind(circle: CircleEntity) {
+            val context = binding.root.context
             val locked = isLocked(circle)
             binding.tvCircleName.text =
-                if (locked) LockedCircle.PLACEHOLDER_NAME else sanitizeCircleName(circle.name)
-            binding.tvCreatedAt.text = "Created ${dateFormat.format(Date(circle.createdAt))}"
+                if (locked) context.getString(R.string.circles_locked_name) else sanitizeCircleName(context, circle.name)
+            binding.tvCreatedAt.text = context.getString(R.string.circles_created_on, dateFormat.format(Date(circle.createdAt)))
 
             // A placeholder name is the only signal the user gets that this
             // device cannot open the circle, and on its own it explains nothing.
@@ -251,7 +261,11 @@ class CirclesAdapter(
             binding.tvRekeyWarning.visibility = if (warning != null) View.VISIBLE else View.GONE
             if (warning != null) binding.tvRekeyWarning.setText(warning)
 
-            val pending = pendingLines[circle.id]
+            val pending = when (val line = pendingLines[circle.id]) {
+                is PendingLine.Waiting -> context.resources.getQuantityString(R.plurals.circles_changes_waiting, line.count, line.count)
+                is PendingLine.Said -> line.line
+                null -> null
+            }
             binding.tvPendingChanges.visibility = if (pending != null) View.VISIBLE else View.GONE
             binding.tvPendingChanges.text = pending
             binding.tvPendingChanges.setOnClickListener { onPendingClick(circle) }
@@ -265,6 +279,9 @@ class CirclesAdapter(
                 binding.btnLeave.visibility = View.VISIBLE
                 binding.btnDelete.visibility = View.GONE
             }
+            // Not once Pingolin has hidden the name: the neutral word is all that shows.
+            val reportable = !circle.isOwner && !locked && !isWithheldCircleName(context, circle.name)
+            binding.btnReport.visibility = if (reportable) View.VISIBLE else View.GONE
             // An owner's and an admin's, where the invitation takes effect.
             binding.btnInvite.visibility = if (circle.id in inviteOffered) View.VISIBLE else View.GONE
 
@@ -272,6 +289,7 @@ class CirclesAdapter(
 
             binding.root.setOnClickListener { onCircleClick(circle) }
             binding.btnLeave.setOnClickListener { onLeaveClick(circle) }
+            binding.btnReport.setOnClickListener { onReportClick(circle) }
             binding.btnDelete.setOnClickListener { onDeleteClick(circle) }
             binding.btnInvite.setOnClickListener { onInviteClick(circle) }
 

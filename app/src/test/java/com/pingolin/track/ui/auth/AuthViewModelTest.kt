@@ -90,7 +90,7 @@ class AuthViewModelTest {
         // attestationManager is injected but unused: registration happens in
         // the account portal, and the sign-in path never attests.
 
-        viewModel = AuthViewModel(authRepository, sessionManager, mapPrewarmer, attestationManager)
+        viewModel = AuthViewModel(authRepository, sessionManager, mapPrewarmer, attestationManager, com.pingolin.track.testutil.EnglishWords)
     }
 
     @After
@@ -214,7 +214,7 @@ class AuthViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue("State should be Error", state is AuthUiState.Error)
-        assertEquals("No pending 2FA verification", (state as AuthUiState.Error).message)
+        assertEquals(com.pingolin.track.testutil.EnglishWords.get(com.pingolin.track.R.string.auth_two_step_ended), (state as AuthUiState.Error).message)
     }
 
     @Test
@@ -381,7 +381,7 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { authRepository.verify2fa(any(), any(), any(), any()) }
-        assertEquals("No pending 2FA verification", (viewModel.uiState.value as AuthUiState.Error).message)
+        assertEquals(com.pingolin.track.testutil.EnglishWords.get(com.pingolin.track.R.string.auth_two_step_ended), (viewModel.uiState.value as AuthUiState.Error).message)
     }
 
     @Test
@@ -395,7 +395,7 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { authRepository.verify2fa(any(), any(), any(), any()) }
-        assertEquals("No pending 2FA verification", (viewModel.uiState.value as AuthUiState.Error).message)
+        assertEquals(com.pingolin.track.testutil.EnglishWords.get(com.pingolin.track.R.string.auth_two_step_ended), (viewModel.uiState.value as AuthUiState.Error).message)
     }
 
     @Test

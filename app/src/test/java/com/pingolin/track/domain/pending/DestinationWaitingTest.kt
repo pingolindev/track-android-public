@@ -32,6 +32,7 @@ import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.DestinationRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
 import com.pingolin.track.domain.repository.LocationRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.util.SessionManager
@@ -78,6 +79,7 @@ class DestinationWaitingTest {
         tracksApi, destinationDao, mockk(relaxed = true), mockk(relaxed = true),
         mockk<SessionManager>(relaxed = true) { every { getUserId() } returns me },
         cryptoManager, privacySettingDao, circleRepository, pendingChangesIn(dao, now = { now }),
+        words = com.pingolin.track.testutil.EnglishWords,
     )
 
     @Test
@@ -116,7 +118,7 @@ class DestinationWaitingTest {
         val arrivedAt = now - 60_000
         val result = repository.reportArrival("dest-1", "c-1", 51.50735, -0.12776, occurredAtMs = arrivedAt, keepIfBehind = true)
 
-        assertEquals(PendingLines.ARRIVED, result.exceptionOrNull()?.message)
+        assertEquals(PendingLines.arrived(EnglishWords), result.exceptionOrNull()?.message)
         val kept = PendingInputs.read(dao.changes.value.single()) as PendingInputs.Arrived
         assertEquals(arrivedAt, kept.arrivedAt)
         val bubble = LocationRepository.coarsenLocation(51.50735, -0.12776, 2 * LocationRepository.METERS_PER_MILE)
@@ -162,7 +164,7 @@ class DestinationWaitingTest {
             coEvery { reportArrival(any(), any(), any(), any(), any(), any(), any()) } returns
                 Result.success(ReportArrivalResponse("dest-1", "e-1", 1))
         }
-        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
         val run = PendingRun(kept.id, kept.id)
 
         val outcome = executors.forKind(PendingKind.ARRIVED)!!.run(kept, stored, run)
@@ -178,7 +180,7 @@ class DestinationWaitingTest {
         val destinations = mockk<DestinationRepository> {
             coEvery { refreshDestinationsListed() } returns DestinationRepository.ListedDestinations(mapOf("dest-1" to "cancelled"), whole = true)
         }
-        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.ARRIVED)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -192,7 +194,7 @@ class DestinationWaitingTest {
         val kept = dao.changes.value.single()
         // The whole list leaves arrived destinations out.
         val destinations = mockk<DestinationRepository> { coEvery { refreshDestinationsListed() } returns DestinationRepository.ListedDestinations(emptyMap(), whole = true) }
-        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.ARRIVED)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -219,7 +221,7 @@ class DestinationWaitingTest {
         repository.reportArrival("dest-1", "c-1", null, null, occurredAtMs = now, keepIfBehind = true)
         val kept = dao.changes.value.single()
         val destinations = mockk<DestinationRepository>(relaxed = true) { coEvery { refreshDestinationsListed() } returns null }
-        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), { destinations }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.ARRIVED)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -235,7 +237,7 @@ class DestinationWaitingTest {
         val full = mockk<DestinationRepository>(relaxed = true) {
             coEvery { refreshDestinationsListed() } returns DestinationRepository.ListedDestinations(mapOf("dest-2" to DestinationRepository.STATUS_ACTIVE), whole = false)
         }
-        val waiting = PendingExecutors(mockk(), { full }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val waiting = PendingExecutors(mockk(), { full }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
             .forKind(PendingKind.ARRIVED)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
         assertEquals(PendingOutcome.Transient(maybeSent = false), waiting)
         coVerify(exactly = 0) { full.reportArrival(any(), any(), any(), any(), any(), any(), any()) }
@@ -246,7 +248,7 @@ class DestinationWaitingTest {
             coEvery { reportArrival(any(), any(), any(), any(), any(), any(), any()) } returns
                 Result.success(ReportArrivalResponse("dest-1", "e-1", 1))
         }
-        val sent = PendingExecutors(mockk(), { listed }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val sent = PendingExecutors(mockk(), { listed }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
             .forKind(PendingKind.ARRIVED)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
         assertEquals(PendingOutcome.Done(), sent)
         coVerify(exactly = 1) { listed.reportArrival("dest-1", "c-1", any(), any(), any(), any(), any()) }

@@ -21,6 +21,7 @@ package com.pingolin.track.domain.pending
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.CircleMemberDao
 import com.pingolin.track.data.local.entity.CircleEntity
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -47,7 +48,7 @@ class PendingChangesTest {
             CircleEntity(id = arg(0), name = "Family", encryptedKey = null, createdAt = 0, updatedAt = 0)
         }
     }
-    private val store = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true))
+    private val store = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true), EnglishWords)
         .also { it.now = { clock } }
     private var clock = 1_000_000L
 
@@ -59,7 +60,7 @@ class PendingChangesTest {
         val result = store.queue<Unit>("c-1", checkIn())
 
         val queued = result.exceptionOrNull() as QueuedForSync
-        assertEquals(PendingLines.CHECK_IN, queued.message)
+        assertEquals(PendingLines.checkIn(EnglishWords), queued.message)
         val kept = dao.changes.value.single()
         assertEquals(queued.changeId, kept.id)
         assertEquals("me", kept.account)
@@ -238,10 +239,10 @@ class PendingChangesTest {
     @Test
     fun `the sign-out line counts what is waiting`() = runTest {
         store.queue<Unit>("c-1", checkIn())
-        assertEquals("1 change waiting to sync on this phone won't be made.", PendingLines.signOut(store.waitingCount()))
+        assertEquals("1 change waiting to sync on this phone won't be made.", PendingLines.signOut(EnglishWords, store.waitingCount()))
         clock += 3_000
         store.queue<Unit>("c-1", checkIn(message = "x", at = clock))
-        assertEquals("2 changes waiting to sync on this phone won't be made.", PendingLines.signOut(store.waitingCount()))
+        assertEquals("2 changes waiting to sync on this phone won't be made.", PendingLines.signOut(EnglishWords, store.waitingCount()))
     }
 
     private suspend fun askedAbout(inputs: PendingInputs, ask: PendingQuestions.Ask): String {
@@ -328,7 +329,7 @@ class PendingChangesTest {
         account = "someone-else"
         store.queue<Unit>("c-1", checkIn("other"))
         account = canonical
-        val fresh = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true))
+        val fresh = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true), EnglishWords)
 
         assertEquals(1, fresh.waitingCount())
         assertEquals(setOf(canonical, "someone-else"), dao.changes.value.map { it.account }.toSet())
@@ -348,7 +349,7 @@ class PendingChangesTest {
                 dao.reassign(from, to)
             }
         }
-        val fresh = PendingChanges(flaky, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true))
+        val fresh = PendingChanges(flaky, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true), EnglishWords)
 
         assertEquals("not moved yet", 0, fresh.waitingCount())
         failing = false

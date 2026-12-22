@@ -69,7 +69,7 @@ class FrozenOnMapTest {
     fun `the map draws it greyed and labelled, and never as where they are now`() {
         val map = File("src/main/java/com/pingolin/track/ui/map/MapFragment.kt").readText()
         // The marker: grey, "Location sharing off", no place, no heading or accuracy, no SOS.
-        assertTrue(map.contains("val isStale = frozen || ageMs > 15 * 60_000L"))
+        assertTrue(map.contains("val isStale = frozen || !com.pingolin.track.domain.LiveWindow.isLive(ageMs)"))
         assertTrue(map.contains("val caption = if (frozen) getString(R.string.member_sharing_off) else formatRelativeAge(ageMs)"))
         assertTrue(map.contains("val atPlaceName = if (!showsPoint || frozen) null"))
         assertTrue(map.contains("if (showsPoint && !frozen) {"))

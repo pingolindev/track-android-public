@@ -18,8 +18,10 @@
 
 package com.pingolin.track.util
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.NotificationDao
 import com.pingolin.track.domain.repository.NotificationRepository
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -79,7 +81,7 @@ class DatabaseUnavailableTest {
     fun `the database not opening, bare or wrapped once, shows nothing and looks again - a bug surfaces, unsaid`() = runTest {
         val family = listOf(
             refused,
-            DeviceLockedException(java.security.KeyStoreException("locked")),
+            DeviceLockedException(EnglishWords.get(R.string.security_unlock_phone), java.security.KeyStoreException("locked")),
             SecureStorageUnavailableException(java.security.ProviderException("no key")),
             // The passphrase's store, and the session's, refusing.
             SecurityException("Cannot initialize secure storage"),
@@ -169,7 +171,7 @@ class DatabaseUnavailableTest {
     @Test
     fun `the unread count with a database that can't be opened is none - no crash`() = runTest {
         val dao = mockk<NotificationDao> { every { observeUnreadCount() } returns flow { throw refused } }
-        val repository = NotificationRepository(mockk(relaxed = true), dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+        val repository = NotificationRepository(mockk(relaxed = true), dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), com.pingolin.track.testutil.EnglishWords)
         assertEquals(0, repository.observeUnreadCount().first())
         assertSame(refused, DatabaseUnavailable.failure.value)
     }

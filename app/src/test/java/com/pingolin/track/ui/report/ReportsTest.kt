@@ -57,6 +57,84 @@ class ReportsTest {
         val c = Reports.request(checkIn, ReportCategory.THREAT, "", true)
         assertEquals("author", c.reportedUserId)
         assertEquals("check", c.subjectId)
+
+        // Someone else's destination: its circle, itself, a copy of its name; its maker is the server's to find.
+        val destination = ReportSubject(ReportSubject.Kind.DESTINATION, "circle", "maker", "trip", copyText = "Gym")
+        val d = Reports.request(destination, ReportCategory.THREAT, "", true)
+        assertEquals("destination", d.kind)
+        assertEquals("circle", d.circleId)
+        assertNull(d.reportedUserId)
+        assertEquals("trip", d.subjectId)
+        assertEquals("Gym", d.contentText)
+
+        // A circle's name: the circle and a copy of the name, never a person or a subject.
+        val circle = ReportSubject(ReportSubject.Kind.CIRCLE, "circle", "someone", "something", copyText = "Rude")
+        val n = Reports.request(circle, ReportCategory.HATE, "", true)
+        assertEquals("circle", n.kind)
+        assertEquals("circle", n.circleId)
+        assertNull(n.reportedUserId)
+        assertNull(n.subjectId)
+        assertEquals("Rude", n.contentText)
+        assertEquals(com.pingolin.track.R.string.report_copy_name, ReportSubject.Kind.CIRCLE.copyLabel)
+    }
+
+    @Test
+    fun `a place's copy holds its name and its notes`() {
+        assertEquals("School\nBack gate code 1234", Reports.placeCopy("School", "  Back gate code 1234 "))
+        assertEquals("School", Reports.placeCopy("School", "  "))
+        assertEquals("School", Reports.placeCopy("School", null))
+        assertEquals("Only notes", Reports.placeCopy(" ", "Only notes"))
+        val map = java.io.File("src/main/java/com/pingolin/track/ui/map/MapFragment.kt").readText()
+        assertTrue(map.contains("copyText = com.pingolin.track.ui.report.Reports.placeCopy(place.name, place.notes),"))
+    }
+
+    @Test
+    fun `someone else's destination offers Report, and one's own doesn't`() {
+        val adapter = java.io.File("src/main/java/com/pingolin/track/ui/destinations/DestinationAdapter.kt").readText()
+        assertTrue(adapter.contains("binding.btnReport.visibility = if (item.isMine) View.GONE else View.VISIBLE"))
+        assertTrue(adapter.contains("binding.btnReport.setOnClickListener { onReportClick(destination) }"))
+        val fragment = java.io.File("src/main/java/com/pingolin/track/ui/destinations/DestinationsFragment.kt").readText()
+        assertTrue(fragment.contains("kind = com.pingolin.track.ui.report.ReportSubject.Kind.DESTINATION,"))
+        assertTrue(fragment.contains("copyText = destination.destName,"))
+    }
+
+    @Test
+    fun `a member who doesn't own a circle may report its name, and only while this phone can read it`() {
+        val adapter = java.io.File("src/main/java/com/pingolin/track/ui/circles/CirclesAdapter.kt").readText()
+        // And not once Pingolin has hidden the name (WithheldCircleNameTest).
+        assertTrue(adapter.contains("val reportable = !circle.isOwner && !locked && !isWithheldCircleName(context, circle.name)\n" +
+            "            binding.btnReport.visibility = if (reportable) View.VISIBLE else View.GONE"))
+        assertTrue(adapter.contains("binding.btnReport.setOnClickListener { onReportClick(circle) }"))
+        val fragment = java.io.File("src/main/java/com/pingolin/track/ui/circles/CirclesFragment.kt").readText()
+        assertTrue(fragment.contains("kind = com.pingolin.track.ui.report.ReportSubject.Kind.CIRCLE,"))
+        assertTrue(fragment.contains("copyText = CirclesAdapter.sanitizeCircleName(requireContext(), circle.name),"))
+        val row = java.io.File("src/main/res/layout/item_circle.xml").readText()
+        assertTrue("a 48 dp target with a spoken name", row.contains("android:id=\"@+id/btnReport\"\n            android:layout_width=\"48dp\"\n            android:layout_height=\"48dp\""))
+        assertTrue(row.contains("android:contentDescription=\"@string/report_title\""))
+    }
+
+    @Test
+    fun `a circle whose name Pingolin hid shows the neutral word and its name is never sealed again`() {
+        val repo = java.io.File("src/main/java/com/pingolin/track/domain/repository/CircleRepository.kt").readText()
+        // Shown: the neutral word in quotes (WithheldCircleNameTest), unless the circle is locked here; the name is
+        // still opened for its key.
+        assertTrue(repo.contains("if (dto.nameWithheld && opened != LockedCircle.PLACEHOLDER_NAME) {\n" +
+            "            context.getString(com.pingolin.track.R.string.circle_name_withheld_quoted)"))
+        assertTrue(repo.contains("val decryptedName = decryptCircleName(dto)\n        return CircleEntity(\n            id = dto.id,\n" +
+            "            name = shownName(dto, decryptedName),"))
+        // Never sealed again: a key change carries no name for it.
+        val sealable = repo.substring(repo.indexOf("private fun sealableName(circle: CircleEntity): String? {"))
+        assertTrue(sealable.indexOf("if (circle.id in withheldNames) return null") in 0 until sealable.indexOf("decryptDataV2Opened"))
+        assertTrue(repo.contains("if (dto.nameWithheld) withheldNames.add(dto.id) else withheldNames.remove(dto.id)"))
+        // The server's word, absent (false) from older servers.
+        val dto = java.io.File("src/main/java/com/pingolin/track/data/remote/dto/Dtos.kt").readText()
+        assertTrue(dto.contains("@SerializedName(\"name_withheld\") val nameWithheld: Boolean = false,"))
+        // The export keeps the membership, with no name and the mark (format 1.13), before anything is opened.
+        val export = java.io.File("src/main/java/com/pingolin/track/domain/repository/ExportRepository.kt").readText()
+        val membership = export.substring(export.indexOf("private fun decryptCircleMembership("))
+        assertTrue(membership.indexOf("if (membership.nameWithheld) {") in 0 until membership.indexOf("decryptDataV2("))
+        assertTrue(java.io.File("src/main/java/com/pingolin/track/domain/backup/TrackBackupFile.kt").readText()
+            .contains("if (c.nameWithheld) addProperty(\"name_withheld\", true)"))
     }
 
     @Test
@@ -111,7 +189,8 @@ class ReportsTest {
     fun `the support line and the confirmation say what the procedure promises`() {
         val res = listOf("app/src/main/res/values/strings.xml", "src/main/res/values/strings.xml").map(::File).first { it.exists() }
         val strings = res.readText()
-        assertTrue(strings.contains("""<string name="report_support_line">Talk to someone you trust. In the UK, call Childline free on 0800 1111 or visit childline.org.uk.</string>"""))
+        // The UK's line comes from the helpline table (HelplinesTest), with the same words.
+        assertTrue(strings.contains("""<string name="report_helpline_gb">Talk to someone you trust. In the UK, call %1${'$'}s free on %2${'$'}s or visit %3${'$'}s.</string>"""))
         assertTrue(strings.contains("""<string name="report_sent">Sent. Your reference is %1${'$'}s. We aim to decide within 5 working days.</string>"""))
         // The same words as iOS and the policy.
         assertTrue(strings.contains("""<string name="report_photo">Report profile picture</string>"""))

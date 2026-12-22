@@ -436,13 +436,13 @@ class LocationTrackingService : Service() {
         // freshest "last seen".
         private const val LIVENESS_CHECKIN_INTERVAL_MS = 5 * 60_000L
 
-        // Battery saver checks in more slowly, but it does check in. "Save battery"
-        // must not read as "look dead": the split is there because a live
-        // phone which is merely not moving is not inactive, and a phone conserving
-        // power is the case where that distinction matters most to whoever is
-        // watching. It checks in on the batch interval the user picked (the 5/15/30/60
-        // minute chips); this is the default when none is passed, matching the 15-minute
-        // default chip.
+        // Battery saver checks in more slowly, but it does check in.
+        // "Save battery" must not read as "look dead": a live phone which
+        // is merely not moving is not inactive, and a phone conserving
+        // power is the case where that distinction matters most to
+        // whoever is watching. It checks in on the batch interval the
+        // user picked (the 5/15/30 minute chips); this is the default
+        // when none is passed, matching the 15-minute default chip.
         private const val LIVENESS_CHECKIN_INTERVAL_BATTERY_SAVER_MS = 3 * LIVENESS_CHECKIN_INTERVAL_MS
 
         // ---- Battery saver ----
@@ -453,7 +453,7 @@ class LocationTrackingService : Service() {
         // kCLLocationAccuracyHundredMeters that accepts 500 m). Clamped to the chips the
         // UI offers so a stray stored value cannot poll every second or once a day.
         private const val SAVER_POLL_MIN_MS = 5 * 60_000L
-        private const val SAVER_POLL_MAX_MS = 60 * 60_000L
+        private const val SAVER_POLL_MAX_MS = SessionManager.MAX_BATTERY_SAVER_INTERVAL * 60_000L
 
         /** The batch interval, in minutes as SessionManager stores it, as a poll period. */
         internal fun saverIntervalMsFor(minutes: Int): Long =
@@ -910,6 +910,22 @@ class LocationTrackingService : Service() {
         // How long to wait for that precise one-shot before giving up on it.
         private const val PRECISE_ONE_SHOT_TIMEOUT_MS = 30_000L
 
+        // The longest wait between two precise one-shots that keep finding nothing while still.
+        private const val PRECISE_FIX_MAX_SPACING_MS = 60 * 60_000L
+
+        /**
+         * How long after a precise one-shot the next may be asked for: one poll, and while the
+         * phone is still, twice as long after each one in a row that found nothing (5, 10, 20, 40,
+         * then 60 minutes at a 5-minute poll). Indoors with no network location and no sky, a
+         * still phone otherwise ran its GPS 30 s of every 5 minutes for nothing.
+         * A fix of any use, or motion, starts it over.
+         */
+        internal fun preciseFixSpacingMs(pollIntervalMs: Long, fruitless: Int, still: Boolean): Long {
+            if (!still || fruitless <= 0) return pollIntervalMs
+            val doubled = pollIntervalMs shl fruitless.coerceAtMost(6)
+            return minOf(doubled, maxOf(PRECISE_FIX_MAX_SPACING_MS, pollIntervalMs))
+        }
+
         /**
          * At most one precise one-shot per poll interval. Every path that asks for
          * one (a coarse fix that suggests a departure or is too rough to judge, a
@@ -1011,8 +1027,8 @@ class LocationTrackingService : Service() {
          *   600s      10 min    20 min
          *   900s      15 min    30 min
          *
-         * Battery saver checks in on its batch interval (5/15/30/60 minutes), so its
-         * threshold is 10/30/60/120 minutes. LocationHeartbeatWorker widens its own
+         * Battery saver checks in on its batch interval (5/15/30 minutes), so its
+         * threshold is 10/30/60 minutes. LocationHeartbeatWorker widens its own
          * staleness watchdog to match (heartbeatStaleThresholdMsFor), so a healthy
          * battery-saving service is never covered by a redundant heartbeat send.
          *
@@ -1066,7 +1082,7 @@ class LocationTrackingService : Service() {
         // Static flag to track service running state across app restarts
         @Volatile
         var isRunning: Boolean = false
-            private set
+            @androidx.annotation.VisibleForTesting internal set
 
         /**
          * The poll interval the running service is actually using, 0 when it is not
@@ -1078,6 +1094,33 @@ class LocationTrackingService : Service() {
         @Volatile
         var publishedPollIntervalMs: Long = 0L
             private set
+
+        /** The least time between two asked-for check-ins that skip the cadence. */
+        private const val ASKED_CHECK_IN_MIN_SPACING_MS = 15 * 60_000L
+
+        /** Whether an asked-for check-in ([requestCheckIn]) may skip the cadence now. */
+        internal fun askedCheckInMayForce(nowElapsedMs: Long, lastForcedElapsedMs: Long): Boolean =
+            lastForcedElapsedMs == 0L || nowElapsedMs - lastForcedElapsedMs >= ASKED_CHECK_IN_MIN_SPACING_MS
+
+        /**
+         * Whether a check-in may go out under the person's own settings. Distance-only (sending on a
+         * time interval off) sends none on a timer, but answers a wake push
+         * with one: the server sends it only after 40 minutes of silence, so
+         * the circles see the phone again rather than a stale position. After that one, the phone
+         * follows its settings again.
+         */
+        internal fun checkInAllowed(timeBasedEnabled: Boolean, answersWake: Boolean): Boolean =
+            timeBasedEnabled || answersWake
+
+        /** Check-ins asked for from outside the service, by reason: see [requestCheckIn]. */
+        private val checkInRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+        /**
+         * Ask the service running in this process for one check-in now, under [StillResend]'s
+         * rule (a wake push). False when none is running: the caller
+         * starts one where it may.
+         */
+        fun requestCheckIn(reason: String): Boolean = isRunning && checkInRequests.tryEmit(reason)
     }
 
     // Cached battery state to avoid expensive registerReceiver calls on every location update
@@ -1095,6 +1138,16 @@ class LocationTrackingService : Service() {
                 val status = it.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                 cachedIsCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                                    status == BatteryManager.BATTERY_STATUS_FULL
+
+                // A battery step a watcher's low-battery rule may care about: one check-in now,
+                // carrying the level, rather than at the next one, up to 15 minutes later.
+                val percent = cachedBatteryLevel
+                if (percent != null && percent != lastBatteryStepCheckInLevel &&
+                    monitoringManager.batteryStepDue(percent, cachedIsCharging)
+                ) {
+                    lastBatteryStepCheckInLevel = percent
+                    serviceScope.launch { maybeSendLivenessCheckIn(force = true) }
+                }
 
                 // Reapply the polling profile if battery tier crossed a threshold.
                 // Poll interval is step-function of tier, so intra-tier changes are no-ops.
@@ -1204,6 +1257,20 @@ class LocationTrackingService : Service() {
         // unreported, until this service's own poll next delivers, minutes later.
         serviceScope.launch {
             newestOwnFix.kept.collect { fix -> takeOneShotFix(fix) }
+        }
+        // One check-in asked for from outside (requestCheckIn): a wake push. A UnifiedPush message
+        // can come from anyone holding the endpoint, so at most one a quarter hour skips the cadence;
+        // the rest are the ordinary due test.
+        serviceScope.launch {
+            checkInRequests.collect { reason ->
+                val now = SystemClock.elapsedRealtime()
+                val force = askedCheckInMayForce(now, lastAskedCheckInElapsedMs)
+                if (force) lastAskedCheckInElapsedMs = now
+                Log.i(TAG, "Check-in asked for: $reason (forced: $force)")
+                // A wake that may skip the cadence is also answered on a distance-only phone: one
+                // check-in, at most one a quarter hour (checkInAllowed).
+                maybeSendLivenessCheckIn(force = force, answersWake = force)
+            }
         }
 
         serviceScope.launch {
@@ -1849,6 +1916,8 @@ class LocationTrackingService : Service() {
                         endDepartureWatch()
                     }
                     motionState = newState
+                    // Moving again: GPS is worth asking at once, whatever the last ones found.
+                    if (newState == MotionState.MOVING) fruitlessPreciseFixes = 0
                     if (fromRest && !watchingForDeparture) {
                         forceSendNextFix = true
                         Log.i(TAG, "Trip start — will force-send the next fresh fix")
@@ -1946,11 +2015,11 @@ class LocationTrackingService : Service() {
      * am here now", so this guard matters all the more: the timestamp
      * is left to go stale, so the warning fires.
      */
-    private fun maybeSendLivenessCheckIn() {
+    private fun maybeSendLivenessCheckIn(force: Boolean = false, answersWake: Boolean = false) {
         if (!isTracking) return
         // Distance-only users asked NOT to be sent on a timer, and a check-in is a
-        // timed send. See decideSend.
-        if (!sessionManager.isTimeBasedTrackingEnabled()) return
+        // timed send (see decideSend), except one in answer to a wake push (checkInAllowed).
+        if (!checkInAllowed(sessionManager.isTimeBasedTrackingEnabled(), answersWake)) return
 
         // Battery saver is NOT excluded: a phone saving power that stopped refreshing its
         // own liveness would read as dead to everyone watching it, the one outcome
@@ -1963,7 +2032,7 @@ class LocationTrackingService : Service() {
         // see the person back there.
         adoptNewerOwnFix()
         val cached = lastKnownFix ?: return
-        if (!livenessDue(
+        if (!force && !livenessDue(
                 System.currentTimeMillis() - lastSendTime,
                 livenessIntervalMs(),
                 currentPollIntervalMs,
@@ -1992,13 +2061,17 @@ class LocationTrackingService : Service() {
             .takeIf { it > cached.elapsedRealtimeNanos }
             ?.let { (nowNanos - it) / 1_000_000L }
         val cacheAgeMs = if (presenceAgeMs != null) minOf(fixAgeMs, presenceAgeMs) else fixAgeMs
-        if (stillRefreshCacheTooOld(cacheAgeMs, currentPollIntervalMs)) {
-            Log.d(TAG, "Liveness check-in skipped: cached fix is ${cacheAgeMs / 1000}s old — letting the timestamp go stale rather than faking it")
+        // The one rule (StillResend): re-sent for 12 hours while the motion sensors have watched
+        // since the newest evidence and recorded no movement, else only within max(2 polls, 10 min).
+        val evidenceElapsedMs = maxOf(cached.elapsedRealtimeNanos, lastPresenceConfirmedElapsedNanos) / 1_000_000L
+        val movedSince = motionDetectionManager.movedSince(evidenceElapsedMs)
+        if (!StillResend.mayResend(cacheAgeMs, movedSince, currentPollIntervalMs)) {
+            Log.d(TAG, "Liveness check-in skipped: cached fix is ${cacheAgeMs / 1000}s old (moved since: $movedSince) — letting the timestamp go stale rather than faking it")
             return
         }
 
-        Log.d(TAG, "Liveness check-in: re-sending cached fix (age=${cacheAgeMs / 1000}s) with a current timestamp")
-        handleLocationUpdate(cached, isLivenessCheckIn = true)
+        Log.d(TAG, "Liveness check-in: re-sending cached fix (age=${cacheAgeMs / 1000}s, moved since: $movedSince, forced: $force) with a current timestamp")
+        handleLocationUpdate(cached, isLivenessCheckIn = true, forcedCheckIn = force)
     }
 
     /**
@@ -2357,7 +2430,17 @@ class LocationTrackingService : Service() {
         applyPollingProfile("settings reload")
     }
 
-    private var lastSendTime = 0L
+    @Volatile private var lastSendTime = 0L
+    /** When an asked-for check-in last skipped the cadence ([askedCheckInMayForce]); 0 = never. */
+    @Volatile private var lastAskedCheckInElapsedMs = 0L
+    /** Precise one-shots in a row that found nothing: spaces the next ([preciseFixSpacingMs]). */
+    @Volatile private var fruitlessPreciseFixes = 0
+    /** A battery step was noted in an upload under way: wake the watchers once it lands. */
+    @Volatile private var pendingBatteryWake = false
+    /** The level the last battery-step check-in was asked for, so one step asks once. */
+    @Volatile private var lastBatteryStepCheckInLevel: Int? = null
+    /** Held while one fix's send is decided: see [handleLocationUpdate]. */
+    private val sendDecisionLock = Any()
 
     // Wall-clock timestamp of the last send that actually succeeded (any target). 0 = never.
     // `lastSendTime` above is set pre-send for the time-based filter; this field is set
@@ -2391,6 +2474,13 @@ class LocationTrackingService : Service() {
     private fun onAnySendLanded() {
         consecutiveSendFailures = 0
         rearmWatchdogIfDue()
+        if (pendingBatteryWake) {
+            pendingBatteryWake = false
+            serviceScope.launch {
+                runCatching { monitoringManager.wakeBatteryWatchersNow() }
+                    .onFailure { Log.w(TAG, "Battery watchers' wake failed: ${it.message}") }
+            }
+        }
     }
 
     /**
@@ -2464,6 +2554,7 @@ class LocationTrackingService : Service() {
         when (coarseStillFixVerdict(location.accuracy, distanceM)) {
             CoarseStillVerdict.CONFIRMS_PRESENCE -> {
                 lastPresenceConfirmedElapsedNanos = location.elapsedRealtimeNanos
+                fruitlessPreciseFixes = 0
                 // A fresh fix, even a rough one, is proof the location stack works.
                 stampFixHealth()
                 Log.d(TAG, "Coarse STILL fix (${location.accuracy.toInt()}m) confirms presence ${distanceM?.toInt()}m from the last precise fix")
@@ -2532,8 +2623,9 @@ class LocationTrackingService : Service() {
     private fun requestPreciseFix(reason: String) {
         if (preciseFixInFlight) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        if (!preciseFixRequestDue(nowElapsed, lastPreciseFixRequestElapsedMs, currentPollIntervalMs)) {
-            Log.d(TAG, "Precise fix not requested ($reason): one was taken less than a poll ago")
+        val spacing = preciseFixSpacingMs(currentPollIntervalMs, fruitlessPreciseFixes, motionState == MotionState.STILL)
+        if (!preciseFixRequestDue(nowElapsed, lastPreciseFixRequestElapsedMs, spacing)) {
+            Log.d(TAG, "Precise fix not requested ($reason): one was asked for less than ${spacing / 60_000L} min ago")
             return
         }
         lastPreciseFixRequestElapsedMs = nowElapsed
@@ -2545,7 +2637,8 @@ class LocationTrackingService : Service() {
                     locationProvider.currentLocation(LocationAccuracy.HIGH)
                 }
                 if (fix == null) {
-                    Log.d(TAG, "Precise one-shot produced no fix")
+                    fruitlessPreciseFixes++
+                    Log.d(TAG, "Precise one-shot produced no fix ($fruitlessPreciseFixes in a row)")
                     return@launch
                 }
                 val previous = lastKnownFix
@@ -2603,6 +2696,8 @@ class LocationTrackingService : Service() {
         isLivenessCheckIn: Boolean = false,
         /** Taken and sent outside this service ([takeOneShotFix]): bookkeeping and checks, no send. */
         alreadySent: Boolean = false,
+        /** A check-in asked for now ([requestCheckIn]): the cadence is not waited for. */
+        forcedCheckIn: Boolean = false,
     ) {
         // Filter out low-accuracy locations to save bandwidth, at the threshold
         // of the mode: the real-time threshold in battery saver would discard
@@ -2662,6 +2757,8 @@ class LocationTrackingService : Service() {
             // The keep-alive geofence: around this start's first fix, and again once the phone
             // is out of it. Never per fix.
             maybeArmGeofence(location)
+            // A position: the GPS retries start over at one a poll (preciseFixSpacingMs).
+            fruitlessPreciseFixes = 0
         }
 
         // Stamp the health clock. Deliberately after the accuracy and staleness
@@ -2757,43 +2854,61 @@ class LocationTrackingService : Service() {
         //
         // It forces a HISTORY send specifically. Anchoring a trip, or putting a
         // position behind a place-crossing alert, are both cases where the row has to
-        // survive: a check-in would leave the trip with no start and the alert unable
-        // to say where.
-        val tripStartSend = forceSendNextFix
-        if (tripStartSend) {
-            forceSendNextFix = false
-            Log.i(TAG, "Trip start — bypassing distance/time filter to anchor trip")
+        // survive: a check-in would leave the trip with no start and the alert
+        // unable to say where. One decision at a time. Fixes reach this method on
+        // the subscription's thread, the precise one-shot's coroutine and the
+        // check-in tick; Play services hands a precise one-shot's fix to the
+        // subscription as well, so without the lock two threads read the clock below
+        // before either moves it, and both send: a pair of check-ins under a second
+        // apart. The clock is read and moved under this lock, and a check-in another
+        // path has made in the meantime makes this one not due.
+        var tripStartSend = false
+        val decision = synchronized(sendDecisionLock) {
+            tripStartSend = forceSendNextFix
+            if (tripStartSend) {
+                forceSendNextFix = false
+                Log.i(TAG, "Trip start — bypassing distance/time filter to anchor trip")
+            }
+            val now = System.currentTimeMillis()
+            val decided = decideSendForFix(
+                forceSend = tripStartSend,
+                isLivenessCheckIn = isLivenessCheckIn,
+                // Distance from the last position committed to HISTORY, not from the last
+                // thing sent. A check-in must NOT advance this baseline: on a device
+                // drifting slowly, re-anchoring on every check-in would let it travel an
+                // unbounded distance without ever crossing the threshold, and its history
+                // would be a single point.
+                movedMeters = lastSentLocation?.distanceTo(location),
+                distanceThresholdMeters = distanceThresholdMeters,
+                msSinceLastSend = now - lastSendTime,
+                timeEnabled = sessionManager.isTimeBasedTrackingEnabled(),
+                distanceEnabled = isDistanceTrackingEnabled,
+                livenessIntervalMs = livenessIntervalMs(),
+                pollIntervalMs = currentPollIntervalMs,
+            )
+            // The tick's check-in was found due before this lock; a send by another path since
+            // makes it not due any more. The same test as the tick's, so no slack is lost. Only
+            // a plain check-in: a trip start taken above always goes.
+            val stillDue = decided != LocationSendDecision.LIVENESS || !isLivenessCheckIn || forcedCheckIn ||
+                livenessDue(now - lastSendTime, livenessIntervalMs(), currentPollIntervalMs)
+            if (decided == LocationSendDecision.NONE || !stillDue) {
+                LocationSendDecision.NONE
+            } else {
+                // Update lastSentLocation synchronously, before launching the send, so
+                // the next fix sees the correct reference point for distance calculations.
+                //
+                // HISTORY only, for the reason given above. lastSendTime advances for both:
+                // it is the check-in clock, and a history send refreshes what peers see
+                // just as a check-in does, so it postpones the next one.
+                if (decided == LocationSendDecision.HISTORY) {
+                    lastSentLocation = location
+                    rememberHistorySentPosition(location)
+                }
+                lastSendTime = now
+                decided
+            }
         }
-        val decision = decideSendForFix(
-            forceSend = tripStartSend,
-            isLivenessCheckIn = isLivenessCheckIn,
-            // Distance from the last position committed to HISTORY, not from the last
-            // thing sent. A check-in must NOT advance this baseline: on a device
-            // drifting slowly, re-anchoring on every check-in would let it travel an
-            // unbounded distance without ever crossing the threshold, and its history
-            // would be a single point.
-            movedMeters = lastSentLocation?.distanceTo(location),
-            distanceThresholdMeters = distanceThresholdMeters,
-            msSinceLastSend = System.currentTimeMillis() - lastSendTime,
-            timeEnabled = sessionManager.isTimeBasedTrackingEnabled(),
-            distanceEnabled = isDistanceTrackingEnabled,
-            livenessIntervalMs = livenessIntervalMs(),
-            pollIntervalMs = currentPollIntervalMs,
-        )
         if (decision == LocationSendDecision.NONE) return
-
-        // Update lastSentLocation synchronously before launching coroutine
-        // so the next GPS callback (which arrives on the same handler thread)
-        // sees the correct reference point for distance calculations.
-        //
-        // HISTORY only, for the reason given above. lastSendTime advances for both:
-        // it is the check-in clock, and a history send refreshes what peers see just
-        // as a check-in does, so it postpones the next one.
-        if (decision == LocationSendDecision.HISTORY) {
-            lastSentLocation = location
-            rememberHistorySentPosition(location)
-        }
-        lastSendTime = System.currentTimeMillis()
 
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "Sending $decision: ${location.latitude}, ${location.longitude} (accuracy: ${location.accuracy}m, fixAge=${fixAgeMs}ms, tripStart=$tripStartSend, motion=$motionState)")
@@ -2803,9 +2918,10 @@ class LocationTrackingService : Service() {
                 val batteryLevel = getBatteryLevel()
                 val isCharging = isDeviceCharging()
 
-                // Update battery monitor for E2EE-compliant low battery alerts
-                if (batteryLevel != null) {
-                    monitoringManager.updateBatteryLevel(batteryLevel, isCharging)
+                // Low-battery alerts: the level goes in this upload, and the watchers are
+                // woken once it has landed (onAnySendLanded), so they read the new level.
+                if (batteryLevel != null && monitoringManager.noteBatteryLevel(batteryLevel, isCharging)) {
+                    pendingBatteryWake = true
                 }
 
                 // The boundary reload and the place-alert check run before
@@ -3136,9 +3252,9 @@ class LocationTrackingService : Service() {
         // The stored preference, not isBatterySaverMode: this runs from onStartCommand
         // before startTracking has set the mode for this start.
         val contentText = notSharingText() ?: if (sessionManager.isBatterySaverEnabled()) {
-            "Battery saver • ${saverCadenceLabel()}"
+            saverMinutes().let { resources.getQuantityString(R.plurals.notif_ongoing_saver, it, it) }
         } else {
-            "Location sharing is active"
+            getString(R.string.notif_ongoing_sharing)
         }
         return buildNotification(contentText)
     }
@@ -3171,7 +3287,7 @@ class LocationTrackingService : Service() {
 
         return NotificationCompat.Builder(this, TrackApplication.LOCATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Track")
+            .setContentTitle(getString(R.string.notif_ongoing_title))
             .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -3182,9 +3298,9 @@ class LocationTrackingService : Service() {
             .build()
     }
 
-    /** "every 15 min": the batch interval, as the notification states it. */
-    private fun saverCadenceLabel(): String =
-        "updates every ${saverIntervalMsFor(sessionManager.getBatterySaverInterval()) / 60_000L} min"
+    /** The minutes between the battery saver's batches, as the notification states them ("every 15 min"). */
+    private fun saverMinutes(): Int =
+        (saverIntervalMsFor(sessionManager.getBatterySaverInterval()) / 60_000L).toInt()
 
     private fun updateNotification(location: android.location.Location?) {
         val now = System.currentTimeMillis()
@@ -3262,7 +3378,11 @@ class LocationTrackingService : Service() {
         if (pushRouteSharing.isBlocked()) return getString(R.string.notification_not_sharing_no_push)
         return when (sharingNow) {
             SharingNow.SHARING -> null
-            SharingNow.PAUSED -> getString(R.string.notification_sharing_paused)
+            // A known minor is told their own history is still saved: every circle is paused, but the phone keeps
+            // sending to the account's own copy.
+            SharingNow.PAUSED -> getString(
+                if (sessionManager.isMinor()) R.string.notification_sharing_paused_history_saved else R.string.notification_sharing_paused,
+            )
             SharingNow.OFF -> getString(R.string.member_sharing_off)
         }
     }
@@ -3275,20 +3395,23 @@ class LocationTrackingService : Service() {
         if (!com.pingolin.track.util.LocationAccess.servicesOn(this)) {
             return getString(R.string.notification_location_services_off)
         }
-        val prefix = if (isBatterySaverMode) "Battery saver, ${saverCadenceLabel()}" else "Location sharing active"
+        val prefix = if (isBatterySaverMode) saverMinutes().let { resources.getQuantityString(R.plurals.notif_ongoing_saver_active, it, it) }
+            else getString(R.string.notif_ongoing_sharing_active)
         val last = observedLastSuccessfulSendAt()
         val ageSuffix = when {
-            last == 0L -> "waiting for first send"
+            last == 0L -> getString(R.string.notif_ongoing_waiting)
             else -> {
                 val ageMs = nowMs - last
                 when {
-                    ageMs < 60_000L -> "Last shared: just now"
-                    ageMs < 3_600_000L -> "Last shared: ${ageMs / 60_000L}m ago"
-                    else -> "Last shared: ${ageMs / 3_600_000L}h ago"
+                    ageMs < 60_000L -> getString(R.string.notif_ongoing_last_shared_now)
+                    ageMs < 3_600_000L -> (ageMs / 60_000L).toInt()
+                        .let { resources.getQuantityString(R.plurals.notif_ongoing_last_shared_minutes, it, it) }
+                    else -> (ageMs / 3_600_000L).toInt()
+                        .let { resources.getQuantityString(R.plurals.notif_ongoing_last_shared_hours, it, it) }
                 }
             }
         }
-        return "$prefix • $ageSuffix"
+        return getString(R.string.notif_ongoing_status, prefix, ageSuffix)
     }
 
     /**

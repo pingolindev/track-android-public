@@ -130,6 +130,7 @@ class BoundaryCrossingEmitTest {
             circleRepository = circleRepository,
             pendingCrossingDao = pendingCrossingDao,
             pauseIntervals = pauseIntervals,
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 
@@ -381,7 +382,8 @@ class BoundaryCrossingEmitTest {
         pauseIntervals.observe(CIRCLE, notSharing = false, deadlineMs = null,
             server = listOf(PauseIntervals.Interval(now - 60 * minute, now - 30 * minute)))
         repo = BoundaryRepository(tracksApi, placeRepository, mockk(relaxed = true), cryptoManager, mockk(relaxed = true),
-            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals)
+            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals,
+            words = com.pingolin.track.testutil.EnglishWords)
 
         val result = replayAt(now - 45 * minute)
 
@@ -394,7 +396,8 @@ class BoundaryCrossingEmitTest {
         coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
         pauseIntervals = PauseIntervals.inMemory(now = { now })
         repo = BoundaryRepository(tracksApi, placeRepository, mockk(relaxed = true), cryptoManager, mockk(relaxed = true),
-            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals)
+            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals,
+            words = com.pingolin.track.testutil.EnglishWords)
 
         val result = replayAt(now - 10 * minute)
 
@@ -409,7 +412,8 @@ class BoundaryCrossingEmitTest {
         pauseIntervals.observe(CIRCLE, notSharing = false, deadlineMs = null,
             server = listOf(PauseIntervals.Interval(now - 60 * minute, now - 30 * minute)))
         repo = BoundaryRepository(tracksApi, placeRepository, mockk(relaxed = true), cryptoManager, mockk(relaxed = true),
-            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals)
+            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals,
+            words = com.pingolin.track.testutil.EnglishWords)
 
         replayAt(now - 10 * minute)
 
@@ -421,7 +425,8 @@ class BoundaryCrossingEmitTest {
         coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
         pauseIntervals = PauseIntervals.inMemory(now = { now })
         repo = BoundaryRepository(tracksApi, placeRepository, mockk(relaxed = true), cryptoManager, mockk(relaxed = true),
-            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals)
+            mockk(relaxed = true), privacySettingDao, circleRepository, pendingCrossingDao, pauseIntervals,
+            words = com.pingolin.track.testutil.EnglishWords)
 
         replayAt(now - 30_000L)
 

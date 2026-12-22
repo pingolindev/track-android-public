@@ -24,6 +24,7 @@ import com.pingolin.track.data.remote.dto.DataExportResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.ExportMetadata
 import com.pingolin.track.data.remote.dto.PlaceExport
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -46,7 +47,7 @@ class ExportPagingTest {
 
     private val api: TrackApi = mockk()
     private val crypto: CryptoManager = mockk(relaxed = true)
-    private val repo = ExportRepository(api, crypto, mockk(), mockk())
+    private val repo = ExportRepository(api, crypto, mockk(), mockk(), words = EnglishWords)
 
     private fun meta(
         places: Boolean = false,

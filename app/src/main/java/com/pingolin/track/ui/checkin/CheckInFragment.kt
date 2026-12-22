@@ -84,7 +84,7 @@ class CheckInFragment : Fragment() {
 
     private fun setupRecyclerView() {
         adapter = CheckInAdapter(
-            getUserDisplayName = { userId -> viewModel.getMemberName(userId) },
+            getUserDisplayName = { userId -> viewModel.getMemberName(userId) { getString(it) } },
             getPlaceName = { placeId -> viewModel.getPlaceName(placeId) },
             canReport = { viewModel.canReport(it) },
             onReport = { checkIn ->
@@ -280,7 +280,7 @@ class CheckInFragment : Fragment() {
                     is CheckInUiState.Sent -> {
                         binding.progressBar.visibility = View.GONE
                         setQuickButtonsEnabled(true)
-                        Toast.makeText(requireContext(), "Check-in sent", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.map_check_in_sent, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                         // The new row is already inserted locally and surfaces via the
                         // observeByCircle Flow; no immediate network refresh needed
@@ -289,7 +289,7 @@ class CheckInFragment : Fragment() {
                     is CheckInUiState.Error -> {
                         binding.progressBar.visibility = View.GONE
                         setQuickButtonsEnabled(true)
-                        Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
+                        Toast.makeText(requireContext(), state.message ?: getString(state.fallback), Toast.LENGTH_LONG).show()
                         viewModel.resetState()
                     }
                 }
@@ -324,13 +324,13 @@ class CheckInFragment : Fragment() {
 
     private fun sendCustomMessage() {
         if (viewModel.selectedCircleId.value == null) {
-            Toast.makeText(requireContext(), "Choose a circle first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.check_in_choose_circle_first, Toast.LENGTH_SHORT).show()
             return
         }
 
         val message = binding.etCustomMessage.text?.toString()?.trim() ?: ""
         if (message.isBlank()) {
-            Toast.makeText(requireContext(), "Type a message", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.check_in_message_empty, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -340,7 +340,7 @@ class CheckInFragment : Fragment() {
 
     private fun sendQuickCheckIn(type: String) {
         if (viewModel.selectedCircleId.value == null) {
-            Toast.makeText(requireContext(), "Choose a circle first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.check_in_choose_circle_first, Toast.LENGTH_SHORT).show()
             return
         }
         viewModel.checkInWithLocation(type)
@@ -348,11 +348,11 @@ class CheckInFragment : Fragment() {
 
     private fun showCheckInWithMessageDialog() {
         if (viewModel.selectedCircleId.value == null) {
-            Toast.makeText(requireContext(), "Choose a circle first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.check_in_choose_circle_first, Toast.LENGTH_SHORT).show()
             return
         }
 
-        val types = CheckInChoices.QUICK.map { it.label }.toTypedArray()
+        val types = CheckInChoices.QUICK.map { getString(it.label) }.toTypedArray()
         val typeValues = CheckInChoices.QUICK.map { it.type }.toTypedArray()
         var selectedType = 0
 
@@ -360,12 +360,12 @@ class CheckInFragment : Fragment() {
         val messageInput = inputView.findViewById<TextInputEditText>(R.id.etMessage)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Check In")
+            .setTitle(R.string.check_in_dialog_title)
             .setView(inputView)
             .setSingleChoiceItems(types, selectedType) { _, which ->
                 selectedType = which
             }
-            .setPositiveButton("Send") { _, _ ->
+            .setPositiveButton(R.string.map_send) { _, _ ->
                 val message = messageInput?.text?.toString()?.trim() ?: ""
                 if (message.isNotBlank()) {
                     viewModel.checkInWithMessage(typeValues[selectedType], message)
@@ -373,7 +373,7 @@ class CheckInFragment : Fragment() {
                     viewModel.checkInWithLocation(typeValues[selectedType])
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 

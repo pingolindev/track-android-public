@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -23,7 +24,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:gravity="center"
-            android:text="⚠️"
+            tools:text="⚠️"
             android:textSize="24sp"
             android:background="?attr/colorSurfaceVariant" />
 
@@ -45,7 +46,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Alert"
+                    tools:text="Alert"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -53,7 +54,7 @@
                     android:id="@+id/tvStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Triggered"
+                    tools:text="Triggered"
                     android:textSize="12sp"
                     android:textColor="?attr/colorPrimary" />
 
@@ -64,7 +65,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Alert message"
+                tools:text="Alert message"
                 android:textSize="14sp"
                 android:maxLines="2"
                 android:ellipsize="end"
@@ -75,7 +76,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Today"
+                tools:text="Today"
                 android:textSize="12sp"
                 android:alpha="0.7"
                 android:textColor="?android:attr/textColorSecondary" />

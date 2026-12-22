@@ -54,14 +54,21 @@ class NoKeyTalkInCopyTest {
         "app_lock_prove_use_pin" to "app lock", "app_lock_prove_pin_title" to "app lock",
         "app_lock_prove_off_pin_body" to "app lock", "app_lock_prove_change_pin_body" to "app lock",
         "app_lock_prove_add_biometrics_pin_body" to "app lock", "app_lock_prove_auto_lock_pin_body" to "app lock",
+        // Settings' PIN dialogs, and the unlock's words for a wrong PIN (strings_settings.xml).
+        "app_lock_pin_four_digits" to "app lock", "app_lock_backup_pin_title" to "app lock",
+        "app_lock_backup_pin_message" to "app lock", "app_lock_pin_wrong" to "app lock",
         // (The location notice's fallback is not a string: it is the served
         // legal text itself, byte for byte, in res/raw: the legal copy, not
         // the app's.)
     )
 
-    private fun copy(): List<Pair<String, String>> {
-        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(java.io.File("src/main/res/values/strings.xml"))
+    private fun copy(): List<Pair<String, String>> =
+        // strings.xml and any strings_<part>.xml beside it.
+        java.io.File("src/main/res/values").listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") }.orEmpty()
+            .sortedBy { it.name }.flatMap { copy(it) }
+
+    private fun copy(file: java.io.File): List<Pair<String, String>> {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val out = mutableListOf<Pair<String, String>>()
         val root = doc.documentElement
         for (i in 0 until root.childNodes.length) {

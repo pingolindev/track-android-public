@@ -389,7 +389,7 @@ class PlacesViewModel @Inject constructor(
                     com.pingolin.track.R.string.place_alert_save_failed,
                 )
                 return@async Result.failure(
-                    lastFailure ?: Exception("Failed to save alert")
+                    lastFailure ?: IllegalStateException("Failed to save alert")
                 )
             }
 
@@ -434,7 +434,7 @@ class PlacesViewModel @Inject constructor(
                     com.pingolin.track.R.string.place_alert_save_failed,
                 )
                 return@async Result.failure(
-                    lastFailure ?: Exception("Failed to save alert")
+                    lastFailure ?: IllegalStateException("Failed to save alert")
                 )
             }
 

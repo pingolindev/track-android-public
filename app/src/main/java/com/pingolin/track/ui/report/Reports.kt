@@ -38,9 +38,12 @@ data class ReportSubject(
     val kind: Kind,
     /** The circle it was seen in. Not sent for an invitation: the server takes the invitation's. */
     val circleId: String?,
-    /** Named for a member, a picture and a check-in. A place's maker and an invitation's sender are the server's to find. */
+    /**
+     * Named for a member, a picture and a check-in. A place's and a destination's maker and an invitation's sender are
+     * the server's to find.
+     */
     val reportedUserId: String?,
-    /** The check-in, place, picture or invitation. None for a member. */
+    /** The check-in, place, picture, invitation or destination. None for a member or a circle's name. */
     val subjectId: String?,
     /** What the screen shows of it, for "Send a copy". Null when there is nothing to copy. */
     val copyText: String? = null,
@@ -53,6 +56,9 @@ data class ReportSubject(
         PLACE("place", R.string.report_copy_place),
         AVATAR("avatar", R.string.report_copy_picture),
         INVITATION("invitation", R.string.report_copy_invitation),
+        DESTINATION("destination", R.string.report_copy_destination),
+        /** A circle's name. It names nobody: any member may have sealed the name last. "Send a copy of this name". */
+        CIRCLE("circle", R.string.report_copy_name),
     }
 
     val hasCopy: Boolean get() = !copyText.isNullOrBlank() || copyImage != null
@@ -101,7 +107,7 @@ object Reports {
             reportedUserId = subject.reportedUserId.takeIf {
                 kind == ReportSubject.Kind.MEMBER || kind == ReportSubject.Kind.AVATAR || kind == ReportSubject.Kind.CHECK_IN
             },
-            subjectId = subject.subjectId.takeIf { kind != ReportSubject.Kind.MEMBER },
+            subjectId = subject.subjectId.takeIf { kind != ReportSubject.Kind.MEMBER && kind != ReportSubject.Kind.CIRCLE },
             category = category.wire,
             details = details.trim().take(MAX_DETAILS).ifEmpty { null },
             includeContent = copy,
@@ -112,6 +118,20 @@ object Reports {
                 null
             },
         )
+    }
+
+    /**
+     * What a copy of a place holds: its name, and its notes on the next line when it has any. Other members are
+     * shown both, so a report about the place is about both (the same rule as the web's placeCopyText).
+     */
+    fun placeCopy(name: String?, notes: String?): String {
+        val named = name?.trim().orEmpty()
+        val noted = notes?.trim().orEmpty()
+        return when {
+            noted.isEmpty() -> named
+            named.isEmpty() -> noted
+            else -> "$named\n$noted"
+        }
     }
 
     /** A picture as shown, as a JPEG small enough to send; null when it can't be made small enough. */

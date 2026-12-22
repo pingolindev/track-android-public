@@ -18,6 +18,7 @@
 
 package com.pingolin.track.util
 
+import com.pingolin.track.testutil.EnglishWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -116,7 +117,8 @@ class TrackingJournalCodecTest {
                 event = TrackingEvent.SIGNED_OUT,
                 reason = TrackingStopReason.SESSION_REJECTED,
                 detail = "TokenAuthenticator: refresh 401",
-            )
+            ),
+            EnglishWords,
         )
         assertTrue(text, text.contains("Signed out"))
         assertTrue(text, text.contains("rejected"))
@@ -126,7 +128,8 @@ class TrackingJournalCodecTest {
     @Test
     fun `a deliberate sign-out does not read like a fault`() {
         val text = TrackingJournalFormatter.describe(
-            entry(event = TrackingEvent.SIGNED_OUT, reason = TrackingStopReason.USER_SIGNED_OUT)
+            entry(event = TrackingEvent.SIGNED_OUT, reason = TrackingStopReason.USER_SIGNED_OUT),
+            EnglishWords,
         )
         assertTrue(text, text.contains("you signed out"))
     }
@@ -134,7 +137,7 @@ class TrackingJournalCodecTest {
     @Test
     fun `the newest entry is shown first`() {
         val entries = listOf(entry(wall = 1L), entry(wall = 2L), entry(wall = 3L))
-        val out = TrackingJournalFormatter.format(entries, nowMs = 10L) { it.toString() }
+        val out = TrackingJournalFormatter.format(entries, EnglishWords, nowMs = 10L) { it.toString() }
         assertTrue(out.startsWith("3"))
     }
 
@@ -142,18 +145,18 @@ class TrackingJournalCodecTest {
     fun `the fix age reads as a time, not a doubled phrase`() {
         // relativeAge already ends in "ago"/"just now", so appending
         // "earlier" would produce "last location just now earlier".
-        val recent = TrackingJournalFormatter.describe(entry(age = 5_000L))
+        val recent = TrackingJournalFormatter.describe(entry(age = 5_000L), EnglishWords)
         assertTrue(recent, recent.contains("last location just now"))
         assertFalse(recent, recent.contains("earlier"))
 
-        val older = TrackingJournalFormatter.describe(entry(age = 20 * 60_000L))
+        val older = TrackingJournalFormatter.describe(entry(age = 20 * 60_000L), EnglishWords)
         assertTrue(older, older.contains("last location 20m ago"))
         assertFalse(older, older.contains("earlier"))
     }
 
     @Test
     fun `an entry with no fix yet says so rather than showing a bogus age`() {
-        val text = TrackingJournalFormatter.describe(entry(age = TrackingHealth.NO_FIX))
+        val text = TrackingJournalFormatter.describe(entry(age = TrackingHealth.NO_FIX), EnglishWords)
         assertTrue(text, text.contains("no location yet"))
     }
 }

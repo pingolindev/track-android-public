@@ -16,7 +16,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="Check-Ins"
+            app:title="@string/check_in_title"
             app:navigationContentDescription="@string/navigate_back"
             app:navigationIcon="@drawable/ic_back" />
 
@@ -33,7 +33,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Circle:"
+                android:text="@string/check_in_circle_label"
                 android:textColor="?android:attr/textColorSecondary" />
 
             <Spinner
@@ -76,7 +76,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Quick Check-In"
+                    android:text="@string/check_in_quick"
                     android:textStyle="bold"
                     android:textSize="14sp" />
 
@@ -102,7 +102,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="I'm Safe"
+                        android:text="@string/check_in_im_safe"
                         android:textSize="12sp"
                         app:icon="@drawable/ic_check"
                         app:iconGravity="top"
@@ -115,7 +115,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
-                        android:text="Arrived"
+                        android:text="@string/check_in_choice_arrived"
                         android:textSize="12sp"
                         app:icon="@drawable/ic_home"
                         app:iconGravity="top"
@@ -129,7 +129,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Checking In"
+                    android:text="@string/check_in_checking_in"
                     android:textSize="12sp"
                     app:icon="@drawable/ic_check"
                     app:iconGravity="top"
@@ -148,7 +148,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Or type a custom message..."
+                    android:text="@string/check_in_custom_label"
                     android:textSize="12sp"
                     android:textColor="?android:attr/textColorSecondary" />
 
@@ -169,7 +169,7 @@
                             android:id="@+id/etCustomMessage"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Type a message..."
+                            android:hint="@string/check_in_message_hint"
                             android:inputType="textMultiLine"
                             android:maxLines="2"
                             android:maxLength="200" />
@@ -181,7 +181,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:text="Send"
+                        android:text="@string/map_send"
                         app:icon="@drawable/ic_check"
                         style="@style/Widget.Material3.Button.TonalButton" />
 
@@ -197,7 +197,7 @@
             android:layout_height="wrap_content"
             android:paddingHorizontal="16dp"
             android:paddingVertical="8dp"
-            android:text="Recent Check-Ins"
+            android:text="@string/check_in_recent"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorSecondary"
             android:textAllCaps="true"
@@ -244,7 +244,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="No check-ins yet"
+                    android:text="@string/check_in_empty"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
@@ -252,7 +252,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:gravity="center"
-                    android:text="Use the quick buttons above to let your circle know you're safe"
+                    android:text="@string/check_in_empty_hint"
                     android:textColor="?android:attr/textColorSecondary" />
 
             </LinearLayout>
@@ -278,7 +278,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Select a circle"
+                    android:text="@string/check_in_no_circle"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
                 <TextView
@@ -286,7 +286,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:gravity="center"
-                    android:text="Choose a circle from the dropdown above to see check-ins"
+                    android:text="@string/check_in_no_circle_hint"
                     android:textColor="?android:attr/textColorSecondary" />
 
             </LinearLayout>
@@ -309,6 +309,6 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="16dp"
         android:src="@drawable/ic_add"
-        android:contentDescription="Check in with message" />
+        android:contentDescription="@string/check_in_with_message_cd" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

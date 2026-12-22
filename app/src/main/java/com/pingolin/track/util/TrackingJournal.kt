@@ -19,6 +19,7 @@
 package com.pingolin.track.util
 
 import android.content.SharedPreferences
+import com.pingolin.track.R
 
 /**
  * A durable, bounded record of why tracking started and stopped.
@@ -217,73 +218,81 @@ object TrackingJournalCodec {
 }
 
 /**
- * Renders the journal for a person. Pure so the wording can be tested; the
- * journal is there so that someone can read the answer off the
- * phone, so the wording matters as much as the entries.
+ * Renders the journal for a person, in [Words] (the phone's language). Pure so the
+ * wording can be tested: the journal is there so that someone can read the
+ * answer off the phone.
+ * An entry's [TrackingJournalEntry.detail] is a technical note and is
+ * shown as it was written.
  */
 object TrackingJournalFormatter {
 
     /** Newest first: the last thing that happened is the thing being asked about. */
     fun format(
         entries: List<TrackingJournalEntry>,
+        words: Words,
         nowMs: Long = System.currentTimeMillis(),
         formatWall: (Long) -> String,
     ): String {
         if (entries.isEmpty()) return ""
         return entries.asReversed().joinToString("\n") { e ->
-            val age = relativeAge(nowMs - e.wallMs)
-            val what = describe(e)
+            val age = relativeAge(nowMs - e.wallMs, words)
+            val what = describe(e, words)
             "${formatWall(e.wallMs)}  ($age)\n    $what"
         }
     }
 
-    fun describe(entry: TrackingJournalEntry): String {
+    fun describe(entry: TrackingJournalEntry, words: Words): String {
         val head = when (entry.event) {
-            TrackingEvent.STARTED -> "Tracking started"
-            TrackingEvent.STOPPED -> "Tracking stopped: ${reasonText(entry.reason)}"
-            TrackingEvent.RESTART_ATTEMPTED -> "Automatic restart attempted"
-            TrackingEvent.RESTART_FAILED -> "Automatic restart did not work"
-            TrackingEvent.BLIND_SUSPECTED -> "Running but no recent location"
-            TrackingEvent.USER_NOTIFIED -> "Asked you to reopen the app"
-            TrackingEvent.SIGNED_OUT -> "Signed out: ${reasonText(entry.reason)}"
+            TrackingEvent.STARTED -> words.get(R.string.journal_tracking_started)
+            TrackingEvent.STOPPED -> words.get(R.string.journal_tracking_stopped, reasonText(entry.reason, words))
+            TrackingEvent.RESTART_ATTEMPTED -> words.get(R.string.journal_restart_attempted)
+            TrackingEvent.RESTART_FAILED -> words.get(R.string.journal_restart_failed)
+            TrackingEvent.BLIND_SUSPECTED -> words.get(R.string.journal_no_recent_location)
+            TrackingEvent.USER_NOTIFIED -> words.get(R.string.journal_asked_to_reopen)
+            TrackingEvent.SIGNED_OUT -> words.get(R.string.journal_signed_out, reasonText(entry.reason, words))
         }
         // No trailing "earlier": relativeAge already reads as a time ("3m ago",
         // "just now"), and appending to it would read "last location just now
         // earlier".
         val fix = when {
-            entry.lastFixAgeMs == TrackingHealth.NO_FIX -> "no location yet"
-            else -> "last location ${relativeAge(entry.lastFixAgeMs)}"
+            entry.lastFixAgeMs == TrackingHealth.NO_FIX -> words.get(R.string.journal_no_location_yet)
+            else -> words.get(R.string.journal_last_location, relativeAge(entry.lastFixAgeMs, words))
         }
-        val note = if (entry.detail.isBlank()) "" else " (${entry.detail})"
-        return "$head, $fix$note"
+        return if (entry.detail.isBlank()) {
+            words.get(R.string.journal_entry, head, fix)
+        } else {
+            words.get(R.string.journal_entry_with_note, head, fix, entry.detail)
+        }
     }
 
-    fun reasonText(reason: TrackingStopReason): String = when (reason) {
-        TrackingStopReason.NONE -> "no reason recorded"
-        TrackingStopReason.USER_ACTION -> "turned off"
-        TrackingStopReason.PAUSED -> "tracking is paused"
-        TrackingStopReason.NOT_LOGGED_IN -> "signed out"
-        TrackingStopReason.NO_LOCATION_PERMISSION -> "location permission not granted"
-        TrackingStopReason.COARSE_LOCATION_ONLY -> "only approximate location allowed"
-        TrackingStopReason.FOREGROUND_START_REFUSED -> "Android refused to start it"
-        TrackingStopReason.SERVICE_DESTROYED -> "Android shut it down"
-        TrackingStopReason.USER_SIGNED_OUT -> "you signed out"
-        TrackingStopReason.SESSION_REJECTED -> "the server rejected this device's session"
-        TrackingStopReason.SESSION_NO_TOKEN -> "the sign-in token went missing"
-        TrackingStopReason.KEY_STORE_UNREADABLE -> "sync error"
-        TrackingStopReason.ACCOUNT_ID_INVALID -> "sync error"
-        TrackingStopReason.UNKNOWN -> "reason unknown"
-    }
+    fun reasonText(reason: TrackingStopReason, words: Words): String = words.get(
+        when (reason) {
+            TrackingStopReason.NONE -> R.string.journal_reason_none
+            TrackingStopReason.USER_ACTION -> R.string.journal_reason_turned_off
+            TrackingStopReason.PAUSED -> R.string.journal_reason_paused
+            TrackingStopReason.NOT_LOGGED_IN -> R.string.journal_reason_signed_out
+            TrackingStopReason.NO_LOCATION_PERMISSION -> R.string.journal_reason_no_permission
+            TrackingStopReason.COARSE_LOCATION_ONLY -> R.string.journal_reason_approximate_only
+            TrackingStopReason.FOREGROUND_START_REFUSED -> R.string.journal_reason_start_refused
+            TrackingStopReason.SERVICE_DESTROYED -> R.string.journal_reason_shut_down
+            TrackingStopReason.USER_SIGNED_OUT -> R.string.journal_reason_you_signed_out
+            TrackingStopReason.SESSION_REJECTED -> R.string.journal_reason_session_rejected
+            TrackingStopReason.SESSION_NO_TOKEN -> R.string.journal_reason_token_missing
+            TrackingStopReason.KEY_STORE_UNREADABLE -> R.string.journal_reason_sync_error
+            TrackingStopReason.ACCOUNT_ID_INVALID -> R.string.journal_reason_sync_error
+            TrackingStopReason.UNKNOWN -> R.string.journal_reason_unknown
+        }
+    )
 
     /** Coarse on purpose: the question is "roughly when", not "to the second". */
-    fun relativeAge(ageMs: Long): String {
-        if (ageMs < 0) return "just now"
+    fun relativeAge(ageMs: Long, words: Words): String {
+        if (ageMs < 0) return words.get(R.string.journal_age_just_now)
         val minutes = ageMs / 60_000L
         return when {
-            minutes < 1 -> "just now"
-            minutes < 60 -> "${minutes}m ago"
-            minutes < 60 * 24 -> "${minutes / 60}h ${minutes % 60}m ago"
-            else -> "${minutes / (60 * 24)}d ${(minutes % (60 * 24)) / 60}h ago"
+            minutes < 1 -> words.get(R.string.journal_age_just_now)
+            minutes < 60 -> words.get(R.string.journal_age_minutes, minutes)
+            minutes < 60 * 24 -> words.get(R.string.journal_age_hours, minutes / 60, minutes % 60)
+            else -> words.get(R.string.journal_age_days, minutes / (60 * 24), (minutes % (60 * 24)) / 60)
         }
     }
 }

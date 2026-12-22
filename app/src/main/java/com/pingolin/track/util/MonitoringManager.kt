@@ -63,7 +63,7 @@ import javax.inject.Singleton
  * server holds no key for either. It is told only "wake the watchers in this
  * circle", and never what was decided or about whom.
  *
- * Battery has no SDK monitor (see updateBatteryLevel).
+ * Battery has no SDK monitor: see noteBatteryLevel.
  * @see InactivityMonitor for offline user detection
  */
 @Singleton
@@ -182,6 +182,22 @@ class MonitoringManager @Inject constructor(
         private const val BATTERY_REPORT_STEP = 5
 
         /**
+         * The battery ladder (see [noteBatteryLevel]): back above every threshold anybody could
+         * set, once after a report; or not charging, at or under the highest threshold, and a full
+         * step below the last level reported (or the first time).
+         */
+        internal fun batteryStep(lastReported: Int?, level: Int, isCharging: Boolean): Boolean = when {
+            // Back above every threshold anybody could have set: nobody's rule can still be
+            // firing, so wake them once to clear it and re-arm. Charging alone is not enough:
+            // a phone charging at 4% is still flat.
+            level > MAX_WATCHABLE_THRESHOLD -> lastReported != null
+            // Charging and climbing is somebody else's problem; don't spend a wake on a phone
+            // that is visibly recovering.
+            isCharging -> false
+            else -> lastReported == null || level <= lastReported - BATTERY_REPORT_STEP
+        }
+
+        /**
          * How long a note of a member not sharing is kept: longer than any timeout (the server
          * allows 24 hours), so an older stretch decides nothing.
          */
@@ -211,7 +227,7 @@ class MonitoringManager @Inject constructor(
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    // Native SDK monitors. Battery is NOT among them: see updateBatteryLevel
+    // Native SDK monitors. Battery is NOT among them: see noteBatteryLevel
     // for why its thresholds cannot drive this.
     //
     // Built on first use, not at injection. Constructing it crosses into the
@@ -262,10 +278,10 @@ class MonitoringManager @Inject constructor(
     }
 
     /**
-     * Feed in a battery reading and wake the watchers if it has fallen far
-     * enough to be worth someone looking. Called from LocationTrackingService,
-     * which already reads the level to seal into the location payload, so this
-     * runs on background cycles rather than only while the app is open.
+     * Note a battery reading the location service is about to send, and say whether the watchers
+     * should be woken for it: true when it has fallen far enough to be worth someone looking. The
+     * service wakes them ([wakeBatteryWatchersNow]) once the upload carrying the level has landed,
+     * so nobody reads the level before it is there.
      *
      * The SDK's BatteryMonitor does not decide this, for two reasons. Its
      * thresholds are 10% and 5%, so a rule set at 30% (every client's picker
@@ -284,27 +300,20 @@ class MonitoringManager @Inject constructor(
      *
      * @param level percentage, 0-100
      */
-    suspend fun updateBatteryLevel(level: Int, isCharging: Boolean) {
-        // Back above every threshold anybody could have set: nobody's rule can
-        // still be firing, so wake them once to clear it and re-arm. Charging
-        // alone is not enough: a phone charging at 4% is still flat.
-        if (level > MAX_WATCHABLE_THRESHOLD) {
-            if (lastReportedBatteryLevel != null) {
-                lastReportedBatteryLevel = null
-                wakeBatteryWatchers()
-            }
-            return
-        }
-
-        // Charging and climbing is somebody else's problem; don't spend a wake
-        // on a phone that is visibly recovering.
-        if (isCharging) return
-
-        val last = lastReportedBatteryLevel
-        if (last != null && level > last - BATTERY_REPORT_STEP) return
-        lastReportedBatteryLevel = level
-        wakeBatteryWatchers()
+    fun noteBatteryLevel(level: Int, isCharging: Boolean): Boolean {
+        val due = batteryStep(lastReportedBatteryLevel, level, isCharging)
+        if (due) lastReportedBatteryLevel = if (level > MAX_WATCHABLE_THRESHOLD) null else level
+        return due
     }
+
+    /**
+     * Whether [level] is a step [noteBatteryLevel] would wake the watchers for, without noting it:
+     * the location service sends a check-in at once when it is, rather than at the next one.
+     */
+    fun batteryStepDue(level: Int, isCharging: Boolean): Boolean = batteryStep(lastReportedBatteryLevel, level, isCharging)
+
+    /** Wake the watchers now (after the upload that carries the level). */
+    suspend fun wakeBatteryWatchersNow() = wakeBatteryWatchers()
 
     /**
      * Ask the server to wake the watchers, once per circle we actually share
@@ -626,7 +635,10 @@ class MonitoringManager @Inject constructor(
                 "battery_level" to level.toString(),
                 // Stable per-(rule, member) id so a re-post replaces rather than
                 // stacks, and so the recovery path can cancel this exact one.
-                "alert_id" to alertHandler.lowBatteryDedupeKey(rule.id, member.userId)
+                "alert_id" to alertHandler.lowBatteryDedupeKey(rule.id, member.userId),
+                // Its sound: the rule's circle and the member it watches.
+                "circle_id" to rule.circleId.orEmpty(),
+                AlertHandler.KEY_SOUND_PERSON to member.userId,
             )
         )
 
@@ -657,8 +669,8 @@ class MonitoringManager @Inject constructor(
                     id = recordId,
                     circleId = rule.circleId,
                     notificationType = AlertHandler.TYPE_LOW_BATTERY,
-                    title = "Low Battery",
-                    body = "${member.displayName}'s phone is at $level%",
+                    title = context.getString(R.string.notif_low_battery_title),
+                    body = context.getString(R.string.notif_low_battery_body, member.displayName, level.toString()),
                     metadata = null,
                     isRead = false,
                     createdDayBucket = dayBucket,
@@ -687,7 +699,9 @@ class MonitoringManager @Inject constructor(
             AlertHandler.TYPE_OFFLINE,
             mapOf(
                 "user_name" to alert.displayName,
-                AlertHandler.KEY_INACTIVE_SINCE to inactiveSince(context, alert.displayName, lastFixAt)
+                AlertHandler.KEY_INACTIVE_SINCE to inactiveSince(context, alert.displayName, lastFixAt),
+                "circle_id" to alert.circleId,
+                AlertHandler.KEY_SOUND_PERSON to alert.userId,
             )
         )
     }
@@ -976,7 +990,9 @@ class MonitoringManager @Inject constructor(
                             AlertHandler.TYPE_BACK_ONLINE,
                             mapOf(
                                 "user_name" to member.displayName,
-                                "alert_id" to alertHandler.inactivityDedupeKey(alert.id, alert.userId)
+                                "alert_id" to alertHandler.inactivityDedupeKey(alert.id, alert.userId),
+                                "circle_id" to alert.circleId,
+                                AlertHandler.KEY_SOUND_PERSON to member.userId,
                             )
                         )
                     }
@@ -1000,7 +1016,9 @@ class MonitoringManager @Inject constructor(
             mapOf(
                 "user_name" to member.displayName,
                 AlertHandler.KEY_INACTIVE_SINCE to since,
-                "alert_id" to alertHandler.inactivityDedupeKey(alert.id, member.userId)
+                "alert_id" to alertHandler.inactivityDedupeKey(alert.id, member.userId),
+                "circle_id" to alert.circleId,
+                AlertHandler.KEY_SOUND_PERSON to member.userId,
             )
         )
 
@@ -1031,7 +1049,7 @@ class MonitoringManager @Inject constructor(
                     id = recordId,
                     circleId = alert.circleId,
                     notificationType = AlertHandler.TYPE_INACTIVITY,
-                    title = "Inactivity",
+                    title = context.getString(R.string.notif_inactivity_title),
                     body = since,
                     metadata = null,
                     isRead = false,
@@ -1066,7 +1084,9 @@ class MonitoringManager @Inject constructor(
                 AlertHandler.KEY_INACTIVE_SINCE to since,
                 // Stable per-(rule, member) id so a re-post replaces rather than stacks, and so
                 // auto-resolve can cancel this exact notification.
-                "alert_id" to alertHandler.inactivityDedupeKey(rule.id, member.userId)
+                "alert_id" to alertHandler.inactivityDedupeKey(rule.id, member.userId),
+                "circle_id" to rule.circleId,
+                AlertHandler.KEY_SOUND_PERSON to member.userId,
             )
         )
 
@@ -1101,7 +1121,7 @@ class MonitoringManager @Inject constructor(
                     id = recordId,
                     circleId = rule.circleId,
                     notificationType = AlertHandler.TYPE_INACTIVITY,
-                    title = "Inactivity",
+                    title = context.getString(R.string.notif_inactivity_title),
                     body = since,
                     metadata = null,
                     isRead = false,
@@ -1127,7 +1147,9 @@ class MonitoringManager @Inject constructor(
             mapOf(
                 "user_name" to displayName,
                 // Distinct from the offline dedupe key so the two don't replace each other.
-                "alert_id" to "${alertHandler.inactivityDedupeKey(rule.id, member.userId)}:back"
+                "alert_id" to "${alertHandler.inactivityDedupeKey(rule.id, member.userId)}:back",
+                "circle_id" to rule.circleId,
+                AlertHandler.KEY_SOUND_PERSON to member.userId,
             )
         )
 
@@ -1138,8 +1160,8 @@ class MonitoringManager @Inject constructor(
                     id = "local-inact:back:${rule.id}:${member.userId}:$now",
                     circleId = rule.circleId,
                     notificationType = AlertHandler.TYPE_BACK_ONLINE,
-                    title = "Back Online",
-                    body = "$displayName is sharing location again",
+                    title = context.getString(R.string.notif_back_online_title),
+                    body = context.getString(R.string.notif_back_online_body, displayName),
                     metadata = null,
                     isRead = false,
                     createdDayBucket = dayBucket,
@@ -1350,7 +1372,9 @@ class MonitoringManager @Inject constructor(
                 AlertHandler.KEY_MISSED_CHECK_IN to words,
                 // Per (rule, member), as an inactivity alert's: a re-post replaces it, and the
                 // member's check-in takes this one back (cancelInactivity).
-                "alert_id" to alertHandler.inactivityDedupeKey(rule.id, member.userId)
+                "alert_id" to alertHandler.inactivityDedupeKey(rule.id, member.userId),
+                "circle_id" to rule.circleId,
+                AlertHandler.KEY_SOUND_PERSON to member.userId,
             )
         )
 
@@ -1420,7 +1444,11 @@ class MonitoringManager @Inject constructor(
  */
 internal fun inactiveSince(context: Context, name: String, lastFixAt: Long): String =
     // A name not readable yet is "A member", as AlertHandler says it: never " hasn't shared…".
-    context.getString(R.string.inactivity_since, name.ifBlank { "A member" }, SosPositionText.time(context, lastFixAt))
+    context.getString(
+        R.string.inactivity_since,
+        name.ifBlank { context.getString(R.string.notif_unnamed_member) },
+        SosPositionText.time(context, lastFixAt),
+    )
 
 /**
  * "{name} hasn't checked in for {N} hours.": a missed check-in's words, in the shade, the bell
@@ -1429,7 +1457,7 @@ internal fun inactiveSince(context: Context, name: String, lastFixAt: Long): Str
  */
 internal fun missedCheckInWords(context: Context, name: String?, hours: Int): String =
     context.resources.getQuantityString(
-        R.plurals.missed_check_in_body, hours, name?.takeIf { it.isNotBlank() } ?: "A member", hours,
+        R.plurals.missed_check_in_body, hours, name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.notif_unnamed_member), hours,
     )
 
 /**
@@ -1438,4 +1466,8 @@ internal fun missedCheckInWords(context: Context, name: String?, hours: Int): St
  * after it's read.
  */
 internal fun missedCheckInByWords(context: Context, name: String?, dueMinute: Int): String =
-    context.getString(R.string.missed_check_in_by, name?.takeIf { it.isNotBlank() } ?: "A member", CheckInRuleText.time(context, dueMinute))
+    context.getString(
+        R.string.missed_check_in_by,
+        name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.notif_unnamed_member),
+        CheckInRuleText.time(context, dueMinute),
+    )

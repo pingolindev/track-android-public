@@ -59,6 +59,8 @@ data class SmartSearchScope(
     val countryCode: String,
     /** The region by name ("England" for ENG), as the town list has it; empty where it has none. */
     val admin1Name: String = "",
+    /** The map's own area, not a town: the screens say "this area" in their own sentences (searchScopeLine). */
+    val nearby: Boolean = false,
 )
 
 /**
@@ -183,6 +185,17 @@ data class SmartSearchResult(
      *  even if `addresses` is empty; it lets the UI show a scope-aware
      *  empty state ("Couldn't find that address in <city>"). */
     val scopedTo: SmartSearchScope?,
+    /** The whole-city search left tiles of the city undownloaded (a metered network): the sheet offers them on a tap. */
+    val moreToDownload: Boolean = false,
+    /** A town the query names was searched and missed: that is the answer, and the farther-away step stays out. */
+    val namedTownMissed: Boolean = false,
+    /** The rows come from the farther-away step: the sheet heads them "Farther away", each with its distance. */
+    val farther: Boolean = false,
+    /**
+     * The rows are already in their order (the well-known places a query names, by where they stand): no row leads for
+     * being named exactly what was typed, or Auckland's "Ferry Building" would lead San Francisco's.
+     */
+    val ordered: Boolean = false,
 )
 
 private val EMPTY = SmartSearchResult(
@@ -722,7 +735,7 @@ private suspend fun GeocodingRepository.searchOnce(
     // and loads every tile it occupies, so a POI/address anywhere in the city is
     // searchable, not just the cell under the cursor.
     if (cityWide && hasFocus) {
-        return cityWideSearch(q, limit, focusLat!!, focusLng!!, onProgress)
+        return cityWideSearch(q, limit, focusLat!!, focusLng!!, onProgress, mayDownload = allowMeteredTileLoad)
     }
     // When we can proximity-rank (a map-center focus point is known), over-fetch
     // so the nearest match isn't dropped by the geocoder's confidence /
@@ -813,12 +826,13 @@ private suspend fun GeocodingRepository.searchOnce(
     val landmarkShaped = q.firstOrNull()?.isAsciiDigit() != true
     var landmarks: List<uniffi.pingolin_mobile.CityResult> = emptyList()
     if (landmarkShaped) {
+        // Not a business: of a shop's or a café's name a nearer branch is meant ([isBusiness]).
         landmarks = catching {
             searchLandmarks(q, limit, focusLat, focusLng, nearly = false, download = allowMeteredTileLoad)
-        }.getOrDefault(emptyList())
-        val named = landmarks.filter { namesLandmark(q, it) }
+        }.getOrDefault(emptyList()).filter { !isBusiness(it) }
+        val named = namedLandmarks(q, landmarks)
         if (named.isNotEmpty()) {
-            return SmartSearchResult(addresses = named.map { it.asPlaceRow() }, cities = emptyList(), scopedTo = null)
+            return SmartSearchResult(addresses = named.map { it.asPlaceRow() }, cities = emptyList(), scopedTo = null, ordered = true)
         }
     }
 
@@ -1068,7 +1082,7 @@ private suspend fun GeocodingRepository.searchOnce(
     if (landmarkShaped && landmarks.isEmpty()) {
         val nearly = catching {
             searchLandmarks(q, limit, focusLat, focusLng, nearly = true, download = false)
-        }.getOrDefault(emptyList())
+        }.getOrDefault(emptyList()).filter { !isBusiness(it) }
         if (nearly.isNotEmpty()) {
             onProgress?.invoke(null)
             return SmartSearchResult(addresses = nearly.map { it.asPlaceRow() }, cities = emptyList(), scopedTo = null)
@@ -1080,12 +1094,53 @@ private suspend fun GeocodingRepository.searchOnce(
         addresses = emptyList(),
         cities = emptyList(),
         scopedTo = triedScope,
+        namedTownMissed = namedTownMissed,
     )
 }
 
 /** The words of [text], lowercased, without punctuation: "Champs-Élysées" is "champs élysées". */
 private fun landmarkWords(text: String): String =
     text.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+/** Kinds of well-known places that are businesses: a shop, a place to eat, a clinic, a bank, an office, a hotel, a bar, a works. */
+private val BUSINESS_KINDS = setOf("retail", "food", "health", "finance", "professional", "accommodation", "nightlife", "industry")
+
+/**
+ * A well-known place that is a business: every kind it has is one of [BUSINESS_KINDS] ("Walgreens" in Seattle,
+ * "Starbucks" in West Drayton). Its name is a chain's as often as its own, so the landmark step neither names nor starts
+ * it: a branch nearer (the area, the whole city, farther away) answers, or the name index for a name of its own.
+ * "walgreens" with the map on Sonora is the one 48 km away, not Seattle's. The web's isBusiness and iOS's alike.
+ */
+internal fun isBusiness(place: uniffi.pingolin_mobile.CityResult): Boolean {
+    val kinds = place.category.split(',').map { it.substringBefore(':') }.filter { it.isNotEmpty() }
+    return kinds.isNotEmpty() && kinds.all { it in BUSINESS_KINDS }
+}
+
+/**
+ * The well-known places [q] names. Distance from the map counts, so the nearer one wins unless the query names the town.
+ * They are each that [namesLandmark] says it names outright, and each whose name, its own town's words aside, is what
+ * was typed ("San Francisco Ferry Building" for "ferry building"); ordered by where they stand (CityResult.standing:
+ * size against distance from the map, and home), not by how exactly the name matches, which would put
+ * Auckland's "Ferry Building" first from Modesto. From Auckland, Auckland's. A query that names the town finds only that
+ * town's ("ferry building auckland"). The web's namedLandmarks and iOS's alike.
+ */
+internal fun namedLandmarks(
+    q: String,
+    landmarks: List<uniffi.pingolin_mobile.CityResult>,
+): List<uniffi.pingolin_mobile.CityResult> =
+    landmarks.withIndex()
+        .filter { (_, place) -> namesLandmark(q, place) || namedInItsTown(q, place) }
+        .sortedWith(compareByDescending<IndexedValue<uniffi.pingolin_mobile.CityResult>> { it.value.standing }.thenBy { it.index })
+        .map { it.value }
+
+/** The place's name, its own town's words aside, is what was typed: "San Francisco Ferry Building" for "ferry building". */
+internal fun namedInItsTown(q: String, place: uniffi.pingolin_mobile.CityResult): Boolean {
+    val town = plainWords(place.admin1Name).split(' ').filter { it.isNotEmpty() }.toSet()
+    if (town.isEmpty()) return false
+    val typed = plainWords(q).split(' ').filter { it.isNotEmpty() }
+    val rest = plainWords(place.name).split(' ').filter { it.isNotEmpty() && it !in town }
+    return typed.isNotEmpty() && rest == typed
+}
 
 /**
  * [q] names the place outright: its name is what was typed, or the first words of it ("golden gate bridge san
@@ -1143,7 +1198,9 @@ private suspend fun GeocodingRepository.cityWideSearch(
     focusLat: Double,
     focusLng: Double,
     onProgress: ((SmartSearchScope?) -> Unit)?,
+    mayDownload: Boolean = true,
 ): SmartSearchResult {
+    if (!mayDownload) return cityWideOnPhone(q, limit, focusLat, focusLng)
     var scope: SmartSearchScope? = null
     // The city's own cells, at any precision, which keep results inside the city.
     var scopeTiles: Set<String>? = null
@@ -1222,6 +1279,127 @@ private suspend fun GeocodingRepository.cityWideSearch(
         cities = emptyList(),
         scopedTo = scope,
     )
+}
+
+/**
+ * The whole city on a metered network, as iOS searches it there: only what is on the phone, nothing fetched (a load
+ * fetches a stale copy or a missing places file). The city's cells and the eight beside the town's own that are on the
+ * phone are searched; [SmartSearchResult.moreToDownload] says that some are not, and the sheet offers them on a tap.
+ * With the cell under the map not on the phone there is no city to search: nothing, and more to download.
+ */
+private suspend fun GeocodingRepository.cityWideOnPhone(
+    q: String,
+    limit: Int,
+    focusLat: Double,
+    focusLng: Double,
+): SmartSearchResult {
+    val onPhone = catching { tilesOnPhone() }.getOrDefault(emptySet())
+    if (!cellOnPhone(geohash4(focusLat, focusLng), onPhone)) {
+        return SmartSearchResult(addresses = emptyList(), cities = emptyList(), scopedTo = null, moreToDownload = true)
+    }
+    val cityName = catching { reverseGeocode(focusLat, focusLng) }.getOrNull()?.city?.takeIf { it.isNotBlank() }
+    val towns = if (cityName == null) emptyList() else {
+        catching { searchCities(cityName, limit = 6, focusLat = focusLat, focusLng = focusLng, typing = false) }.getOrDefault(emptyList())
+    }
+    val top = towns.filter { it.called }.ifEmpty { towns }.minByOrNull { haversineKm(it.lat, it.lng, focusLat, focusLng) }
+        ?: return SmartSearchResult(addresses = emptyList(), cities = emptyList(), scopedTo = null, moreToDownload = true)
+    val scope = SmartSearchScope(top.name, top.admin1, top.countryCode, top.admin1Name)
+    val townTile = listOf(4, 5, 3).map { geohash(top.lat, top.lng, it) }.firstOrNull { it in onPhone }
+    val cityCells = (top.tileIds + listOfNotNull(townTile)).filter { cellOnPhone(it, onPhone) }.toSet()
+    val missing = top.tileIds.any { !cellOnPhone(it, onPhone) } || townTile == null
+    val local = q.substringBefore(",").trim().ifBlank { q }
+    suspend fun inCity(cells: Set<String>) = if (cells.isEmpty()) emptyList() else {
+        catching { searchIn(local, TOWN_ROWS, focusLat, focusLng, cells) }.getOrDefault(emptyList()).filter { inCells(it.lat, it.lng, cells) }
+    }
+    var rows = inCity(cityCells)
+    if (rows.isEmpty() && townTile != null) {
+        val beside = geohashNeighbours(townTile).filter { it in onPhone }.toSet()
+        if (beside.isNotEmpty()) rows = inCity(cityCells + beside)
+    }
+    return SmartSearchResult(
+        addresses = rankPlaces(rows, focusLat, focusLng, deviceCountry(), local).take(limit),
+        cities = emptyList(),
+        scopedTo = scope,
+        moreToDownload = missing,
+    )
+}
+
+/** Cell [id] is on the phone: its own tile, or a tile it was split into (`<id><c>`). */
+internal fun cellOnPhone(id: String, onPhone: Set<String>): Boolean =
+    id in onPhone || onPhone.any { it.length == id.length + 1 && it.startsWith(id) }
+
+/**
+ * Does the whole-city search follow the map-view answer [first] by itself? Not after a city the query named (the person
+ * chose where to look), and not without a map to search around. iOS's SmartSearch.widens.
+ */
+internal fun widens(first: SmartSearchResult, hasFocus: Boolean): Boolean =
+    hasFocus && (first.scopedTo == null || first.scopedTo.nearby)
+
+/**
+ * The map-view answer and the whole-city one as one list: every row once, ranked again around the focus, the first
+ * answer's towns kept. The city heads the list only when the wider search added rows. iOS's SmartSearch.widened.
+ */
+internal fun widened(
+    first: SmartSearchResult,
+    wide: SmartSearchResult,
+    limit: Int,
+    focusLat: Double,
+    focusLng: Double,
+    query: String,
+): SmartSearchResult {
+    val seen = HashSet<String>()
+    val key = { r: GeocodingResult -> "${r.text}|${Math.round(r.lat * 100_000)}|${Math.round(r.lng * 100_000)}" }
+    val rows = (first.addresses + wide.addresses).filter { seen.add(key(it)) }
+    val added = rows.size > first.addresses.size
+    return first.copy(
+        addresses = if (added) rankPlaces(rows, focusLat, focusLng, deviceCountry(), query).take(limit) else first.addresses,
+        scopedTo = if (added) wide.scopedTo ?: first.scopedTo else first.scopedTo,
+        moreToDownload = wide.moreToDownload,
+        namedTownMissed = first.namedTownMissed || wide.namedTownMissed,
+    )
+}
+
+/**
+ * Whether a search that found nothing looks farther away: the query does not start
+ * with a digit (an address), no town it names was searched and missed, and there is a map to search around.
+ */
+internal fun looksFarther(q: String, result: SmartSearchResult, hasFocus: Boolean): Boolean =
+    hasFocus && result.addresses.isEmpty() && result.cities.isEmpty() && !result.namedTownMissed &&
+        q.trim().firstOrNull()?.isAsciiDigit() != true
+
+/** What the farther-away step downloads by itself on an unmetered network, both rings together. */
+internal const val FARTHER_BYTES = 8_000_000L
+
+/**
+ * The farther-away step: the place files of rings 2 and 3 of tiles around the map, ring 2
+ * first, ring 3 only when ring 2 found nothing, on one budget ([FARTHER_BYTES]) by itself, or on [asked] (a tap on a
+ * metered network) with no part over [METERED_AREA_BYTES]. The area's tile is first marked as used, as a search of it
+ * marks it, so that the rings close older files first. The rows ranked as the area's are. The web's searchFarther and
+ * iOS's alike.
+ */
+suspend fun GeocodingRepository.fartherSearch(
+    q: String,
+    limit: Int,
+    focusLat: Double,
+    focusLng: Double,
+    asked: Boolean,
+): List<GeocodingResult> {
+    val rings = catching { fartherRings(focusLat, focusLng) }.getOrDefault(emptyList())
+    if (rings.all { it.isEmpty() }) return emptyList()
+    catching { if (asked) ensureTileForCoordsLoadedWithin(focusLat, focusLng, METERED_AREA_BYTES) else ensureTileForCoordsLoaded(focusLat, focusLng) }
+    var left = FARTHER_BYTES
+    for (ring in rings) {
+        if (ring.isEmpty() || (!asked && left <= 0)) continue
+        val (loaded, spent) = catching {
+            ensurePlaceTilesLoadedWithin(ring, partCap = if (asked) METERED_AREA_BYTES else null, total = if (asked) null else left)
+        }.getOrDefault(emptyList<String>() to 0L)
+        left -= spent
+        if (loaded.isEmpty()) continue
+        val rows = catching { searchIn(q, TOWN_ROWS, focusLat, focusLng, loaded.toSet()) }.getOrDefault(emptyList())
+            .filter { inCells(it.lat, it.lng, loaded.toSet()) }
+        if (rows.isNotEmpty()) return rankPlaces(rows, focusLat, focusLng, deviceCountry(), q).take(limit)
+    }
+    return emptyList()
 }
 
 private const val GEOHASH_BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz"
@@ -1525,7 +1703,7 @@ private const val NEIGHBOUR_LOADS = 4
  *  "your": the map is wherever the user panned it, which is often nowhere
  *  near them. */
 private fun nearbyAreaScope() =
-    SmartSearchScope(name = "this area", admin1 = "", countryCode = "")
+    SmartSearchScope(name = "this area", admin1 = "", countryCode = "", nearby = true)
 
 /** "In your area" when the nearest (already proximity-ranked) hit sits within
  *  the current tile/city of the focus point; null otherwise (no focus, or the

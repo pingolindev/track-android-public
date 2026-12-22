@@ -60,7 +60,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@drawable/ic_more_vert"
-            android:contentDescription="More actions"
+            android:contentDescription="@string/map_more_actions_cd"
             android:background="?attr/selectableItemBackgroundBorderless"
             app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>

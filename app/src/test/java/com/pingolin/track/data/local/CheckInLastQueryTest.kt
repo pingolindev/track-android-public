@@ -22,6 +22,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.pingolin.track.data.local.entity.CheckInEntity
 import com.pingolin.track.domain.repository.CheckInRepository
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -96,6 +97,7 @@ class CheckInLastQueryTest {
             pendingChanges = mockk(relaxed = true),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
 
         assertEquals(mapOf(ALICE to now - 60 * MINUTE, BOB to now + 5 * MINUTE), repository.lastCheckIns(C1, now))

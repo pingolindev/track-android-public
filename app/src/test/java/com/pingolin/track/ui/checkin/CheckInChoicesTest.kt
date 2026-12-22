@@ -29,6 +29,7 @@ import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.domain.pending.PendingChanges
 import com.pingolin.track.domain.repository.CheckInRepository
 import com.pingolin.track.domain.repository.CircleRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.startOnIpv4Loopback
 import com.pingolin.track.util.SessionManager
@@ -57,7 +58,11 @@ class CheckInChoicesTest {
     @Test
     fun `each choice sends its own type, and Checking In and a message are plain check-ins`() {
         assertEquals(
-            listOf("I'm Safe" to "safe_arrival", "Arrived" to "arrived", "Checking In" to "general"),
+            listOf(
+                com.pingolin.track.R.string.check_in_im_safe to "safe_arrival",
+                com.pingolin.track.R.string.check_in_choice_arrived to "arrived",
+                com.pingolin.track.R.string.check_in_checking_in to "general",
+            ),
             CheckInChoices.QUICK.map { it.label to it.type },
         )
         assertEquals("general", CheckInChoices.CHECKING_IN)
@@ -67,11 +72,11 @@ class CheckInChoicesTest {
 
     @Test
     fun `the list names each type, and an all-clear from the web or an older app as one`() {
-        assertEquals("💬" to "Checking In", CheckInChoices.label("general"))
-        assertEquals("✅" to "I'm Safe", CheckInChoices.label("safe_arrival"))
-        assertEquals("🏠" to "Arrived", CheckInChoices.label("arrived"))
-        assertEquals("✅" to "All Clear", CheckInChoices.label("emergency_ok"))
-        assertEquals("💬" to "Check-In", CheckInChoices.label("something new"))
+        assertEquals("💬" to com.pingolin.track.R.string.check_in_checking_in, CheckInChoices.labelRes("general"))
+        assertEquals("✅" to com.pingolin.track.R.string.check_in_im_safe, CheckInChoices.labelRes("safe_arrival"))
+        assertEquals("🏠" to com.pingolin.track.R.string.check_in_arrived, CheckInChoices.labelRes("arrived"))
+        assertEquals("✅" to com.pingolin.track.R.string.check_in_all_clear, CheckInChoices.labelRes("emergency_ok"))
+        assertEquals("💬" to com.pingolin.track.R.string.check_in_type_other, CheckInChoices.labelRes("something new"))
     }
 
     // ===== on the wire =====
@@ -121,8 +126,9 @@ class CheckInChoicesTest {
             InMemoryPendingChangeDao(), session, mockk(relaxed = true),
             mockk<CircleDao> { coEvery { getById(any()) } returns CircleEntity("c-1", "Family", null, 0, 0) },
             mockk<CircleMemberDao>(relaxed = true),
+            EnglishWords,
         )
-        return CheckInRepository(api, mockk<CheckInDao>(relaxed = true), session, crypto, privacy, circles, pending, pauses, bubbles)
+        return CheckInRepository(api, mockk<CheckInDao>(relaxed = true), session, crypto, privacy, circles, pending, pauses, bubbles, words = EnglishWords)
     }
 
     private fun sentType(): String =

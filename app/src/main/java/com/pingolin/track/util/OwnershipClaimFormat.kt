@@ -18,6 +18,7 @@
 
 package com.pingolin.track.util
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.OwnershipClaimResponse
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -30,9 +31,9 @@ import java.util.Locale
 /**
  * Turning an ownership claim's deadline into something a worried person can act on.
  *
- * Pure and parameterised on the zone, locale and "now" so the behaviour that matters can
- * be asserted deterministically, the same reason `notificationRelativeLabel` is shaped
- * this way. Nothing here touches Android APIs.
+ * Pure and parameterised on the zone, locale, "now" and the words so the behaviour that
+ * matters can be asserted deterministically, the same reason `notificationRelativeLabel` is
+ * shaped this way. Nothing here touches Android APIs.
  */
 object OwnershipClaimFormat {
 
@@ -103,10 +104,9 @@ object OwnershipClaimFormat {
      * someone act, an absolute date is what they need in order to plan, and the whole
      * fourteen-day window exists for people who are away and cannot do both from memory.
      */
-    fun daysRemainingText(deadline: Instant, now: Instant): String =
+    fun daysRemainingText(words: Words, deadline: Instant, now: Instant): String =
         when (val days = daysRemaining(deadline, now)) {
-            0L -> "Due today"
-            1L -> "1 day left"
-            else -> "$days days left"
+            0L -> words.get(R.string.ownership_due_today)
+            else -> days.toInt().let { words.plural(R.plurals.ownership_days_left, it, it) }
         }
 }

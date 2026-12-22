@@ -15,6 +15,13 @@
 
     <application>
 
+        <!-- No FCM token before the app asks for one: Firebase would otherwise make one at first launch and send
+             Google the app's installation details before anyone signs in. The app asks when it registers for push,
+             and turns this on then (FirebaseFcmTokenProvider). -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
         <!-- Firebase Cloud Messaging (tickle-based push, no content in payload) -->
         <service
             android:name=".service.TrackFirebaseMessagingService"

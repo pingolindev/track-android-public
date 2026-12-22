@@ -64,7 +64,7 @@
                 android:id="@+id/tvTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="2:30 PM"
+                tools:text="2:30 PM"
                 android:textSize="12sp"
                 android:alpha="0.9"
                 android:textColor="@color/on_error_container" />
@@ -81,7 +81,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Active - Needs Response"
+            tools:text="Active - Needs Response"
             android:textStyle="bold"
             android:textColor="@color/on_error_container" />
 
@@ -151,7 +151,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="2 members acknowledged"
+            tools:text="2 members acknowledged"
             android:textSize="12sp"
             android:alpha="0.9"
             android:textColor="@color/on_error_container"
@@ -189,7 +189,7 @@
                 android:id="@+id/btnAcknowledge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Acknowledge"
+                android:text="@string/sos_acknowledge"
                 android:textColor="@color/error_container"
                 app:backgroundTint="@color/on_error_container"
                 style="@style/Widget.Material3.Button" />
@@ -199,7 +199,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Resolve"
+                android:text="@string/sos_resolve"
                 android:textColor="@color/error_container"
                 app:backgroundTint="@color/on_error_container"
                 android:visibility="gone"
@@ -210,7 +210,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="False Alarm"
+                android:text="@string/sos_false_alarm"
                 android:textColor="@color/on_error_container"
                 app:strokeColor="@color/error"
                 android:visibility="gone"

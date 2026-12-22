@@ -167,6 +167,7 @@ class SosOwnPositionTest {
                 it.wallNow = { now }
                 it.elapsedNanos = { elapsedNow }
             },
+            words = com.pingolin.track.testutil.EnglishWords,
         ).also {
             it.now = { now }
             it.openOn = kotlinx.coroutines.Dispatchers.Unconfined

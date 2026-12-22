@@ -139,8 +139,35 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var databasePassphraseManager: com.pingolin.track.util.DatabasePassphraseManager
 
+    /** Whose rosters hold someone else: whether the Do Not Disturb question can help (DoNotDisturbQuestion). */
+    @Inject
+    lateinit var circleMemberDao: com.pingolin.track.data.local.dao.CircleMemberDao
+
+    /**
+     * A startup question was put in this launch (notifications, battery, push delivery): the Do Not Disturb
+     * question then waits for another launch, so questions never stack.
+     */
+    private var startupQuestionAsked = false
+
     @Inject
     lateinit var alertRulesReload: com.pingolin.track.domain.repository.AlertRulesReload
+
+    /** The store's age range, asked when a trigger is due. */
+    @Inject
+    lateinit var storeAgeCheck: com.pingolin.track.domain.storeage.StoreAgeCheck
+
+    /** Set once the session is validated: a return to the front asks the store from then on (T3, T4). */
+    private var storeChecksReady = false
+
+    /** The once-only sheet after a minor's own join, shown over whatever screen is in front. */
+    @Inject
+    lateinit var joinChoiceAsks: com.pingolin.track.ui.circles.JoinChoiceAsks
+
+    private var chooseWhoSees: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+
+    /** Whether a minor's phone is in Vermont, looked at on every return to the front. */
+    @Inject
+    lateinit var vermontStatus: com.pingolin.track.domain.vermont.VermontStatus
 
     private var isAppLocked = false
 
@@ -382,7 +409,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             Toast.makeText(
                 this,
-                "Background location is needed for continuous tracking",
+                R.string.main_background_location_needed,
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -394,7 +421,7 @@ class MainActivity : AppCompatActivity() {
         if (!granted) {
             Toast.makeText(
                 this,
-                "Notifications are recommended for alerts",
+                R.string.main_notifications_recommended,
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -468,6 +495,11 @@ class MainActivity : AppCompatActivity() {
         // call, so its own screen says so, as the web's does, before anything is built or asked.
         if (sessionManager.isRegistrationUnapproved()) {
             com.pingolin.track.ui.start.UnderReviewActivity.show(this)
+            return
+        }
+        // A store age check holds this account: its screen, and nothing of Track's runs.
+        if (storeAgeCheck.hold() != null) {
+            com.pingolin.track.ui.start.StoreAgeActivity.show(this)
             return
         }
         // A child's account no parent has approved yet: its own screen, and nothing of Track's runs.
@@ -715,6 +747,23 @@ class MainActivity : AppCompatActivity() {
                 com.pingolin.track.ui.start.UnderReviewActivity.show(this@MainActivity)
                 return@launch
             }
+            // The store's age range, when the first launch, a sign-in or the year asks for it: before anything
+            // starts, so nothing is sent before its answer is known. A younger one holds the app.
+            val checkedBeforeStart = storeAgeCheck.dueBeforeStart()
+            if (checkedBeforeStart && storeAgeCheck.runDue(this@MainActivity) != null) {
+                com.pingolin.track.ui.start.StoreAgeActivity.show(this@MainActivity)
+                return@launch
+            }
+            storeChecksReady = true
+            // Otherwise this open's check runs beside the app: an install the store never answered (Play couldn't
+            // ask here so far), a significant change since the last ask, or the install id's one ask.
+            if (!checkedBeforeStart) {
+                lifecycleScope.launch {
+                    if (storeAgeCheck.runDue(this@MainActivity) != null) {
+                        com.pingolin.track.ui.start.StoreAgeActivity.show(this@MainActivity)
+                    }
+                }
+            }
             // Or a child's account whose parent's approval this sign-in couldn't see (withdrawn meanwhile, say).
             if (sessionManager.isAwaitingParent()) {
                 com.pingolin.track.ui.start.AwaitingParentActivity.show(this@MainActivity)
@@ -777,7 +826,7 @@ class MainActivity : AppCompatActivity() {
         // probes writable system paths and looks for Magisk: tens of
         // milliseconds on the main thread (about 36 ms on a mid-range phone),
         // and nothing on the first frame depends on the answer. The dialog is
-        // advisory; its own buttons are "I Understand the Risks" and "Logout".
+        // advisory; its own buttons are "I understand the risks" and "Sign out".
         // Showing it a few frames later costs nothing; blocking the first
         // frame on it would cost that on every launch, on every device, rooted
         // or not.
@@ -801,15 +850,12 @@ class MainActivity : AppCompatActivity() {
             // this@MainActivity, not `this`: inside launch{} the receiver is the
             // CoroutineScope, which is not a Context.
             androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
-                .setTitle("Security Warning")
-                .setMessage(
-                    "This phone appears to be rooted or modified:\n\n$reasons\n\n" +
-                        "Your location data is less protected on a rooted phone."
-                )
-                .setPositiveButton("I Understand the Risks") { dialog, _ ->
+                .setTitle(R.string.main_rooted_title)
+                .setMessage(getString(R.string.main_rooted_body, reasons))
+                .setPositiveButton(R.string.main_rooted_continue) { dialog, _ ->
                     dialog.dismiss()
                 }
-                .setNegativeButton("Logout") { _, _ ->
+                .setNegativeButton(R.string.settings_sign_out) { _, _ ->
                     lifecycleScope.launch {
                         authRepository.clearLocalData()
                         startActivity(Intent(this@MainActivity, AuthActivity::class.java))
@@ -992,13 +1038,118 @@ class MainActivity : AppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
 
             if (!notificationPermission) {
-                // The callback will chain to battery optimization and push delivery
-                notificationPermissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (sessionManager.isMinor()) {
+                    // Where the phone is decides what may be asked: a minor whose phone is in Vermont is asked
+                    // only for the sharing signal. A first sign-in may not know yet.
+                    lifecycleScope.launch {
+                        if (vermontStatus.lastAnswer() == null) kotlinx.coroutines.withTimeoutOrNull(5_000L) { vermontStatus.check() }
+                        askForNotificationsAtStart()
+                    }
+                    return
+                }
+                askForNotificationsAtStart()
                 return
             }
         }
         // Notification permission already granted or not needed; continue chain
         continueStartupChecks()
+    }
+
+    /**
+     * Android 13 and later, notifications not allowed. A minor whose phone is in Vermont: Android is asked only for
+     * the sharing signal, once, saying what it is for, and when they turn a kind of notification
+     * on. Anyone else: Android's question, then for a known minor once more with the reason.
+     */
+    private fun askForNotificationsAtStart() {
+        startupQuestionAsked = true
+        if (vermontStatus.inVermont()) {
+            if (!sessionManager.hasAskedMinorForNotifications() && sessionManager.shouldBeTracking()) {
+                askMinorForNotifications()
+            } else {
+                continueStartupChecks()
+            }
+            return
+        }
+        // A known minor who said no before: asked once more, saying what it is for.
+        if (minorNotificationsAskDue()) {
+            askMinorForNotifications()
+            return
+        }
+        sessionManager.setAskedForNotifications()
+        // The callback will chain to battery optimization and push delivery
+        notificationPermissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Its answer is the minor's; nothing follows from it here. */
+    private val kindNotificationRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /**
+     * A minor whose phone is in Vermont turned a kind of notification on (Settings, or the once-only line where they
+     * set up an alert): Android is asked for notifications if this app has none, its own question while it still
+     * shows one, else this app's notification settings.
+     */
+    fun askSystemForNotifications() {
+        if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED &&
+            (shouldShowRequestPermissionRationale(permission) || !sessionManager.hasAskedForNotifications())
+        ) {
+            sessionManager.setAskedForNotifications()
+            kindNotificationRequest.launch(permission)
+        } else {
+            openNotificationSettings()
+        }
+    }
+
+    /**
+     * A known minor whose notifications are off, at an opening that starts sharing, after Android was asked
+     * before: asked once more, saying what it is for, the notice that
+     * their location is being shared. Never again after that one ask.
+     */
+    private fun minorNotificationsAskDue(): Boolean =
+        sessionManager.isMinor() && !sessionManager.hasAskedMinorForNotifications() &&
+            sessionManager.hasAskedForNotifications() && sessionManager.shouldBeTracking()
+
+    /** Its answer goes on with the start, whatever it is. */
+    private val minorNotificationRequest = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { continueStartupChecks() }
+
+    /** Android's own question while it still shows one, else one sheet with "Open settings". */
+    private fun askMinorForNotifications() {
+        sessionManager.setAskedMinorForNotifications()
+        // Never asked before (a minor whose phone is in Vermont): Android's question shows.
+        val androidAsks = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ||
+            !sessionManager.hasAskedForNotifications()
+        MaterialAlertDialogBuilder(this)
+            .setMessage(R.string.minor_notifications_ask)
+            .setPositiveButton(
+                if (androidAsks) R.string.minor_notifications_continue else R.string.minor_notifications_open_settings,
+            ) { _, _ ->
+                if (androidAsks) {
+                    sessionManager.setAskedForNotifications()
+                    minorNotificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    openNotificationSettings()
+                    continueStartupChecks()
+                }
+            }
+            .setNegativeButton(R.string.minor_notifications_not_now) { _, _ -> continueStartupChecks() }
+            .setOnCancelListener { continueStartupChecks() }
+            .show()
+    }
+
+    /** This app's notification settings, else its own settings page. */
+    private fun openNotificationSettings() {
+        try {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName),
+            )
+        } catch (_: Exception) {
+            openAppSettings()
+        }
     }
 
     /**
@@ -1011,6 +1162,14 @@ class MainActivity : AppCompatActivity() {
     private fun continueStartupChecks() {
         checkBatteryOptimization()
         checkPushDeliveryAvailable()
+        // Last, and only when nothing else was asked in this launch: letting "Notify my circle" ring through Do Not
+        // Disturb, once per install.
+        if (!startupQuestionAsked && sessionManager.isLoggedIn()) {
+            val me = sessionManager.getUserId()
+            com.pingolin.track.ui.settings.DoNotDisturbQuestion.askOnceAtStart(this, lifecycleScope) {
+                me != null && circleMemberDao.hasMemberOtherThan(me)
+            }
+        }
     }
 
     /**
@@ -1030,6 +1189,7 @@ class MainActivity : AppCompatActivity() {
 
         if (!BatteryOptimizationHelper.canAskForExemption(this)) return
 
+        startupQuestionAsked = true
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.background_exemption_title)
             .setMessage(R.string.background_exemption_body)
@@ -1067,19 +1227,28 @@ class MainActivity : AppCompatActivity() {
         val provider = pushNotificationManager.getPreferredProvider()
         if (provider != com.pingolin.track.util.PushNotificationManager.PushProvider.NONE) {
             // A delivery path exists (or has reappeared). Re-arm, so that losing
-            // it again later is reported rather than silently swallowed.
-            if (sessionManager.isPushUnavailableShown()) sessionManager.setPushUnavailableShown(false)
+            // it again later is reported rather than silently swallowed. Not for a
+            // minor whose phone is in Vermont,
+            // who is told once and never again.
+            if (sessionManager.isPushUnavailableShown() && !vermontStatus.inVermont()) sessionManager.setPushUnavailableShown(false)
             return
         }
         if (sessionManager.isPushUnavailableShown()) return
+        startupQuestionAsked = true
         showPushNeeded()
     }
 
-    /** Why there is nothing to share with until a delivery app is connected, and the way there. */
+    /**
+     * Why there is nothing to share with until a delivery app is connected, and the way there. For a
+     * minor whose phone is in Vermont, only what sharing needs: nothing of notifications, and a
+     * dismissal counts as an answer, so it isn't asked again.
+     */
     fun showPushNeeded() {
+        val vermont = vermontStatus.inVermont()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.push_needed_title)
-            .setMessage(R.string.push_needed_body)
+            .setMessage(if (vermont) R.string.push_needed_body_sharing else R.string.push_needed_body)
+            .setOnCancelListener { if (vermont) sessionManager.setPushUnavailableShown(true) }
             .setPositiveButton(R.string.push_needed_install) { dialog, _ ->
                 sessionManager.setPushUnavailableShown(true)
                 dialog.dismiss()
@@ -1185,6 +1354,14 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
+        // A minor's own join: "Choose who sees your location", once, as soon
+        // as the members can be named. Another account's never shows here.
+        lifecycleScope.launch {
+            joinChoiceAsks.ask
+                .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
+                .collect { showJoinChoice(it) }
+        }
+
         // Observe cross-cutting UX events emitted by repos/services so the user sees
         // a snackbar for things that otherwise fail silently (removed from circle,
         // sharing went stale, invite key didn't arrive).
@@ -1196,21 +1373,20 @@ class MainActivity : AppCompatActivity() {
                     is com.pingolin.track.util.UxEvent.CircleGone ->
                         getString(R.string.circle_gone, event.circleName)
                     is com.pingolin.track.util.UxEvent.CircleKeyPending ->
-                        "You've joined the circle. It opens here as soon as another member's app is online."
+                        getString(R.string.main_circle_opens_soon)
                     is com.pingolin.track.util.UxEvent.SendingStale -> {
-                        val minutes = (event.ageMillis / 60_000L).coerceAtLeast(1)
-                        "Location hasn't been shared in ${minutes}m. Check your connection."
+                        val minutes = (event.ageMillis / 60_000L).coerceAtLeast(1).toInt()
+                        resources.getQuantityString(R.plurals.main_location_not_shared_for, minutes, minutes)
                     }
                     is com.pingolin.track.util.UxEvent.DecryptionKeyMissing ->
                         // The map's own words for the same thing: nothing for the person to do.
                         resources.getQuantityString(R.plurals.map_locations_waiting_for_sync, event.count, event.count)
                     is com.pingolin.track.util.UxEvent.HistoryClamped ->
-                        "Showing ${event.allowedDays}-day history (your plan limit). Requested ${event.requestedDays} days."
+                        resources.getQuantityString(R.plurals.main_history_clamped, event.allowedDays, event.allowedDays, event.requestedDays)
                     is com.pingolin.track.util.UxEvent.HistoryTruncated ->
-                        "That range had too much history to show at once, so the oldest points were left out. Pick a shorter range."
+                        getString(R.string.main_history_truncated)
                     is com.pingolin.track.util.UxEvent.PlaceAlertsTooCoarse ->
-                        "Location is too approximate to check ${event.placeCount} of your place" +
-                            "${if (event.placeCount == 1) "" else "s"}. Turn off battery saver for alerts there."
+                        resources.getQuantityString(R.plurals.main_place_alerts_too_coarse, event.placeCount, event.placeCount)
                 }
                 com.google.android.material.snackbar.Snackbar.make(
                     binding.mainContent,
@@ -1239,6 +1415,22 @@ class MainActivity : AppCompatActivity() {
                 finish()
             }
         }
+    }
+
+    /** [ask]'s sheet, once, unless the app lock is up (it shows on unlock) or it is another account's. */
+    private fun showJoinChoice(ask: com.pingolin.track.ui.circles.JoinChoiceAsks.Ask?) {
+        if (ask == null || isAppLocked || isFinishing || isDestroyed) return
+        joinChoiceAsks.shown(ask)
+        if (!com.pingolin.track.util.AccountIds.same(ask.accountId, sessionManager.getUserId())) return
+        val pictures = runCatching { avatarRepository.get().pictures.value }.getOrNull()
+        chooseWhoSees?.dismiss()
+        chooseWhoSees = com.pingolin.track.ui.circles.ChooseWhoSeesSheet.show(
+            context = this,
+            scope = lifecycleScope,
+            circleName = ask.circleName,
+            members = ask.members,
+            pictures = ask.members.mapNotNull { m -> pictures?.of(ask.circleId, m.userId)?.let { m.userId to it } }.toMap(),
+        ) { userId, shared -> joinChoiceAsks.choose(ask.circleId, userId, shared) }
     }
 
     private fun setupNotificationBell() {
@@ -1347,6 +1539,9 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // Not told: an activity made again shows it again.
         deliveryVerdict.dismiss()
+        // Shown once: dismissed with this screen, it doesn't come back.
+        chooseWhoSees?.dismiss()
+        chooseWhoSees = null
         super.onDestroy()
     }
 
@@ -1368,6 +1563,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyScreenshotProtection()
+        // Back from Android's Do Not Disturb access list: a grant reaches the alarm's channel now.
+        com.pingolin.track.domain.sounds.CircleNotifications.afterAccessChange(this)
 
         // The account's privacy zones, read on every foreground (at most every 15 minutes once known): a zone
         // added on another device applies here from then on.
@@ -1385,6 +1582,14 @@ class MainActivity : AppCompatActivity() {
             viewModel.refreshSosAlerts()
             // A restore of pre-reset data opens here without a restart.
             viewModel.recheckPreviousIdentities()
+        }
+        // Where a minor's phone is, at each start and return to the front (a sign-in comes this way too).
+        if (sessionManager.isLoggedIn()) lifecycleScope.launch { vermontStatus.check() }
+        // The store's age range on a return to the front, when the year or a significant change asks for it.
+        if (storeChecksReady && sessionManager.isLoggedIn() && !isAppLocked) {
+            lifecycleScope.launch {
+                if (storeAgeCheck.runDue(this@MainActivity) != null) com.pingolin.track.ui.start.StoreAgeActivity.show(this@MainActivity)
+            }
         }
         // Changes waiting to sync look again when the app comes back.
         if (sessionManager.isLoggedIn()) com.pingolin.track.worker.PendingChangesWorker.kick(this)
@@ -1498,6 +1703,7 @@ class MainActivity : AppCompatActivity() {
             // The opening's questions waited behind the lock.
             allTheTime.maybeAsk(viewModel.circles.value.isNotEmpty() && sessionManager.isTrackingEnabled())
             passwordInPlace.maybeAsk()
+            showJoinChoice(joinChoiceAsks.ask.value)
         }
     }
 
@@ -1575,10 +1781,10 @@ class MainActivity : AppCompatActivity() {
 
         val hasPinFallback = sessionManager.getAppLockPinHash() != null
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Track")
-            .setSubtitle("Verify your identity to continue")
+            .setTitle(getString(R.string.main_unlock_title))
+            .setSubtitle(getString(R.string.main_unlock_subtitle))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .setNegativeButtonText(if (hasPinFallback) "Use PIN" else "Cancel")
+            .setNegativeButtonText(getString(if (hasPinFallback) R.string.app_lock_prove_use_pin else R.string.cancel))
             .build()
 
         biometricPrompt.authenticate(promptInfo, cryptoObject)
@@ -1618,8 +1824,8 @@ class MainActivity : AppCompatActivity() {
             }
         }).authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Track")
-                .setSubtitle("Use your phone's screen lock")
+                .setTitle(getString(R.string.main_unlock_title))
+                .setSubtitle(getString(R.string.app_lock_prove_screen_lock_subtitle))
                 .setAllowedAuthenticators(allowed)
                 .build()
         )
@@ -1649,7 +1855,7 @@ class MainActivity : AppCompatActivity() {
     private fun showPinPrompt() {
         // The tries are counted together with Settings': one count, one lockout.
         com.pingolin.track.util.PinAttempts.lockedFor(sessionManager)?.let { remainingSeconds ->
-            Toast.makeText(this, com.pingolin.track.util.PinAttempts.lockedOut(remainingSeconds), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, com.pingolin.track.util.PinAttempts.lockedOut(this, remainingSeconds), Toast.LENGTH_LONG).show()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 showPinPrompt()
             }, (remainingSeconds * 1000).coerceAtMost(com.pingolin.track.util.PinAttempts.LOCKOUT_MS))
@@ -1662,10 +1868,10 @@ class MainActivity : AppCompatActivity() {
         com.pingolin.track.util.SecretFields.keepHidden(dialogView.findViewById(R.id.tilPinInput))
 
         MaterialAlertDialogBuilder(this)
-            .setTitle("Enter PIN")
+            .setTitle(R.string.app_lock_enter_pin)
             .setView(dialogView)
             .setCancelable(false)
-            .setPositiveButton("Unlock") { dialog, _ ->
+            .setPositiveButton(R.string.app_lock_unlock) { dialog, _ ->
                 val editable = pinInput.text
                 val enteredPin = CharArray(editable?.length ?: 0)
                 if (editable != null && editable.isNotEmpty()) {
@@ -1684,14 +1890,14 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     Toast.makeText(
                         this,
-                        com.pingolin.track.util.PinAttempts.refusal(outcome),
+                        com.pingolin.track.util.PinAttempts.refusal(this, outcome),
                         if (outcome == com.pingolin.track.util.PinAttempts.Outcome.LockedNow) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
                     ).show()
                     // Show prompt again (will check lockout)
                     showPinPrompt()
                 }
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.cancel) { _, _ ->
                 sessionManager.setForceAuthOnNextLaunch(true)
                 finishAffinity()
             }

@@ -118,7 +118,7 @@ class MemberPictureTest {
         assertTrue(map.contains("\$sosPart\$picturePart\""))
         // Both markers: the plain one and the fanned-out one, which is never live where they turned sharing off.
         assertEquals(2, Regex("""getOrCreateMemberIcon\(\s*style, colorInt, initials, isStale,[^)]*(?:\([^)]*\))?[^)]*pictureOf\(loc\)""").findAll(map).count())
-        assertTrue(map.contains("val isStale = viewModel.drawsFrozen(loc.userId) || ageMs > 15 * 60_000L"))
+        assertTrue(map.contains("val isStale = viewModel.drawsFrozen(loc.userId) || !com.pingolin.track.domain.LiveWindow.isLive(ageMs)"))
         assertTrue(map.contains("avatarRepository.pictures.value.of(loc.circleId, loc.userId)"))
     }
 

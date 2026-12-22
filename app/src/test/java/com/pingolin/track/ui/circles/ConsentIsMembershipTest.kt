@@ -143,8 +143,9 @@ class ConsentIsMembershipTest {
         assertFalse(texts.toString(), texts.any { Regex("can.t\\s+read it").containsMatchIn(it) })
 
         click(DialogInterface.BUTTON_POSITIVE)
-        // The record names the text the person saw: the bundled copy's own version.
-        assertEquals("1.7", granted)
+        // The record names the text the person saw: the bundled copy's own version (English here: "1.8"; a
+        // language's own copy names itself, "1.8-fr").
+        assertEquals("1.8", granted)
     }
 
     /**

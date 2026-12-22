@@ -27,6 +27,7 @@ import androidx.core.view.children
 import com.pingolin.track.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -77,6 +78,19 @@ class SharingSwitchesSayWhatTheyDoTest {
             ),
             row(R.id.switchShareHistory),
         )
+    }
+
+    /** A minor's history shows only from the moment they turn it on: the dialog says so to a minor. */
+    @Test
+    fun `the history switch for a minor`() {
+        assertEquals(
+            "When it's off, the people who see you see only where you are now. If you turn it on, they see your history only from that moment, not before.",
+            dialog.context.getString(R.string.privacy_share_history_body_minor),
+        )
+        val screen = File("src/main/java/com/pingolin/track/ui/circles/CirclesFragment.kt").readText()
+        assertTrue(screen.contains(
+            "if (sessionManager.isMinor()) dialogBinding.tvShareHistoryBody.setText(R.string.privacy_share_history_body_minor)"
+        ))
     }
 
     @Test

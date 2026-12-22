@@ -71,6 +71,8 @@ class DestinationAdapter(
      *  including other members', since those are the ones that cannot be
      *  cancelled, so hiding is the only way to clear them off the map. */
     private val onToggleHidden: (DestinationListItem) -> Unit,
+    /** Report a destination somebody else set: its name reaches every member of the circle. */
+    private val onReportClick: (DestinationEntity) -> Unit,
     /** Formats an ETA day-bucket into the user's preferred calendar-date string. */
     private val formatEtaDate: (Int) -> String
 ) : ListAdapter<DestinationListItem, DestinationAdapter.DestinationViewHolder>(DestinationDiffCallback()) {
@@ -180,12 +182,14 @@ class DestinationAdapter(
             binding.btnHide.text = binding.root.context.getString(
                 if (item.isHidden) R.string.destination_show_again else R.string.destination_hide
             )
+            binding.btnReport.visibility = if (item.isMine) View.GONE else View.VISIBLE
 
             binding.root.setOnClickListener { onDestinationClick(destination) }
             binding.btnArrive.setOnClickListener { onArriveClick(destination) }
             binding.btnCancel.setOnClickListener { onCancelClick(destination) }
             binding.btnDelete.setOnClickListener { onDeleteClick(destination) }
             binding.btnHide.setOnClickListener { onToggleHidden(item) }
+            binding.btnReport.setOnClickListener { onReportClick(destination) }
         }
     }
 

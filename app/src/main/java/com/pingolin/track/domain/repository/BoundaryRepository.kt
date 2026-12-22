@@ -67,6 +67,8 @@ class BoundaryRepository @Inject constructor(
     // The record of when sharing with each circle was paused or real-time was off, which a
     // replayed crossing is judged against at its own time ([replayGate]).
     private val pauseIntervals: com.pingolin.track.util.PauseIntervals,
+    /** The refusals' words, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) {
     companion object {
         private const val TAG = "BoundaryRepository"
@@ -148,7 +150,7 @@ class BoundaryRepository @Inject constructor(
             // Refresh places from API (this decrypts and stores in local DB)
             val refreshResult = placeRepository.refreshPlaces(circleId)
             if (refreshResult.isFailure) {
-                return Result.failure(refreshResult.exceptionOrNull() ?: Exception("Failed to load places"))
+                return Result.failure(refreshResult.exceptionOrNull() ?: IllegalStateException("Failed to load places"))
             }
 
             val places = refreshResult.getOrNull() ?: emptyList()
@@ -385,7 +387,7 @@ class BoundaryRepository @Inject constructor(
 
             // Compute event type hash for server-side routing
             val eventTypeHash = computeEventTypeHash(circleId, eventType)
-                ?: return Result.failure(Exception("Failed to compute event type hash"))
+                ?: return Result.failure(IllegalStateException("Failed to compute event type hash"))
 
             // Optionally encrypt location
             var encryptedLocation: EncryptedPayload? = null
@@ -437,7 +439,7 @@ class BoundaryRepository @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 Result.success(response.body()!!.data!!)
             } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't tell your circle you arrived or left just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.boundary_repo_crossing_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -462,7 +464,7 @@ class BoundaryRepository @Inject constructor(
                 _recentEvents.value = events
                 Result.success(events)
             } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't load the arrivals and departures just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.boundary_repo_events_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -481,7 +483,7 @@ class BoundaryRepository @Inject constructor(
                 _boundaryStates.value = _boundaryStates.value + (circleId to states)
                 Result.success(states)
             } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't load who is where just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.boundary_repo_presence_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -766,7 +768,7 @@ class BoundaryRepository @Inject constructor(
         val place = placeRepository.getPlace(placeId)
         if (place == null) {
             Log.e(TAG, "Cannot report crossing: place $placeId not found")
-            return Result.failure(Exception("Place not found"))
+            return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
         }
 
         // Resolve the circle(s) to report this crossing under.
@@ -1024,7 +1026,7 @@ class BoundaryRepository @Inject constructor(
 }
 
 /** A late crossing the record of pauses can't place yet: kept in the queue, not sent. */
-class CrossingNotPlacedException : Exception("A late crossing the pause record can't place yet; held")
+class CrossingNotPlacedException : Exception("A late crossing the pause record can't place yet; held"), com.pingolin.track.util.ForLogsOnly
 
 /**
  * Decrypted boundary event for display.

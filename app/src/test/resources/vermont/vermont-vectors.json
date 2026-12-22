@@ -1,0 +1,174 @@
+{
+ "rule": "docs/vermont/vermont_rule.py",
+ "boundary": "docs/vermont/vermont.geojson",
+ "cases": [
+  {
+   "name": "Montpelier, VT",
+   "lat": 44.2601,
+   "lon": -72.5754,
+   "in_vermont": true
+  },
+  {
+   "name": "Burlington, VT",
+   "lat": 44.4759,
+   "lon": -73.2121,
+   "in_vermont": true
+  },
+  {
+   "name": "Rutland, VT",
+   "lat": 43.6106,
+   "lon": -72.9726,
+   "in_vermont": true
+  },
+  {
+   "name": "Brattleboro, VT",
+   "lat": 42.8509,
+   "lon": -72.5579,
+   "in_vermont": true
+  },
+  {
+   "name": "St. Johnsbury, VT",
+   "lat": 44.4192,
+   "lon": -72.0151,
+   "in_vermont": true
+  },
+  {
+   "name": "Bennington, VT",
+   "lat": 42.8781,
+   "lon": -73.1968,
+   "in_vermont": true
+  },
+  {
+   "name": "Newport, VT",
+   "lat": 44.9364,
+   "lon": -72.2051,
+   "in_vermont": true
+  },
+  {
+   "name": "South Hero, VT (island)",
+   "lat": 44.6459,
+   "lon": -73.3032,
+   "in_vermont": true
+  },
+  {
+   "name": "North Hero, VT (island)",
+   "lat": 44.8306,
+   "lon": -73.2729,
+   "in_vermont": true
+  },
+  {
+   "name": "Isle La Motte, VT (island)",
+   "lat": 44.8865,
+   "lon": -73.3415,
+   "in_vermont": true
+  },
+  {
+   "name": "Charlotte, VT, ferry landing",
+   "lat": 44.3128,
+   "lon": -73.2795,
+   "in_vermont": true
+  },
+  {
+   "name": "White River Junction, VT",
+   "lat": 43.649,
+   "lon": -72.3193,
+   "in_vermont": true
+  },
+  {
+   "name": "Bellows Falls, VT",
+   "lat": 43.1334,
+   "lon": -72.444,
+   "in_vermont": true
+  },
+  {
+   "name": "Plattsburgh, NY",
+   "lat": 44.6995,
+   "lon": -73.4529,
+   "in_vermont": false
+  },
+  {
+   "name": "Essex, NY, ferry landing",
+   "lat": 44.311,
+   "lon": -73.351,
+   "in_vermont": false
+  },
+  {
+   "name": "Port Henry, NY",
+   "lat": 44.0459,
+   "lon": -73.459,
+   "in_vermont": false
+  },
+  {
+   "name": "Whitehall, NY",
+   "lat": 43.5551,
+   "lon": -73.4037,
+   "in_vermont": false
+  },
+  {
+   "name": "Albany, NY",
+   "lat": 42.6526,
+   "lon": -73.7562,
+   "in_vermont": false
+  },
+  {
+   "name": "Williamstown, MA",
+   "lat": 42.712,
+   "lon": -73.2037,
+   "in_vermont": false
+  },
+  {
+   "name": "Greenfield, MA",
+   "lat": 42.5876,
+   "lon": -72.5995,
+   "in_vermont": false
+  },
+  {
+   "name": "Keene, NH",
+   "lat": 42.9337,
+   "lon": -72.2781,
+   "in_vermont": false
+  },
+  {
+   "name": "Hanover, NH",
+   "lat": 43.7022,
+   "lon": -72.2896,
+   "in_vermont": false
+  },
+  {
+   "name": "West Lebanon, NH",
+   "lat": 43.6448,
+   "lon": -72.3104,
+   "in_vermont": false
+  },
+  {
+   "name": "North Walpole, NH",
+   "lat": 43.1393,
+   "lon": -72.4321,
+   "in_vermont": false
+  },
+  {
+   "name": "Lancaster, NH",
+   "lat": 44.4887,
+   "lon": -71.5692,
+   "in_vermont": false
+  },
+  {
+   "name": "Magog, QC",
+   "lat": 45.2665,
+   "lon": -72.1468,
+   "in_vermont": false
+  },
+  {
+   "name": "Montreal, QC",
+   "lat": 45.5019,
+   "lon": -73.5674,
+   "in_vermont": false
+  },
+  {
+   "name": "Null Island",
+   "lat": 0.0,
+   "lon": 0.0,
+   "in_vermont": false
+  }
+ ]
+}

@@ -89,7 +89,7 @@
                 android:id="@+id/btnDecline"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Decline"
+                android:text="@string/invite_decline"
                 style="@style/Widget.Material3.Button.TextButton" />
 
             <com.google.android.material.button.MaterialButton
@@ -97,7 +97,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Accept"
+                android:text="@string/invite_accept"
                 style="@style/Widget.Material3.Button.TonalButton" />
 
         </com.google.android.material.chip.ChipGroup>

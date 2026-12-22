@@ -124,6 +124,7 @@ class SosRowRaiserTest {
             circleDao = circleDao,
             circleMemberDao = memberDao,
             positions = com.pingolin.track.testutil.quietPositions(session),
+            words = com.pingolin.track.testutil.EnglishWords,
         ).also {
             it.now = { NOW }
             it.openOn = kotlinx.coroutines.Dispatchers.Unconfined
@@ -137,6 +138,7 @@ class SosRowRaiserTest {
             sessionManager = session,
             circleRepository = dagger.Lazy { circles },
             sosRepository = dagger.Lazy { repo },
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 

@@ -36,6 +36,7 @@ import com.pingolin.track.data.remote.dto.StoreStatementRequest
 import com.pingolin.track.data.remote.dto.StoreStatementResponse
 import com.pingolin.track.domain.repository.MembershipStatements.Kind
 import com.pingolin.track.testutil.DamagedPrefs
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.FakeMemberPins
 import com.pingolin.track.testutil.FakeMembershipStatements
 import com.pingolin.track.testutil.InMemoryPrefs
@@ -143,6 +144,19 @@ internal class TrustHarness(
 
     val repository: CircleRepository
 
+    /**
+     * What this device has kept of post-quantum-only statements:
+     * nothing, unless a test names members held to seals or this account held to pairs.
+     */
+    class KeptFake : CircleRepository.KeptStatements {
+        val membersHeld = mutableSetOf<String>()
+        var selfHeld = false
+        override fun memberHeld(circleId: String, userId: String) = userId.lowercase() in membersHeld
+        override fun ownHeld(userId: String) = selfHeld
+    }
+
+    val kept = KeptFake()
+
     init {
         every { sessionManager.getUserId() } returns self
         every { sessionManager.isLoggedIn() } returns true
@@ -231,13 +245,14 @@ internal class TrustHarness(
             locationRepository = locationRepositoryLazy,
             previousIdentityLoader = previousIdentityLoader(cryptoManager),
             uxEventBus = UxEventBus(),
-            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = pendingChanges,
             sosRepository = dagger.Lazy { sosRepository },
             pauseIntervals = pauseIntervals,
             approximateIntervals = approximateIntervals,
             avatars = dagger.Lazy { avatars },
+            words = EnglishWords,
         )
         repository.keyAccessApprovals = approvals
         // This account's own sealed name is sealed only where a test asks for it
@@ -253,6 +268,7 @@ internal class TrustHarness(
         repository.personConfirmedKeys = personConfirmedKeys
         repository.membershipStatements = statements
         repository.memberPins = pins
+        repository.keptStatements = kept
         repository.nowSecs = { statements.now }
         repository.questionNotifier = object : com.pingolin.track.util.MembershipQuestionNotifier {
             override fun memberReset(circleId: String, userId: String, name: String?) {

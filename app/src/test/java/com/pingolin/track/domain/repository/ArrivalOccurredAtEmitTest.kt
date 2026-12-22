@@ -112,6 +112,7 @@ class ArrivalOccurredAtEmitTest {
             privacySettingDao = mockk(relaxed = true),
             circleRepository = mockk(relaxed = true),
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 

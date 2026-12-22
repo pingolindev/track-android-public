@@ -57,7 +57,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="This device"
+                android:text="@string/devices_this_device"
                 android:textSize="11sp"
                 android:clickable="false"
                 android:focusable="false"
@@ -82,7 +82,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@drawable/ic_edit"
-            android:contentDescription="Rename this device"
+            android:contentDescription="@string/devices_rename_cd"
             android:background="?attr/selectableItemBackgroundBorderless"
             app:tint="?attr/colorOnSecondaryContainer" />
     </LinearLayout>

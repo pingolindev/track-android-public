@@ -64,6 +64,7 @@ class PrivacyResumedNoticeTest {
             mockk(relaxed = true),
             dagger.Lazy { mockk(relaxed = true) },
             dagger.Lazy { mockk(relaxed = true) },
+            ContextWords(context),
         )
         handler.refreshPrivacy = { refreshed++ }
     }
@@ -106,7 +107,7 @@ class PrivacyResumedNoticeTest {
         assertTrue(notices.map { it.text() }.toString(), notices.any {
             it.text()!!.startsWith("Your pause has ended, and your circle can see your location again. · ")
         })
-        assertTrue(notices.map { it.text() }.toString(), notices.any { it.text() == AlertHandler.GENERIC_MESSAGE })
+        assertTrue(notices.map { it.text() }.toString(), notices.any { it.text() == "Tap to view" })
         for (notice in notices) {
             assertEquals("Location sharing resumed", notice.title())
             assertTrue(notice.text()!!, !notice.text()!!.contains("Family"))

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sounds_title">알림음</string>
+    <string name="sound_row">알림음</string>
+    <string name="sound_default">기본값</string>
+    <string name="sound_silent">무음</string>
+    <string name="sound_more">다른 알림음</string>
+    <string name="sound_name_chime">차임</string>
+    <string name="sound_name_bell">벨</string>
+    <string name="sound_name_pulse">펄스</string>
+    <string name="sound_name_drop">물방울</string>
+    <string name="sound_name_knock">노크</string>
+    <string name="sound_name_rise">상승</string>
+    <string name="sound_name_circle">서클 알림음</string>
+    <string name="sound_circle_hint">서클 알림을 제외한 이 서클의 알림에 적용됩니다.</string>
+    <string name="sound_person_hint">서클 알림을 제외한 이 사람에 관한 알림에 적용됩니다.</string>
+    <string name="sound_person_nearby">주변 사람이 누구에 관한 알림인지 알아챌 수 있습니다.</string>
+    <string name="sounds_on">켜짐</string>
+    <string name="sounds_off">꺼짐</string>
+    <string name="sounds_dnd_row">방해 금지 모드에서도 울리기</string>
+    <string name="sounds_dnd_ask_title">방해 금지 모드에서도 울리게 할까요?</string>
+    <string name="sounds_dnd_ask_body">방해 금지 모드가 켜져 있어도 서클 알림이 울릴 수 있습니다. 다음 화면에서 Track을 허용하세요.</string>
+    <string name="sounds_dnd_ask_continue">계속</string>
+    <string name="sounds_dnd_ask_not_now">나중에</string>
+    <string name="sounds_warn_notifications_off">Track 알림이 꺼져 있습니다.</string>
+    <string name="sounds_warn_circle_off">이 휴대전화에서 서클 알림이 꺼져 있습니다.</string>
+    <string name="sounds_warn_circle_silent">이 휴대전화에서 서클 알림이 무음으로 설정되어 있습니다.</string>
+    <string name="sounds_warn_dnd">방해 금지 모드에서는 서클 알림이 울리지 않습니다.</string>
+    <string name="sounds_open_settings">설정 열기</string>
+    <string name="notif_channel_other_name">기타 알림</string>
+    <string name="notif_channel_other_desc">서클 변경 및 기타 안내</string>
+    <string name="notif_channel_place_desc">내 장소의 도착과 출발</string>
+    <string name="notif_channel_check_ins_desc">서클의 누군가가 체크인했을 때</string>
+    <string name="notif_channel_alert_rules_desc">배터리 부족, 비활성, 체크인 없음</string>
+    <string name="notif_channel_destinations_desc">공유된 목적지와 도착</string>
+    <string name="notif_channel_invites_desc">서클 참여 초대</string>
+    <string name="notif_channel_member_joined_desc">누군가 서클에 참여했을 때</string>
+    <string name="notif_channel_sounds_group">Track 알림음</string>
+    <string name="notif_channel_sound_desc">이 알림음을 지정한 알림</string>
+</resources>

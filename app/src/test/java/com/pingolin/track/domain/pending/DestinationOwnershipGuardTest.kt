@@ -30,6 +30,7 @@ import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.DestinationRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
 import com.pingolin.track.domain.repository.NotYourDestinationException
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.util.SessionManager
@@ -95,6 +96,7 @@ class DestinationOwnershipGuardTest {
         tracksApi, destinationDao, mockk(relaxed = true), mockk(relaxed = true),
         mockk<SessionManager>(relaxed = true) { every { getUserId() } returns me },
         cryptoManager, privacySettingDao, circleRepository, pendingChangesIn(pending, now = { now }),
+        words = com.pingolin.track.testutil.EnglishWords,
     )
 
     private fun row(id: String, sealed: String, creator: String?) = DestinationEntity(
@@ -191,7 +193,7 @@ class DestinationOwnershipGuardTest {
         behind = false
         // The upgrade: the row is kept, with no creator yet.
         row("d-1", sealed = me, creator = null)
-        val executors = PendingExecutors(mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(relaxed = true), EnglishWords)
         val run = PendingRun(kept.id, kept.id)
         coEvery { tracksApi.reportDestinationArrival("d-1", any()) } returns
             Response.success(ApiResponse(true, ReportArrivalResponse("d-1", "e-1", 1), null))

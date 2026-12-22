@@ -18,6 +18,9 @@
 
 package com.pingolin.track.ui.checkin
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.pingolin.track.R
 import com.pingolin.track.domain.repository.CheckInRepository
 
 /**
@@ -32,30 +35,35 @@ import com.pingolin.track.domain.repository.CheckInRepository
  */
 internal object CheckInChoices {
 
-    data class Choice(val label: String, val type: String)
+    data class Choice(@StringRes val label: Int, val type: String)
 
     /** The choices on the map's quick menu, the check-in screen and its dialog, in order. */
     val QUICK: List<Choice> = listOf(
-        Choice("I'm Safe", CheckInRepository.TYPE_SAFE_ARRIVAL),
-        Choice("Arrived", CheckInRepository.TYPE_ARRIVED),
-        Choice("Checking In", CheckInRepository.TYPE_GENERAL),
+        Choice(R.string.check_in_im_safe, CheckInRepository.TYPE_SAFE_ARRIVAL),
+        Choice(R.string.check_in_choice_arrived, CheckInRepository.TYPE_ARRIVED),
+        Choice(R.string.check_in_checking_in, CheckInRepository.TYPE_GENERAL),
     )
 
     /** "Checking In": a plain check-in. */
-    val CHECKING_IN: String get() = QUICK.single { it.label == "Checking In" }.type
+    val CHECKING_IN: String get() = QUICK.single { it.label == R.string.check_in_checking_in }.type
 
     /** A check-in in the person's own words is a plain one too. */
     const val MESSAGE_TYPE: String = CheckInRepository.TYPE_GENERAL
 
     /**
-     * A check-in's icon and label in the list. emergency_ok arrives only from the web or an older
-     * app, and reads as the server words it and the push titles it: an all clear.
+     * A check-in's icon and the words naming its type in the list. emergency_ok arrives only from
+     * the web or an older app, and reads as the server words it and the push titles it: an all clear.
      */
-    fun label(type: String): Pair<String, String> = when (type) {
-        CheckInRepository.TYPE_SAFE_ARRIVAL -> "✅" to "I'm Safe"
-        CheckInRepository.TYPE_ARRIVED -> "🏠" to "Arrived"
-        CheckInRepository.TYPE_GENERAL -> "💬" to "Checking In"
-        CheckInRepository.TYPE_EMERGENCY_OK -> "✅" to "All Clear"
-        else -> "💬" to "Check-In"
+    fun labelRes(type: String): Pair<String, Int> = when (type) {
+        CheckInRepository.TYPE_SAFE_ARRIVAL -> "✅" to R.string.check_in_im_safe
+        CheckInRepository.TYPE_ARRIVED -> "🏠" to R.string.check_in_arrived
+        CheckInRepository.TYPE_GENERAL -> "💬" to R.string.check_in_checking_in
+        CheckInRepository.TYPE_EMERGENCY_OK -> "✅" to R.string.check_in_all_clear
+        else -> "💬" to R.string.check_in_type_other
     }
+
+    /** A check-in's icon and label in the list ([labelRes]), in the screen's words. */
+    fun label(context: Context, type: String): Pair<String, String> =
+        labelRes(type).let { (icon, words) -> icon to context.getString(words) }
+
 }

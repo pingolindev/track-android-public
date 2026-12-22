@@ -23,6 +23,7 @@ import com.pingolin.track.data.local.entity.PlaceEntity
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.GeocodingRepository
 import com.pingolin.track.domain.repository.PlaceRepository
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.*
 import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.Dispatchers
@@ -327,7 +328,7 @@ class PlacesViewModelTest {
         // Behind: asked to keep it, the create would be kept; asked not to, it is refused.
         created(
             "kim",
-            Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", com.pingolin.track.domain.pending.PendingLines.NEW_ALERT)),
+            Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", com.pingolin.track.domain.pending.PendingLines.newAlert(EnglishWords))),
             keepIfBehind = true,
         )
         created("kim", Result.failure(com.pingolin.track.domain.repository.KeyNotCurrentException()), keepIfBehind = false)
@@ -350,7 +351,7 @@ class PlacesViewModelTest {
         // Behind: asked to keep it, the circle-wide alert would be kept; asked not to, refused.
         coEvery {
             placeRepository.createCircleWidePlaceAlert(any(), "place-1", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), true, any())
-        } returns Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", com.pingolin.track.domain.pending.PendingLines.NEW_ALERT))
+        } returns Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", com.pingolin.track.domain.pending.PendingLines.newAlert(EnglishWords)))
         coEvery {
             placeRepository.createCircleWidePlaceAlert(any(), "place-1", any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), false, any())
         } returns Result.failure(com.pingolin.track.domain.repository.KeyNotCurrentException())
@@ -371,7 +372,7 @@ class PlacesViewModelTest {
     @Test
     fun `a new alert on a place with none is kept while behind, and nothing else is touched`() = runTest {
         alertsAre()
-        val line = com.pingolin.track.domain.pending.PendingLines.NEW_ALERT
+        val line = com.pingolin.track.domain.pending.PendingLines.newAlert(EnglishWords)
         created("kim", Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", line)), keepIfBehind = true)
 
         val result = save("kim")
@@ -386,7 +387,7 @@ class PlacesViewModelTest {
     @Test
     fun `a save that fails after keeping a create drops the kept one`() = runTest {
         alertsAre()
-        val line = com.pingolin.track.domain.pending.PendingLines.NEW_ALERT
+        val line = com.pingolin.track.domain.pending.PendingLines.newAlert(EnglishWords)
         created("kim", Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", line)))
         created("sam", Result.failure(Exception("Couldn't save the alert just now.")))
 
@@ -401,7 +402,7 @@ class PlacesViewModelTest {
     @Test
     fun `a failed save drops only the creates it kept itself, never one it went into`() = runTest {
         alertsAre()
-        val line = com.pingolin.track.domain.pending.PendingLines.NEW_ALERT
+        val line = com.pingolin.track.domain.pending.PendingLines.newAlert(EnglishWords)
         // The same tap twice: the create went into the change an earlier save kept.
         created("kim", Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-earlier", line, created = false)))
         created("sam", Result.failure(Exception("Couldn't save the alert just now.")))

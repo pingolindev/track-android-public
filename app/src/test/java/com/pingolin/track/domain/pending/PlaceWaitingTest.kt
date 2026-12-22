@@ -26,6 +26,7 @@ import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
 import com.pingolin.track.domain.repository.PlaceRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.util.SessionManager
@@ -70,6 +71,7 @@ class PlaceWaitingTest {
         tracksApi, placeDao, mockk<PlaceAlertDao>(relaxed = true), cryptoManager, mockk(relaxed = true),
         mockk<SessionManager>(relaxed = true) { every { getUserId() } returns "me" },
         { circleRepository }, store,
+        words = com.pingolin.track.testutil.EnglishWords,
     )
 
     private fun place(id: String, circleId: String, name: String, placeKey: String? = null, shared: String? = null) =
@@ -84,6 +86,7 @@ class PlaceWaitingTest {
             mockk<CircleRepository> { coEvery { memberIdsWhole(any()) } returns members.toSet() }
         },
         placeDao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+        EnglishWords,
     )
 
     @Test
@@ -159,6 +162,7 @@ class PlaceWaitingTest {
                 coEvery { holdsCurrentKey(any()) } returns true
             },
             mockk(relaxed = true), mockk(relaxed = true),
+            EnglishWords,
         ).also { it.executorFor = { kind -> executors(live).forKind(kind) } }
 
         runner.runOnce()
@@ -328,7 +332,7 @@ class PlaceWaitingTest {
     fun `a member alert on an older circle place waits, and is dropped if the member left`() = runTest {
         place("p-1", "c-1", "Home")
         val result = repository.createPlaceAlert("c-1", "p-1", "sam", keepIfBehind = true)
-        assertEquals(PendingLines.NEW_ALERT, result.exceptionOrNull()?.message)
+        assertEquals(PendingLines.newAlert(EnglishWords), result.exceptionOrNull()?.message)
         verify(exactly = 0) { cryptoManager.encryptDataV2(any(), any(), any()) }
         val kept = dao.changes.value.single()
         assertEquals(PendingKind.MEMBER_PLACE_ALERT.name, kept.kind)

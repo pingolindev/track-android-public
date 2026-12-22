@@ -29,6 +29,7 @@ import com.pingolin.track.domain.repository.DecryptedDataExport
 import com.pingolin.track.domain.repository.DecryptedLocation
 import com.pingolin.track.domain.repository.DecryptedOwnPhoto
 import com.pingolin.track.domain.repository.DecryptedPlace
+import com.pingolin.track.testutil.EnglishWords
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -363,7 +364,7 @@ class TrackBackupFileTest {
     @Test
     fun `reads a file this client wrote`() {
         val text = built().toString()
-        val result = TrackBackupFile.read(text)
+        val result = TrackBackupFile.read(text, EnglishWords)
         assertTrue(result is TrackBackupFile.ReadResult.Ok)
         assertEquals(
             "Home",
@@ -381,7 +382,7 @@ class TrackBackupFileTest {
             add("metadata", JsonObject().apply { addProperty("user_id", "u") })
             add("places", JsonArray())
         }
-        assertTrue(TrackBackupFile.read(old.toString()) is TrackBackupFile.ReadResult.Ok)
+        assertTrue(TrackBackupFile.read(old.toString(), EnglishWords) is TrackBackupFile.ReadResult.Ok)
     }
 
     @Test
@@ -392,7 +393,7 @@ class TrackBackupFileTest {
             addProperty("format", "pingolin-note-backup")
             addProperty("formatVersion", 2)
         }
-        val result = TrackBackupFile.read(note.toString())
+        val result = TrackBackupFile.read(note.toString(), EnglishWords)
         assertTrue(result is TrackBackupFile.ReadResult.Failed)
         assertTrue((result as TrackBackupFile.ReadResult.Failed).message.contains("Track export"))
     }
@@ -408,7 +409,7 @@ class TrackBackupFileTest {
         // Android can open a sealed file, so the right answer is that a
         // passphrase is needed, and the caller
         // (SettingsViewModel.restoreBackup) prompts on exactly this.
-        assertTrue(TrackBackupFile.read(sealed.toString()) is TrackBackupFile.ReadResult.NeedsPassphrase)
+        assertTrue(TrackBackupFile.read(sealed.toString(), EnglishWords) is TrackBackupFile.ReadResult.NeedsPassphrase)
     }
 
     /** Detection must not need the native SDK: a plain-backup parse that loaded
@@ -422,21 +423,21 @@ class TrackBackupFileTest {
 
     @Test
     fun `reports unreadable json instead of throwing`() {
-        assertTrue(TrackBackupFile.read("{ not json") is TrackBackupFile.ReadResult.Failed)
-        assertTrue(TrackBackupFile.read("[]") is TrackBackupFile.ReadResult.Failed)
+        assertTrue(TrackBackupFile.read("{ not json", EnglishWords) is TrackBackupFile.ReadResult.Failed)
+        assertTrue(TrackBackupFile.read("[]", EnglishWords) is TrackBackupFile.ReadResult.Failed)
     }
 
     @Test
     fun `surfaces an incomplete export before anything is restored`() {
         val file = JsonParser.parseString(built().toString()).asJsonObject
-        assertTrue(TrackBackupFile.warnings(file).isEmpty())
+        assertTrue(TrackBackupFile.warnings(file, EnglishWords).isEmpty())
 
         file.getAsJsonObject("export").addProperty("is_complete", false)
         file.getAsJsonObject("export").addProperty("incomplete_reason", "stopped after 500 pages")
         // The user has to be told before restoring: data that was never in the
         // file cannot come back, and a silent partial restore reads as a
         // complete one.
-        assertEquals(listOf("stopped after 500 pages"), TrackBackupFile.warnings(file))
+        assertEquals(listOf("stopped after 500 pages"), TrackBackupFile.warnings(file, EnglishWords))
     }
 
     @Test

@@ -26,7 +26,6 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
@@ -159,9 +158,12 @@ class CompromisedKeyTrustManager internal constructor(
     fun isSameTrustConfiguration(hostname1: String?, hostname2: String?): Boolean =
         runCatching { sameTrust?.invoke(hostname1, hostname2) }.getOrNull() ?: false
 
-    /** A socket factory whose every handshake goes through this, for a connection OkHttp doesn't make. */
-    fun socketFactory(): SSLSocketFactory =
-        SSLContext.getInstance("TLS").apply { init(null, arrayOf(this@CompromisedKeyTrustManager), null) }.socketFactory
+    /**
+     * A socket factory whose every handshake goes through this, for OkHttp's clients and for a
+     * connection OkHttp doesn't make. Its key exchange offers the post-quantum hybrid group first
+     * ([PostQuantumTls]); what is trusted is this manager's decision either way.
+     */
+    fun socketFactory(): SSLSocketFactory = PostQuantumTls.socketFactory(this)
 
     companion object {
         /** Test-only extra blocked keys (see [blocked]): read in debug builds only. */

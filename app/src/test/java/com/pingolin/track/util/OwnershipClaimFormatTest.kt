@@ -141,7 +141,7 @@ class OwnershipClaimFormatTest {
         val now = Instant.parse("2026-09-05T12:00:00Z")
 
         assertEquals(0L, OwnershipClaimFormat.daysRemaining(now.minusSeconds(2 * 86400), now))
-        assertEquals("Due today", OwnershipClaimFormat.daysRemainingText(now.minusSeconds(86400), now))
+        assertEquals("Due today", OwnershipClaimFormat.daysRemainingText(com.pingolin.track.testutil.EnglishWords, now.minusSeconds(86400), now))
     }
 
     /** The urgency line, including the singular that a naive "%d days" gets wrong. */
@@ -149,8 +149,8 @@ class OwnershipClaimFormatTest {
     fun `the remaining-days copy reads correctly at each boundary`() {
         val now = Instant.parse("2026-09-05T12:00:00Z")
 
-        assertEquals("14 days left", OwnershipClaimFormat.daysRemainingText(now.plusSeconds(14 * 86400), now))
-        assertEquals("1 day left", OwnershipClaimFormat.daysRemainingText(now.plusSeconds(86400), now))
-        assertEquals("Due today", OwnershipClaimFormat.daysRemainingText(now.plusSeconds(3600), now))
+        assertEquals("14 days left", OwnershipClaimFormat.daysRemainingText(com.pingolin.track.testutil.EnglishWords, now.plusSeconds(14 * 86400), now))
+        assertEquals("1 day left", OwnershipClaimFormat.daysRemainingText(com.pingolin.track.testutil.EnglishWords, now.plusSeconds(86400), now))
+        assertEquals("Due today", OwnershipClaimFormat.daysRemainingText(com.pingolin.track.testutil.EnglishWords, now.plusSeconds(3600), now))
     }
 }

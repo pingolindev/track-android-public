@@ -59,6 +59,7 @@ import com.pingolin.track.util.BatteryOptimizationHelper
 import com.pingolin.track.util.BiometricAuthManager
 import com.pingolin.track.util.BiometricStatus
 import com.pingolin.track.util.CrashReporter
+import com.pingolin.track.util.PremiumStatusRefresher
 import com.pingolin.track.util.PushNotificationManager
 import com.pingolin.track.util.PushStatusResolver
 import com.pingolin.track.util.SessionManager
@@ -85,6 +86,10 @@ class SettingsFragment : Fragment() {
 
     @Inject
     lateinit var sessionManager: SessionManager
+
+    /** Dev builds' store scenario asks it at once (chooseStoreAgeScenario). */
+    @Inject
+    lateinit var storeAgeCheck: com.pingolin.track.domain.storeage.StoreAgeCheck
 
     /** The sync error, above Logout (KeyStoreRecovery): stored keys that need a sign-in. */
     @Inject
@@ -122,6 +127,10 @@ class SettingsFragment : Fragment() {
     @Inject
     lateinit var authRepository: com.pingolin.track.domain.repository.AuthRepository
 
+    /** A minor whose phone is in Vermont: the kinds of notification they turned on. */
+    @Inject
+    lateinit var vermontStatus: com.pingolin.track.domain.vermont.VermontStatus
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -149,16 +158,16 @@ class SettingsFragment : Fragment() {
     private fun setupUI() {
         setupPlanCard()
 
-        binding.tvEmail.text = viewModel.userEmail ?: "Unknown"
+        binding.tvEmail.text = viewModel.userEmail ?: getString(R.string.settings_email_unknown)
         binding.tvDisplayName.text = getDisplayNameOrDefault()
 
         viewModel.fetchSubscriptionTier()
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.subscriptionTier.collect { tier ->
-                binding.tvSubscriptionTier.text = tier
+                binding.tvSubscriptionTier.text = getString(PremiumStatusRefresher.tierLabel(tier))
                 val badge = binding.tvSubscriptionTier
                 // Tint for any premium tier, including circle-derived ("Premium · Circle").
-                if (tier != "Free") {
+                if (tier != PremiumStatusRefresher.TIER_FREE) {
                     val tv = android.util.TypedValue()
                     requireContext().theme.resolveAttribute(android.R.attr.colorPrimary, tv, true)
                     badge.background.setTint(tv.data)
@@ -213,8 +222,16 @@ class SettingsFragment : Fragment() {
 
         binding.btnNotificationCategories.setOnClickListener { showNotificationCategoriesDialog() }
         binding.btnNotificationDetail.setOnClickListener { showNotificationDetailDialog() }
+        binding.btnSounds.setOnClickListener { findNavController().navigate(R.id.action_settings_to_sounds) }
+        bindVermontKinds()
 
         setupCrashReporting()
+
+        // Dev builds only: what the store's age check answers, then asked at once (an adb install gets no answer).
+        if (com.pingolin.track.domain.storeage.StoreAgeScenario.available) {
+            binding.btnStoreAgeScenario.visibility = View.VISIBLE
+            binding.btnStoreAgeScenario.setOnClickListener { chooseStoreAgeScenario() }
+        }
 
         binding.btnLogout.setOnClickListener {
             showLogoutConfirmation()
@@ -259,6 +276,10 @@ class SettingsFragment : Fragment() {
         binding.cardPrivacyPolicy.setOnClickListener { openUrl(PRIVACY_POLICY_URL) }
         binding.cardUsPrivacyNotice.setOnClickListener { openUrl(US_PRIVACY_NOTICE_URL) }
         binding.cardTermsOfService.setOnClickListener { openUrl(TERMS_URL) }
+        binding.cardLegalNotice.setOnClickListener { openUrl(LEGAL_NOTICE_URL) }
+        binding.cardRegionalInformation.setOnClickListener {
+            openUrl(regionalInformationUrl(com.pingolin.track.util.uiLocale(requireContext())))
+        }
 
         binding.cardTrackingDiagnostics.setOnClickListener {
             showTrackingDiagnostics()
@@ -286,10 +307,10 @@ class SettingsFragment : Fragment() {
         // conclusion the journal must never invite.
         fun body(): String {
             val entries = journal.entries()
-            val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault())
+            val stamp = dateTimeFormat("dMMM")
             return when {
                 entries.isNotEmpty() ->
-                    TrackingJournalFormatter.format(entries) { wallMs ->
+                    TrackingJournalFormatter.format(entries, com.pingolin.track.util.ContextWords(requireContext())) { wallMs ->
                         stamp.format(java.util.Date(wallMs))
                     }
                 journal.isRecordingEnabled() -> getString(R.string.tracking_diagnostics_empty)
@@ -321,7 +342,7 @@ class SettingsFragment : Fragment() {
                         as? android.content.ClipboardManager
                 clipboard?.setPrimaryClip(
                     android.content.ClipData.newPlainText(
-                        "Track diagnostics",
+                        getString(R.string.tracking_diagnostics_title),
                         dialogBinding.textTrackingDiagnosticsBody.text.toString(),
                     )
                 )
@@ -452,15 +473,22 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    /** A date ([skeleton], such as "dMMM") with its time: the screen's language, and this phone's 12- or 24-hour clock. */
+    private fun dateTimeFormat(skeleton: String): java.text.SimpleDateFormat {
+        val locale = com.pingolin.track.util.uiLocale(requireContext())
+        val hours = if (android.text.format.DateFormat.is24HourFormat(requireContext())) "Hm" else "hm"
+        return java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton + hours), locale)
+    }
+
     private fun showExportDataDialog() {
         val dialogBinding = com.pingolin.track.databinding.DialogExportDataBinding.inflate(layoutInflater)
         // The passphrase reaches accessibility services as dots, as the screen shows it.
         com.pingolin.track.util.SecretFields.keepHidden(dialogBinding.exportPassphraseLayout)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Export My Data")
+            .setTitle(R.string.settings_export_my_data)
             .setView(dialogBinding.root)
-            .setPositiveButton("Export") { _, _ ->
+            .setPositiveButton(R.string.settings_export) { _, _ ->
                 // Determine date range
                 val daysBack = when {
                     dialogBinding.chip7Days.isChecked -> 7
@@ -481,7 +509,7 @@ class SettingsFragment : Fragment() {
                     includeLocations = dialogBinding.checkboxLocations.isChecked
                 )
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -531,7 +559,7 @@ class SettingsFragment : Fragment() {
                         } catch (e: Exception) {
                             android.util.Log.w("SettingsFragment", "Export not sealed: ${e.javaClass.simpleName}: ${e.message}")
                             Toast.makeText(requireContext(),
-                                "Couldn't prepare the export just now.", Toast.LENGTH_LONG).show()
+                                R.string.settings_export_not_prepared, Toast.LENGTH_LONG).show()
                             return@onSuccess
                         }
                     }
@@ -542,7 +570,7 @@ class SettingsFragment : Fragment() {
                 }.onFailure { e ->
                     Toast.makeText(
                         requireContext(),
-                        e.plainText("Couldn't export your data just now."),
+                        e.plainText(getString(R.string.settings_export_failed)),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -574,14 +602,15 @@ class SettingsFragment : Fragment() {
                 requireContext().contentResolver.openOutputStream(uri)?.use {
                     it.write(body.toByteArray())
                 } ?: throw java.io.IOException("Couldn't open that location for writing")
+                val records = summary?.totalRecords ?: 0
                 Toast.makeText(
                     requireContext(),
-                    "Backup saved (${summary?.totalRecords ?: 0} records)",
+                    resources.getQuantityString(R.plurals.settings_backup_saved, records, records),
                     Toast.LENGTH_LONG
                 ).show()
             } catch (e: Exception) {
                 android.util.Log.w("SettingsFragment", "Export not saved: ${e.javaClass.simpleName}: ${e.message}")
-                Toast.makeText(requireContext(), "Couldn't save the file there. Try another place.", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), R.string.settings_export_not_saved, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -614,7 +643,7 @@ class SettingsFragment : Fragment() {
                     null
                 }
                 if (text == null) {
-                    Toast.makeText(requireContext(), "Couldn't read that file", Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), R.string.settings_restore_unreadable, Toast.LENGTH_LONG).show()
                     return@launch
                 }
 
@@ -632,21 +661,24 @@ class SettingsFragment : Fragment() {
      */
     private fun showRestoreSummary(summary: com.pingolin.track.domain.backup.RestoreRepository.Summary) {
         val lines = mutableListOf<String>()
-        if (summary.placesRestored > 0) lines.add("${summary.placesRestored} place(s) restored")
-        if (summary.placesAlreadyPresent > 0) lines.add("${summary.placesAlreadyPresent} place(s) were already there")
-        if (summary.privacyRestored > 0) lines.add("${summary.privacyRestored} circle privacy setting(s) applied")
-        if (summary.preferencesRestored) lines.add("Notification preferences applied")
-        if (summary.alertsRestored > 0) lines.add("${summary.alertsRestored} place alert(s) restored")
-        if (lines.isEmpty()) lines.add("Nothing new to restore: everything in that backup is already here.")
+        fun count(plural: Int, n: Int) {
+            if (n > 0) lines.add(resources.getQuantityString(plural, n, n))
+        }
+        count(R.plurals.settings_restore_places_restored, summary.placesRestored)
+        count(R.plurals.settings_restore_places_present, summary.placesAlreadyPresent)
+        count(R.plurals.settings_restore_privacy_applied, summary.privacyRestored)
+        if (summary.preferencesRestored) lines.add(getString(R.string.settings_restore_preferences_applied))
+        count(R.plurals.settings_restore_alerts_restored, summary.alertsRestored)
+        if (lines.isEmpty()) lines.add(getString(R.string.settings_restore_nothing_new))
         if (summary.notes.isNotEmpty()) {
             lines.add("")
             lines.addAll(summary.notes)
         }
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Restore complete")
+            .setTitle(R.string.settings_restore_complete)
             .setMessage(lines.joinToString("\n"))
-            .setPositiveButton("OK", null)
+            .setPositiveButton(R.string.ok, null)
             .show()
     }
 
@@ -718,29 +750,29 @@ class SettingsFragment : Fragment() {
         binding.layoutPlanUsage.visibility = if (paid) View.GONE else View.VISIBLE
         binding.tvPlanPaidSummary.visibility = if (paid) View.VISIBLE else View.GONE
         if (!paid) {
-            bindUsageRow(binding.tvPlanPlacesUsage, binding.progressPlanPlaces, "Places", q.currentPlaces, q.maxPlaces)
-            bindUsageRow(binding.tvPlanCirclesUsage, binding.progressPlanCircles, "Circles", q.currentCircles, q.maxCircles)
-            bindUsageRow(binding.tvPlanAlertsUsage, binding.progressPlanAlerts, "Place alerts", q.currentPlaceAlerts, q.maxPlaceAlerts)
-            bindUsageRow(binding.tvPlanDestinationsUsage, binding.progressPlanDestinations, "Destinations", q.currentDestinations, q.maxDestinations)
+            bindUsageRow(binding.tvPlanPlacesUsage, binding.progressPlanPlaces, R.string.settings_plan_places, q.currentPlaces, q.maxPlaces)
+            bindUsageRow(binding.tvPlanCirclesUsage, binding.progressPlanCircles, R.string.settings_plan_circles, q.currentCircles, q.maxCircles)
+            bindUsageRow(binding.tvPlanAlertsUsage, binding.progressPlanAlerts, R.string.settings_plan_place_alerts, q.currentPlaceAlerts, q.maxPlaceAlerts)
+            bindUsageRow(binding.tvPlanDestinationsUsage, binding.progressPlanDestinations, R.string.settings_plan_destinations, q.currentDestinations, q.maxDestinations)
         }
     }
 
     private fun bindUsageRow(
         label: android.widget.TextView,
         bar: com.google.android.material.progressindicator.LinearProgressIndicator,
-        name: String,
+        @androidx.annotation.StringRes name: Int,
         current: Long,
         max: Long,
     ) {
         // max == -1 means unlimited (premium); guard it even though usage rows
         // are hidden for paid tiers.
         if (max < 0) {
-            label.text = "$name  $current"
+            label.text = getString(R.string.settings_plan_usage_unlimited, getString(name), current)
             bar.visibility = View.GONE
             return
         }
         val cap = max.toInt().coerceAtLeast(1)
-        label.text = "$name  $current / $max"
+        label.text = getString(R.string.settings_plan_usage, getString(name), current, max)
         bar.visibility = View.VISIBLE
         bar.max = cap
         bar.setProgressCompat(current.toInt().coerceIn(0, cap), true)
@@ -852,7 +884,7 @@ class SettingsFragment : Fragment() {
             return email.substringBefore("@")
         }
 
-        return "Tap to set display name"
+        return getString(R.string.settings_display_name_unset)
     }
 
     private fun showEditDisplayNameDialog() {
@@ -860,7 +892,7 @@ class SettingsFragment : Fragment() {
 
         val editText = com.google.android.material.textfield.TextInputEditText(requireContext()).apply {
             setText(currentName)
-            hint = "Display name"
+            hint = getString(R.string.settings_display_name)
             setSingleLine(true)
         }
 
@@ -871,15 +903,15 @@ class SettingsFragment : Fragment() {
         }
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Edit Display Name")
+            .setTitle(R.string.settings_display_name_edit_cd)
             .setView(container)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 val newName = editText.text?.toString()?.trim()
                 if (!newName.isNullOrEmpty() && newName != currentName) {
                     viewModel.updateDisplayName(newName)
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -923,8 +955,8 @@ class SettingsFragment : Fragment() {
             proveBiometrics = { onProven, onRefused ->
                 biometricAuthManager.authenticate(
                     activity = requireActivity() as androidx.fragment.app.FragmentActivity,
-                    title = "Enable Biometric Lock",
-                    subtitle = "Verify your identity to enable biometric unlock",
+                    title = getString(R.string.app_lock_enable_biometrics_title),
+                    subtitle = getString(R.string.app_lock_enable_biometrics_subtitle),
                     // The biometric the unlock will ask for, not the screen lock.
                     allowDeviceCredential = false,
                     onSuccess = onProven,
@@ -932,7 +964,7 @@ class SettingsFragment : Fragment() {
                         onRefused()
                         if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                             errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
-                            context?.let { Toast.makeText(it, "Authentication failed", Toast.LENGTH_SHORT).show() }
+                            context?.let { Toast.makeText(it, R.string.app_lock_enable_biometrics_failed, Toast.LENGTH_SHORT).show() }
                         }
                     }
                 )
@@ -956,7 +988,7 @@ class SettingsFragment : Fragment() {
             // FLAG_SECURE is per-window, so the hosting activity has to re-apply it
             // now; the preference alone changes nothing until the next launch.
             (requireActivity() as? com.pingolin.track.ui.main.MainActivity)?.applyScreenshotProtection()
-            val message = if (isChecked) "Screenshots blocked" else "Screenshots allowed"
+            val message = if (isChecked) R.string.settings_screenshots_blocked else R.string.settings_screenshots_allowed
             Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
         }
     }
@@ -972,13 +1004,13 @@ class SettingsFragment : Fragment() {
             SessionManager.AUTO_LOCK_IMMEDIATELY -> getString(R.string.app_lock_immediately)
             SessionManager.AUTO_LOCK_1_MIN -> getString(R.string.app_lock_1_min)
             SessionManager.AUTO_LOCK_2_MIN -> getString(R.string.app_lock_2_min)
-            SessionManager.AUTO_LOCK_3_MIN -> "After 3 minutes"
+            SessionManager.AUTO_LOCK_3_MIN -> getString(R.string.app_lock_3_min)
             SessionManager.AUTO_LOCK_5_MIN -> getString(R.string.app_lock_5_min)
             SessionManager.AUTO_LOCK_10_MIN -> getString(R.string.app_lock_10_min)
             SessionManager.AUTO_LOCK_15_MIN -> getString(R.string.app_lock_15_min)
             SessionManager.AUTO_LOCK_30_MIN -> getString(R.string.app_lock_30_min)
             SessionManager.AUTO_LOCK_60_MIN -> getString(R.string.app_lock_60_min)
-            else -> "After 3 minutes"
+            else -> getString(R.string.app_lock_3_min)
         }
     }
 
@@ -997,17 +1029,17 @@ class SettingsFragment : Fragment() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.app_lock_enter_pin))
             .setView(container)
-            .setPositiveButton("Next") { _, _ ->
+            .setPositiveButton(R.string.app_lock_pin_next) { _, _ ->
                 val pin = readAndClearPin(pinEditText)
                 if (pin.size == 4) {
                     showConfirmPinDialog(pin, onSet, onCancel)
                 } else {
                     pin.fill('\u0000')
                     onCancel()
-                    Toast.makeText(requireContext(), "PIN must be 4 digits", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), R.string.app_lock_pin_four_digits, Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.cancel) { _, _ ->
                 readAndClearPin(pinEditText).fill('\u0000')
                 onCancel()
             }
@@ -1032,20 +1064,20 @@ class SettingsFragment : Fragment() {
         }
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Set Backup PIN")
-            .setMessage("A 4-digit PIN is required as a backup in case biometrics aren't available (e.g., new fingerprint enrolled or sensor failure).")
+            .setTitle(R.string.app_lock_backup_pin_title)
+            .setMessage(R.string.app_lock_backup_pin_message)
             .setView(container)
-            .setPositiveButton("Next") { _, _ ->
+            .setPositiveButton(R.string.app_lock_pin_next) { _, _ ->
                 val pin = readAndClearPin(pinEditText)
                 if (pin.size == 4) {
                     showConfirmPinForBiometricDialog(pin, onSet, onCancel)
                 } else {
                     pin.fill('\u0000')
                     onCancel()
-                    Toast.makeText(requireContext(), "PIN must be 4 digits", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), R.string.app_lock_pin_four_digits, Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.cancel) { _, _ ->
                 readAndClearPin(pinEditText).fill('\u0000')
                 onCancel()
             }
@@ -1073,7 +1105,7 @@ class SettingsFragment : Fragment() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.app_lock_confirm_pin))
             .setView(container)
-            .setPositiveButton("Confirm") { _, _ ->
+            .setPositiveButton(R.string.app_lock_pin_confirm_button) { _, _ ->
                 val confirmPin = readAndClearPin(confirmPinEditText)
                 try {
                     if (charArraysEqual(confirmPin, originalPin)) {
@@ -1087,7 +1119,7 @@ class SettingsFragment : Fragment() {
                     originalPin.fill('\u0000')
                 }
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.cancel) { _, _ ->
                 readAndClearPin(confirmPinEditText).fill('\u0000')
                 originalPin.fill('\u0000')
                 onCancel()
@@ -1114,7 +1146,7 @@ class SettingsFragment : Fragment() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.app_lock_confirm_pin))
             .setView(container)
-            .setPositiveButton("Confirm") { _, _ ->
+            .setPositiveButton(R.string.app_lock_pin_confirm_button) { _, _ ->
                 val confirmPin = readAndClearPin(confirmPinEditText)
                 try {
                     if (charArraysEqual(confirmPin, originalPin)) {
@@ -1128,7 +1160,7 @@ class SettingsFragment : Fragment() {
                     originalPin.fill('\u0000')
                 }
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(R.string.cancel) { _, _ ->
                 readAndClearPin(confirmPinEditText).fill('\u0000')
                 originalPin.fill('\u0000')
                 onCancel()
@@ -1221,7 +1253,7 @@ class SettingsFragment : Fragment() {
     /** The lock's PIN, counted with the unlock's tries; a lockout refuses at once. */
     private fun askCurrentPin(change: AppLockSwitches.Change, onProven: () -> Unit, onRefused: () -> Unit) {
         com.pingolin.track.util.PinAttempts.lockedFor(sessionManager)?.let { seconds ->
-            context?.let { Toast.makeText(it, com.pingolin.track.util.PinAttempts.lockedOut(seconds), Toast.LENGTH_LONG).show() }
+            context?.let { Toast.makeText(it, com.pingolin.track.util.PinAttempts.lockedOut(it, seconds), Toast.LENGTH_LONG).show() }
             onRefused()
             return
         }
@@ -1255,7 +1287,7 @@ class SettingsFragment : Fragment() {
                     onProven()
                 } else {
                     val long = outcome == com.pingolin.track.util.PinAttempts.Outcome.LockedNow
-                    context?.let { Toast.makeText(it, com.pingolin.track.util.PinAttempts.refusal(outcome), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }
+                    context?.let { Toast.makeText(it, com.pingolin.track.util.PinAttempts.refusal(it, outcome), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }
                     onRefused()
                 }
             }
@@ -1299,7 +1331,7 @@ class SettingsFragment : Fragment() {
             getString(R.string.app_lock_immediately),
             getString(R.string.app_lock_1_min),
             getString(R.string.app_lock_2_min),
-            "After 3 minutes",
+            getString(R.string.app_lock_3_min),
             getString(R.string.app_lock_5_min),
             getString(R.string.app_lock_10_min),
             getString(R.string.app_lock_15_min),
@@ -1338,7 +1370,7 @@ class SettingsFragment : Fragment() {
                     set()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1354,11 +1386,7 @@ class SettingsFragment : Fragment() {
             binding.layoutCrashLogs.visibility = if (isChecked) View.VISIBLE else View.GONE
 
             if (isChecked) {
-                Toast.makeText(
-                    requireContext(),
-                    "Crash reporting enabled. Logs are stored locally only.",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(requireContext(), R.string.settings_crash_reporting_on, Toast.LENGTH_LONG).show()
             }
 
             updateCrashLogsStatus()
@@ -1374,7 +1402,7 @@ class SettingsFragment : Fragment() {
         binding.tvCrashLogsStatus.text = if (logs.isEmpty()) {
             getString(R.string.crash_logs_none)
         } else {
-            getString(R.string.crash_logs_count, logs.size)
+            resources.getQuantityString(R.plurals.settings_crash_logs_stored, logs.size, logs.size)
         }
     }
 
@@ -1386,9 +1414,13 @@ class SettingsFragment : Fragment() {
             return
         }
 
+        val stamp = dateTimeFormat("yMMMd")
         val items = logs.map { log ->
-            val type = if (log.isCrash) "CRASH" else "Exception"
-            "$type - ${log.getFormattedTimestamp()} (${log.getFormattedSize()})"
+            getString(
+                if (log.isCrash) R.string.settings_crash_log_row_crash else R.string.settings_crash_log_row_exception,
+                stamp.format(log.timestamp),
+                android.text.format.Formatter.formatShortFileSize(requireContext(), log.sizeBytes),
+            )
         }.toTypedArray()
 
         MaterialAlertDialogBuilder(requireContext())
@@ -1409,7 +1441,7 @@ class SettingsFragment : Fragment() {
         val content = crashReporter.readCrashLog(logInfo.fileName)
 
         if (content == null) {
-            Toast.makeText(requireContext(), "Failed to read log file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.settings_crash_log_unreadable, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1434,7 +1466,7 @@ class SettingsFragment : Fragment() {
             .setNegativeButton(getString(R.string.crash_log_delete)) { _, _ ->
                 crashReporter.deleteCrashLog(logInfo.fileName)
                 updateCrashLogsStatus()
-                Toast.makeText(requireContext(), "Log deleted", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.settings_crash_log_deleted, Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton(getString(R.string.cancel), null)
             .show()
@@ -1443,13 +1475,13 @@ class SettingsFragment : Fragment() {
     private fun shareCrashLog(fileName: String, content: String) {
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_SUBJECT, "Track Crash Log: $fileName")
+            putExtra(android.content.Intent.EXTRA_SUBJECT, getString(R.string.settings_crash_log_subject, fileName))
             putExtra(android.content.Intent.EXTRA_TEXT, content)
         }
         try {
-            startActivity(android.content.Intent.createChooser(intent, "Share crash log"))
+            startActivity(android.content.Intent.createChooser(intent, getString(R.string.settings_crash_log_share_title)))
         } catch (e: Exception) {
-            android.widget.Toast.makeText(requireContext(), "No app available to share crash log", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(requireContext(), R.string.settings_crash_log_no_share_app, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1582,7 +1614,6 @@ class SettingsFragment : Fragment() {
             5 -> binding.chipInterval5.isChecked = true
             15 -> binding.chipInterval15.isChecked = true
             30 -> binding.chipInterval30.isChecked = true
-            60 -> binding.chipInterval60.isChecked = true
             else -> binding.chipInterval15.isChecked = true
         }
 
@@ -1591,9 +1622,9 @@ class SettingsFragment : Fragment() {
             binding.layoutBatterySaverInterval.visibility = if (isChecked) View.VISIBLE else View.GONE
 
             if (isChecked) {
-                Toast.makeText(requireContext(), "Battery Saver on", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.settings_battery_saver_on, Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(requireContext(), "Battery Saver off", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.settings_battery_saver_off, Toast.LENGTH_SHORT).show()
             }
 
             // The running service takes it in place: a stop and start here stopped sharing
@@ -1607,7 +1638,6 @@ class SettingsFragment : Fragment() {
                 checkedIds.contains(R.id.chipInterval5) -> 5
                 checkedIds.contains(R.id.chipInterval15) -> 15
                 checkedIds.contains(R.id.chipInterval30) -> 30
-                checkedIds.contains(R.id.chipInterval60) -> 60
                 else -> 15
             }
             sessionManager.setBatterySaverInterval(interval)
@@ -1629,9 +1659,9 @@ class SettingsFragment : Fragment() {
      */
     private fun showNotificationDetailDialog() {
         val labels = arrayOf(
-            "Names and places: “Alice arrived at Home”",
-            "Names only: “Alice arrived at a place”",
-            "Generic: “Tap to view”",
+            getString(R.string.settings_notif_detail_full),
+            getString(R.string.settings_notif_detail_names),
+            getString(R.string.settings_notif_detail_generic),
         )
         val values = arrayOf(
             SessionManager.NOTIF_DETAIL_FULL,
@@ -1641,12 +1671,12 @@ class SettingsFragment : Fragment() {
         val current = values.indexOf(sessionManager.getNotificationDetailLevel()).coerceAtLeast(0)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Notification detail")
+            .setTitle(R.string.settings_notification_detail)
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 sessionManager.setNotificationDetailLevel(values[which])
                 dialog.dismiss()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1688,9 +1718,9 @@ class SettingsFragment : Fragment() {
                     current["email_enabled"] = isChecked
                     val put = tracksApi.updateNotificationPreferences(current)
                     if (!put.isSuccessful) throw IllegalStateException("HTTP ${put.code()}")
-                    Toast.makeText(requireContext(), "Preferences saved", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), R.string.settings_preferences_saved, Toast.LENGTH_SHORT).show()
                 } catch (_: Exception) {
-                    Toast.makeText(requireContext(), "Failed to save", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), R.string.settings_preferences_not_saved, Toast.LENGTH_SHORT).show()
                     // Revert the visual state since the change didn't stick.
                     suppressEmailToggle = true
                     binding.switchEmailNotifications.isChecked = !isChecked
@@ -1780,7 +1810,7 @@ class SettingsFragment : Fragment() {
             try {
                 val response = tracksApi.getNotificationPreferences()
                 if (!response.isSuccessful || response.body()?.data == null) {
-                    Toast.makeText(requireContext(), "Failed to load preferences", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), R.string.settings_preferences_not_loaded, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 val prefs = response.body()!!.data!!
@@ -1812,7 +1842,7 @@ class SettingsFragment : Fragment() {
                 val pushStored = Array(deniable.size) { i -> deniable[i].pushKey?.let { prefs[it] as? Boolean } }
                 val pushTouched = BooleanArray(deniable.size)
 
-                val pushLabels = deniable.map { it.pushRowLabel }.toTypedArray()
+                val pushLabels = deniable.map { it.pushRowLabel(resources) }.toTypedArray()
                 // Inheriting an enabled global renders as ticked; that tick is a
                 // rendering of the inherit, not a stored preference.
                 val pushStates = BooleanArray(deniable.size) { i -> pushStored[i] ?: pushEnabled }
@@ -1842,9 +1872,9 @@ class SettingsFragment : Fragment() {
                     // a list, never both.
                     .setCustomTitle(
                         notificationCategoriesHeader(
-                            title = "Push Notifications",
-                            note = NotificationCategories.LOCKED_NOTE,
-                            lockedRow = NotificationCategories.lockedStatement,
+                            title = getString(R.string.settings_push),
+                            note = getString(NotificationCategories.LOCKED_NOTE),
+                            lockedRow = NotificationCategories.lockedStatement(resources),
                         )
                     )
                     .setMultiChoiceItems(pushLabels, pushStates) { _, which, isChecked ->
@@ -1854,23 +1884,23 @@ class SettingsFragment : Fragment() {
                         pushTouched[which] = true
                         pushStates[which] = isChecked
                     }
-                    .setPositiveButton("Next: Email") { _, _ ->
+                    .setPositiveButton(R.string.settings_notif_next_email) { _, _ ->
                         MaterialAlertDialogBuilder(requireContext())
                             .setCustomTitle(
                                 notificationCategoriesHeader(
-                                    title = "Email Notifications",
-                                    note = NotificationCategories.EMAIL_LOCKED_NOTE,
-                                    lockedRow = NotificationCategories.lockedStatement,
+                                    title = getString(R.string.settings_email_notifications),
+                                    note = getString(NotificationCategories.EMAIL_LOCKED_NOTE),
+                                    lockedRow = NotificationCategories.lockedStatement(resources),
                                 )
                             )
                             .setMultiChoiceItems(
-                                emailCategories.map { it.label }.toTypedArray(),
+                                emailCategories.map { getString(it.label) }.toTypedArray(),
                                 emailStates
                             ) { _, which, isChecked ->
                                 emailTouched[which] = true
                                 emailStates[which] = isChecked
                             }
-                            .setPositiveButton("Save") { _, _ ->
+                            .setPositiveButton(R.string.save) { _, _ ->
                                 viewLifecycleOwner.lifecycleScope.launch {
                                     // Touched -> the user's answer. Untouched -> repeat
                                     // what the server had, which for a column they
@@ -1908,19 +1938,19 @@ class SettingsFragment : Fragment() {
                                         // switch does.
                                         val put = tracksApi.updateNotificationPreferences(update)
                                         if (!put.isSuccessful) throw IllegalStateException("HTTP ${put.code()}")
-                                        Toast.makeText(requireContext(), "Preferences saved", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(requireContext(), R.string.settings_preferences_saved, Toast.LENGTH_SHORT).show()
                                     } catch (_: Exception) {
-                                        Toast.makeText(requireContext(), "Failed to save", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(requireContext(), R.string.settings_preferences_not_saved, Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
-                            .setNegativeButton("Cancel", null)
+                            .setNegativeButton(R.string.cancel, null)
                             .show()
                     }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(R.string.cancel, null)
                     .show()
             } catch (e: Exception) {
-                Toast.makeText(requireContext(), e.plainText("Couldn't load your notification settings just now."), Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), e.plainText(getString(R.string.settings_notif_load_failed)), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2087,7 +2117,7 @@ class SettingsFragment : Fragment() {
             }
         }
 
-        val statusText = status.text
+        val statusText = status.text(resources)
         val isError = status.isError
 
         binding.tvPushStatus.text = statusText
@@ -2114,12 +2144,13 @@ class SettingsFragment : Fragment() {
     }
 
     private fun updatePrimaryDeliverySubtitle() {
-        val subtitle = if (binding.chipPushUnifiedPush.isChecked) {
-            "Requires a distributor app like ntfy."
-        } else {
-            "Battery efficient. Requires Google Play Services."
-        }
-        binding.tvPrimaryDeliverySubtitle.text = subtitle
+        binding.tvPrimaryDeliverySubtitle.setText(
+            if (binding.chipPushUnifiedPush.isChecked) {
+                R.string.settings_push_unifiedpush_subtitle
+            } else {
+                R.string.settings_push_fcm_subtitle
+            }
+        )
     }
 
     private fun updateUnifiedPushDistributorStatus() {
@@ -2133,6 +2164,7 @@ class SettingsFragment : Fragment() {
             ?.endpoint
 
         binding.tvDistributorStatus.text = PushStatusResolver.distributorStatus(
+            resources,
             distributorCount = distributors.size,
             localEndpoint = currentEndpoint,
             serverEndpoint = serverEndpoint,
@@ -2143,7 +2175,7 @@ class SettingsFragment : Fragment() {
     private fun showDistributorSelectionDialog() {
         val distributors = pushNotificationManager.getUnifiedPushDistributors()
         if (distributors.isEmpty()) {
-            Toast.makeText(requireContext(), "No UnifiedPush distributors installed", Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), R.string.settings_push_no_distributors, Toast.LENGTH_LONG).show()
             return
         }
 
@@ -2157,7 +2189,7 @@ class SettingsFragment : Fragment() {
         }.toTypedArray()
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Select Distributor")
+            .setTitle(R.string.settings_push_distributor)
             .setItems(displayNames) { _, which ->
                 val selectedDistributor = distributors[which]
                 viewLifecycleOwner.lifecycleScope.launch {
@@ -2165,29 +2197,30 @@ class SettingsFragment : Fragment() {
                     handlePushRegistrationResult(result)
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun handlePushRegistrationResult(result: PushNotificationManager.RegistrationResult) {
         when (result) {
             is PushNotificationManager.RegistrationResult.Success -> {
+                // The services' own names, as the status line says them.
                 val providerName = when (result.provider) {
                     PushNotificationManager.PushProvider.FCM -> "Google FCM"
                     PushNotificationManager.PushProvider.UNIFIED_PUSH -> "UnifiedPush"
-                    PushNotificationManager.PushProvider.NONE -> "None"
+                    PushNotificationManager.PushProvider.NONE -> getString(R.string.settings_push_provider_none)
                 }
-                Toast.makeText(requireContext(), "Registered with $providerName", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.settings_push_registered, providerName), Toast.LENGTH_SHORT).show()
                 updatePushStatus()
                 updateUnifiedPushDistributorStatus()
             }
             is PushNotificationManager.RegistrationResult.Pending -> {
-                Toast.makeText(requireContext(), "Registration pending: ${result.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.settings_push_registration_pending, result.message), Toast.LENGTH_SHORT).show()
                 updatePushStatus(result.provider)
                 updateUnifiedPushDistributorStatus()
             }
             is PushNotificationManager.RegistrationResult.Failure -> {
-                Toast.makeText(requireContext(), "Registration failed: ${result.error}", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), getString(R.string.settings_push_registration_failed, result.error), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -2201,7 +2234,7 @@ class SettingsFragment : Fragment() {
                     }
                     is SettingsUiState.Error -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
+                        Toast.makeText(requireContext(), state.message ?: getString(state.fallback), Toast.LENGTH_LONG).show()
                         viewModel.resetState()
                     }
                     is SettingsUiState.LoggedOut -> {
@@ -2209,7 +2242,7 @@ class SettingsFragment : Fragment() {
                     }
                     is SettingsUiState.DeletingAccount -> {
                         binding.progressBar.visibility = View.VISIBLE
-                        Toast.makeText(requireContext(), "Deleting account...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.settings_deleting_account, Toast.LENGTH_SHORT).show()
                     }
                     is SettingsUiState.UnspentCredit -> {
                         // Nothing has been deleted. The server refused because
@@ -2219,12 +2252,12 @@ class SettingsFragment : Fragment() {
                         // precedes create().
                         binding.progressBar.visibility = View.GONE
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("You still have credit")
-                            .setMessage(state.message)
-                            .setPositiveButton("Delete anyway") { _, _ ->
+                            .setTitle(R.string.settings_unspent_credit_title)
+                            .setMessage(state.message ?: getString(R.string.settings_unspent_credit))
+                            .setPositiveButton(R.string.settings_delete_anyway) { _, _ ->
                                 showDeleteAccountConfirmation(forfeitCredit = true)
                             }
-                            .setNegativeButton("Keep my credit", null)
+                            .setNegativeButton(R.string.settings_keep_credit, null)
                             .showDestructive()
                         viewModel.resetState()
                     }
@@ -2236,17 +2269,17 @@ class SettingsFragment : Fragment() {
                             // dismissible by accident and navigateToAuth() would
                             // race it off the screen. The account is already gone,
                             // so this is the last chance to say it.
-                            val message = billing.deletionNotice()
+                            val message = billing.deletionNotice(com.pingolin.track.util.ContextWords(requireContext()))
                             MaterialAlertDialogBuilder(requireContext())
-                                .setTitle("Account deleted")
+                                .setTitle(R.string.settings_account_deleted)
                                 // On the builder, not the created dialog: set on
                                 // the dialog it renders empty.
                                 .setMessage(message)
                                 .setCancelable(false)
-                                .setPositiveButton("OK") { _, _ -> navigateToAuth() }
+                                .setPositiveButton(R.string.ok) { _, _ -> navigateToAuth() }
                                 .show()
                         } else {
-                            Toast.makeText(requireContext(), "Account deleted", Toast.LENGTH_LONG).show()
+                            Toast.makeText(requireContext(), R.string.settings_account_deleted, Toast.LENGTH_LONG).show()
                             navigateToAuth()
                         }
                     }
@@ -2254,7 +2287,7 @@ class SettingsFragment : Fragment() {
                         binding.progressBar.visibility = View.GONE
                         binding.tvDisplayName.text = state.newName
                         renderOwnPhoto()
-                        Toast.makeText(requireContext(), "Display name updated", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.settings_display_name_updated, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     else -> {
@@ -2265,16 +2298,35 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    /** Dev builds only: pick what the store answers, and ask it now. */
+    private fun chooseStoreAgeScenario() {
+        val context = requireContext()
+        val scenarios = com.pingolin.track.domain.storeage.StoreAgeScenario.entries
+        val current = com.pingolin.track.domain.storeage.StoreAgeScenario.current(context)
+            ?: com.pingolin.track.domain.storeage.StoreAgeScenario.PLAY
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.store_age_dev_setting)
+            .setSingleChoiceItems(R.array.store_age_dev_scenarios, scenarios.indexOf(current)) { dialog, which ->
+                dialog.dismiss()
+                com.pingolin.track.domain.storeage.StoreAgeScenario.choose(context, scenarios[which])
+                val activity = requireActivity()
+                activity.lifecycleScope.launch {
+                    if (storeAgeCheck.runDue(activity) != null) com.pingolin.track.ui.start.StoreAgeActivity.show(activity)
+                }
+            }
+            .show()
+    }
+
     private fun showLogoutConfirmation() {
         viewLifecycleOwner.lifecycleScope.launch {
             val waiting = runCatching { viewModel.signOutLine() }.getOrNull()
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Logout")
-                .setMessage(listOfNotNull("Are you sure you want to logout?", waiting).joinToString("\n\n"))
-                .setPositiveButton("Logout") { _, _ ->
+                .setTitle(R.string.settings_sign_out)
+                .setMessage(listOfNotNull(getString(R.string.settings_sign_out_confirm), waiting).joinToString("\n\n"))
+                .setPositiveButton(R.string.settings_sign_out) { _, _ ->
                     viewModel.logout()
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show()
         }
     }
@@ -2287,32 +2339,22 @@ class SettingsFragment : Fragment() {
      */
     private fun showDeleteAccountConfirmation(forfeitCredit: Boolean = false) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Delete Account")
-            .setMessage(
-                "Are you sure you want to permanently delete your account? This action cannot be undone." +
-                    // Not "circles": only the ones you own go (the line below), and
-                    // those you merely belong to stay.
-                    "\n\nAll your data, including your location history and settings, will be permanently deleted." +
-                    // The circles the account owns end with it, for everyone in them
-                    // (their members, invitations and keys go too). The people left in
-                    // a family circle lose it with this button.
-                    "\n\n" + getString(R.string.delete_account_owned_circles) +
-                    // The account is the shared Pingolin account, not a per-app one,
-                    // and deleting it cascades into every app that hangs off it (Track
-                    // and Note). Someone deleting from Track has no way to know their
-                    // notes go with it unless this says so, before the button.
-                    "\n\nThis is your Pingolin account for every Pingolin app. Deleting it deletes " +
-                    "your data in both Pingolin Track and Pingolin Note." +
-                    // Stated before the button, because afterwards there is no account
-                    // left to read it in. We cancel what we can; an App Store
-                    // subscription only Apple can stop, at the customer's request.
-                    "\n\nDeleting your account cancels any subscription you pay for through us. An App Store " +
-                    "subscription is different: only you can cancel it, in your Apple account settings."
-            )
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle(R.string.settings_delete_account)
+            // The message's paragraphs, all before the button:
+            // - "All your data", not "circles": only the ones you own go, and those you merely belong to stay.
+            // - Then the circles the account owns (delete_account_owned_circles): they end with it, for everyone
+            //   in them (their members, invitations and keys go too). The people left in a family circle lose it
+            //   with this button.
+            // - The account is the shared Pingolin account, not a per-app one, and deleting it cascades into every
+            //   app that hangs off it (Track and Note). Someone deleting from Track has no way to know their notes
+            //   go with it unless this says so.
+            // - Subscriptions, because afterwards there is no account left to read it in. We cancel what we can;
+            //   an App Store subscription only Apple can stop, at the customer's request.
+            .setMessage(getString(R.string.settings_delete_account_message, getString(R.string.delete_account_owned_circles)))
+            .setPositiveButton(R.string.delete) { _, _ ->
                 showPasswordDialogForDeletion(forfeitCredit)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 
@@ -2325,7 +2367,7 @@ class SettingsFragment : Fragment() {
             null,
             com.google.android.material.R.attr.textInputOutlinedStyle
         ).apply {
-            hint = "Enter your password"
+            hint = getString(R.string.password_in_place_title)
             endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE
             addView(passwordEditText)
             // To accessibility services as dots, as the screen shows it.
@@ -2339,10 +2381,10 @@ class SettingsFragment : Fragment() {
         }
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Confirm Deletion")
-            .setMessage("Please enter your password to confirm account deletion.")
+            .setTitle(R.string.settings_confirm_deletion_title)
+            .setMessage(R.string.settings_confirm_deletion_message)
             .setView(container)
-            .setPositiveButton("Delete Account") { _, _ ->
+            .setPositiveButton(R.string.settings_delete_account) { _, _ ->
                 val editable = passwordEditText.text
                 if (editable != null && editable.isNotEmpty()) {
                     val password = CharArray(editable.length)
@@ -2351,10 +2393,10 @@ class SettingsFragment : Fragment() {
                     editable.clear()
                     viewModel.deleteAccount(password, forfeitCredit)
                 } else {
-                    Toast.makeText(requireContext(), "Password is required", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), R.string.settings_password_required, Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 
@@ -2379,7 +2421,11 @@ class SettingsFragment : Fragment() {
                     } else {
                         Toast.makeText(
                             requireContext(),
-                            e.plainText("Restore failed"),
+                            if (e is SettingsViewModel.BackupNotOpenedException) {
+                                getString(R.string.settings_backup_not_opened)
+                            } else {
+                                e.plainText(getString(R.string.settings_restore_failed))
+                            },
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -2389,7 +2435,7 @@ class SettingsFragment : Fragment() {
 
     private fun promptForBackupPassphrase(text: String) {
         val input = android.widget.EditText(requireContext()).apply {
-            hint = "Passphrase"
+            hint = getString(R.string.settings_backup_passphrase_hint)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
@@ -2401,13 +2447,13 @@ class SettingsFragment : Fragment() {
         // Title, message and view on the builder: set on the created dialog
         // they render empty.
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Encrypted backup")
-            .setMessage("Enter the passphrase it was exported with.")
+            .setTitle(R.string.settings_backup_encrypted_title)
+            .setMessage(R.string.settings_backup_encrypted_message)
             .setView(container)
-            .setPositiveButton("Restore") { _, _ ->
+            .setPositiveButton(R.string.settings_restore) { _, _ ->
                 restoreWithPassphraseIfNeeded(text, input.text.toString())
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -2430,16 +2476,95 @@ class SettingsFragment : Fragment() {
         viewModel.fetchRecoveryEmailStatus()
         // Back from Android's battery question or list: say what it is now.
         refreshBackgroundExemption()
+        // Where the phone is may have changed while away.
+        bindVermontKinds()
+    }
+
+    /** One switch per kind, by kind, while the view lives. */
+    private val vermontRows = linkedMapOf<String, com.google.android.material.materialswitch.MaterialSwitch>()
+
+    /** Set while the switches are moved to what the server holds, so that isn't taken as a tap. */
+    private var showingVermontKinds = false
+
+    /**
+     * A minor whose phone is in Vermont: one switch per kind, each off until they
+     * turn it on, under "None arrive between midnight and 6 a.m.", in place of the categories (as on the web). The
+     * rows keep the categories' names, plus "Account and security" and "Other". Anyone else: the categories.
+     */
+    private fun bindVermontKinds() {
+        val b = _binding ?: return
+        val vermont = vermontStatus.inVermont()
+        b.layoutVermontKinds.visibility = if (vermont) View.VISIBLE else View.GONE
+        b.btnNotificationCategories.visibility = if (vermont) View.GONE else View.VISIBLE
+        if (!vermont) return
+        if (vermontRows.isEmpty()) {
+            val minHeight = (48 * resources.displayMetrics.density).toInt()
+            for (kind in com.pingolin.track.domain.vermont.MinorPushKinds.ALL) {
+                val row = com.google.android.material.materialswitch.MaterialSwitch(requireContext()).apply {
+                    text = getString(vermontKindName(kind))
+                    textSize = 16f
+                    this.minHeight = minHeight
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    setOnCheckedChangeListener { _, on -> if (!showingVermontKinds) setVermontKind(kind, on) }
+                }
+                b.layoutVermontKindRows.addView(row)
+                vermontRows[kind] = row
+            }
+        }
+        showVermontKinds(vermontStatus.kindsOn())
+        viewLifecycleOwner.lifecycleScope.launch {
+            vermontStatus.refreshKinds()?.let(::showVermontKinds)
+        }
+    }
+
+    private fun showVermontKinds(on: Set<String>) {
+        showingVermontKinds = true
+        vermontRows.forEach { (kind, row) -> row.isChecked = kind in on }
+        showingVermontKinds = false
+    }
+
+    /** Saved at once; turning a kind on asks Android for notifications when this app has none. */
+    private fun setVermontKind(kind: String, on: Boolean) {
+        val row = vermontRows[kind] ?: return
+        row.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            vermontStatus.setKind(kind, on)
+                .onSuccess { kinds ->
+                    showVermontKinds(kinds)
+                    if (on) (activity as? com.pingolin.track.ui.main.MainActivity)?.askSystemForNotifications()
+                }
+                .onFailure {
+                    showVermontKinds(vermontStatus.kindsOn())
+                    Toast.makeText(requireContext(), R.string.went_wrong_try_again, Toast.LENGTH_SHORT).show()
+                }
+            row.isEnabled = true
+        }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        vermontRows.clear()
         // A photo that was still opening is let go, but for a turn of the phone.
         if (activity?.isChangingConfigurations != true) ownPhoto.settingsLeft()
         _binding = null
     }
 
     companion object {
+        /** Each kind's row: the categories' names, and the two rows only a minor in Vermont sees. */
+        internal fun vermontKindName(kind: String): Int = when (kind) {
+            com.pingolin.track.domain.vermont.MinorPushKinds.CIRCLE_INVITE -> R.string.vermont_kind_circle_invite
+            com.pingolin.track.domain.vermont.MinorPushKinds.MEMBER_JOINED -> R.string.vermont_kind_member_joined
+            com.pingolin.track.domain.vermont.MinorPushKinds.PLACE_ALERT -> R.string.vermont_kind_place_alert
+            com.pingolin.track.domain.vermont.MinorPushKinds.SAFETY_ALERT -> R.string.vermont_kind_safety_alert
+            com.pingolin.track.domain.vermont.MinorPushKinds.DESTINATION -> R.string.vermont_kind_destination
+            com.pingolin.track.domain.vermont.MinorPushKinds.CHECK_IN -> R.string.vermont_kind_check_in
+            com.pingolin.track.domain.vermont.MinorPushKinds.SOS -> R.string.vermont_kind_sos
+            com.pingolin.track.domain.vermont.MinorPushKinds.ACCOUNT -> R.string.vermont_kind_account
+            else -> R.string.vermont_kind_other
+        }
+
         /** /quota `source` for premium inherited from a circle member. */
         private const val SOURCE_CIRCLE = "circle"
 
@@ -2449,6 +2574,26 @@ class SettingsFragment : Fragment() {
         /** California's notice at collection: a link straight to its section of the policy, not the top (11 CCR 7012(f)-(g)). */
         internal const val US_PRIVACY_NOTICE_URL = "https://pingolin.com/privacy#us-privacy-notice"
         internal const val TERMS_URL = "https://pingolin.com/terms"
+
+        /**
+         * The legal notice (Impressum): the provider information section 5 of the German Digital Services Act
+         * asks of a service offered in Germany, German with English beside it. One page for every reader.
+         */
+        internal const val LEGAL_NOTICE_URL = "https://pingolin.com/legal-notice"
+
+        /**
+         * The regional information page: what each country's or region's own rules ask us to publish where the
+         * app can reach it, such as Australia's online safety codes (RES s 13(7)(b)) and India's Grievance
+         * Officer. Translated at /regional/<lang> in [REGIONAL_LANGUAGES]; any other language is the English page.
+         */
+        internal const val REGIONAL_URL = "https://pingolin.com/regional"
+
+        /** The languages the regional page is translated into. */
+        internal val REGIONAL_LANGUAGES = setOf("de", "es", "fr", "ja", "ko", "pt", "zh")
+
+        /** The regional page in the screen's language [locale], or in English for one it has no translation in. */
+        internal fun regionalInformationUrl(locale: java.util.Locale): String =
+            if (locale.language in REGIONAL_LANGUAGES) "$REGIONAL_URL/${locale.language}" else REGIONAL_URL
         // There is deliberately no free-tier history-days constant here: the
         // server sends that number as history_days on every quota response, and
         // a constant that duplicates a server value is only ever one config

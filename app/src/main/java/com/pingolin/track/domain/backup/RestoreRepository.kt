@@ -20,6 +20,7 @@ package com.pingolin.track.domain.backup
 
 import android.util.Log
 import com.google.gson.JsonObject
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.AlreadyExistsException
 import com.pingolin.track.data.remote.dto.RefusedException
@@ -31,6 +32,7 @@ import com.pingolin.track.domain.backup.TrackBackupFile.intOrNull
 import com.pingolin.track.domain.backup.TrackBackupFile.objOrNull
 import com.pingolin.track.domain.backup.TrackBackupFile.stringOrNull
 import com.pingolin.track.domain.repository.PlaceRepository
+import com.pingolin.track.util.Words
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -77,7 +79,9 @@ import javax.inject.Singleton
 @Singleton
 class RestoreRepository @Inject constructor(
     private val tracksApi: TrackApi,
-    private val placeRepository: PlaceRepository
+    private val placeRepository: PlaceRepository,
+    /** The summary's notes, in the phone's language. */
+    private val words: Words,
 ) {
 
     data class Summary(
@@ -99,6 +103,9 @@ class RestoreRepository @Inject constructor(
         val totalRestored: Int get() = placesRestored + alertsRestored + privacyRestored
     }
 
+    /** [TrackBackupFile.read], its refusals in the phone's language. */
+    fun read(text: String): TrackBackupFile.ReadResult = TrackBackupFile.read(text, words)
+
     /**
      * Put back everything this client knows how to put back.
      *
@@ -106,7 +113,7 @@ class RestoreRepository @Inject constructor(
      * an account in a state nobody chose. Every failure is counted and reported.
      */
     suspend fun restore(file: JsonObject): Summary {
-        val summary = Summary(notes = TrackBackupFile.warnings(file).toMutableList())
+        val summary = Summary(notes = TrackBackupFile.warnings(file, words).toMutableList())
 
         val placed = restorePlaces(file, summary, ownedPlaces())
         restorePrivacy(file, summary)
@@ -119,25 +126,17 @@ class RestoreRepository @Inject constructor(
         val rules = file.arrayOrEmpty("alert_rules").size() +
             file.arrayOrEmpty("inactivity_alerts").size()
         if (rules > 0) {
-            summary.notes.add(
-                "$rules alert rule(s) in the backup were not restored here. Restore them on the web."
-            )
+            summary.notes.add(words.plural(R.plurals.restore_rules_not_restored, rules, rules))
         }
         val history = file.arrayOrEmpty("locations").size()
         if (history > 0) {
-            summary.notes.add(
-                "$history location(s) in the backup were not restored here. You can restore history on the web."
-            )
+            summary.notes.add(words.plural(R.plurals.restore_locations_not_restored, history, history))
         }
         if (file.arrayOrEmpty("check_ins").size() > 0) {
-            summary.notes.add(
-                "Check-ins are not restored."
-            )
+            summary.notes.add(words.get(R.string.restore_check_ins_not_restored))
         }
         if (file.arrayOrEmpty("circles").size() > 0) {
-            summary.notes.add(
-                "Circle membership can't be restored from a file. Ask a member of the circle for a new invitation."
-            )
+            summary.notes.add(words.get(R.string.restore_membership_not_restored))
         }
 
         return summary
@@ -248,15 +247,10 @@ class RestoreRepository @Inject constructor(
             Log.w(TAG, "restore: ${summary.placesUnverified} place(s) in the file were read only with the export's own key: not restored")
         }
         if (movedOutOfCircle > 0) {
-            summary.notes.add(
-                "$movedOutOfCircle place(s) belonged to a circle and were restored as personal places. " +
-                    "Share them with the circle again to put them back."
-            )
+            summary.notes.add(words.plural(R.plurals.restore_places_made_personal, movedOutOfCircle, movedOutOfCircle))
         }
         if (summary.placesSkipped > 0) {
-            summary.notes.add(
-                "${summary.placesSkipped} place(s) couldn't be restored: the file had no readable name or location for them."
-            )
+            summary.notes.add(words.plural(R.plurals.restore_places_skipped, summary.placesSkipped, summary.placesSkipped))
         }
         val moved = ids.count { (from, to) -> from != to }
         if (moved > 0) Log.i(TAG, "restore: $moved place(s) whose id was someone else's went back under a fresh id")
@@ -342,9 +336,7 @@ class RestoreRepository @Inject constructor(
         }
 
         if (summary.privacySkipped > 0) {
-            summary.notes.add(
-                "${summary.privacySkipped} circle privacy setting(s) couldn't be applied, usually because you're no longer in the circle."
-            )
+            summary.notes.add(words.plural(R.plurals.restore_privacy_skipped, summary.privacySkipped, summary.privacySkipped))
         }
     }
 

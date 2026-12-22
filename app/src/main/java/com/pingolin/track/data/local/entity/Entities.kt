@@ -105,6 +105,23 @@ data class CircleMemberEntity(
      * past position of theirs meanwhile: see [com.pingolin.track.ui.circles.MemberSharing.historyOff].
      */
     val historySharing: String? = null,
+    /**
+     * A minor who hasn't shared their location with this account in the circle (the members list's
+     * `location_hidden_from_you`): listed as "Not sharing with you yet", drawn nowhere.
+     * False for a row kept from before Room v53, until the next member refresh.
+     */
+    @ColumnInfo(defaultValue = "0") val locationHiddenFromYou: Boolean = false,
+    /**
+     * This account is a minor who hasn't shared their location with this member (`your_location_hidden`): the sign
+     * doesn't count them, and their row's "Sees your location" switch is off.
+     */
+    @ColumnInfo(defaultValue = "0") val yourLocationHidden: Boolean = false,
+    /**
+     * The members list's `history_shown_from`: where this member's history starts for the circle, a minor's
+     * latest turn-on, as sent. Null for none, and for a row kept from before Room v54 until the next member
+     * refresh. The history drops a point of theirs sealed before it ([com.pingolin.track.domain.history.HistoryShownFrom]).
+     */
+    val historyShownFrom: String? = null,
 )
 
 @Entity(tableName = "devices")

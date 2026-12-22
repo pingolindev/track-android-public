@@ -97,6 +97,7 @@ class MyAlertRespondersTest {
             sessionManager = session,
             circleRepository = dagger.Lazy { mockk<CircleRepository>(relaxed = true) },
             sosRepository = dagger.Lazy { mockk<SosRepository>() },
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         responders = MyAlertResponders(api, names, session)
     }

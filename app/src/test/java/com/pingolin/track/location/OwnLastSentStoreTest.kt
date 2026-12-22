@@ -21,6 +21,7 @@ package com.pingolin.track.location
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
+import com.pingolin.track.testutil.BACKGROUND_WAIT_MS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -107,13 +108,13 @@ class OwnLastSentStoreTest {
             var written: Boolean? = null
             val updating = thread { written = store.update(CIRCLE, record, record.copy(keyVersion = 3)) }
             // The update has read its record and is about to write over it.
-            assertTrue(prefs.held.await(5, TimeUnit.SECONDS))
+            assertTrue(prefs.held.await(BACKGROUND_WAIT_MS, TimeUnit.MILLISECONDS))
             val removing = thread { removal(store) }
             // It waits for the update: given a second, it hasn't gone ahead.
             removing.join(1_000)
             prefs.release.countDown()
-            updating.join(5_000)
-            removing.join(5_000)
+            updating.join(BACKGROUND_WAIT_MS)
+            removing.join(BACKGROUND_WAIT_MS)
 
             assertEquals(true, written)
             assertNull(store.get(CIRCLE))
@@ -129,7 +130,7 @@ class OwnLastSentStoreTest {
         override fun edit(): SharedPreferences.Editor {
             if (holdNext.compareAndSet(true, false)) {
                 held.countDown()
-                release.await(5, TimeUnit.SECONDS)
+                release.await(BACKGROUND_WAIT_MS, TimeUnit.MILLISECONDS)
             }
             return inner.edit()
         }

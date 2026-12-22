@@ -77,7 +77,7 @@ class AlertRulesViewModelTest {
         every { circleRepository.observeMembers(any()) } returns flowOf(emptyList())
         coEvery { alertRuleRepository.refreshAlertRules() } returns Result.success(emptyList())
 
-        viewModel = AlertRulesViewModel(alertRuleRepository, circleRepository, com.pingolin.track.testutil.quietPendingChanges())
+        viewModel = AlertRulesViewModel(alertRuleRepository, circleRepository, com.pingolin.track.testutil.quietPendingChanges(), words = com.pingolin.track.testutil.EnglishWords)
     }
 
     @After

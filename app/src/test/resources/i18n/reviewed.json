@@ -1,0 +1,3446 @@
+{
+ "about": "Wordings that were checked and corrected, and must stay so. LocaleCoverageTest fails when one is undone: 'is' is the whole string as shown, 'has' a plural's 'other' form, and each 'absent' text a form that was replaced because it is always wrong in that language, and must not come back. An entry changes only with the English it translates, or when the wording is corrected again.",
+ "fixes": [
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "main_notifications_recommended",
+   "is": "Damit dich Benachrichtigungen von Track erreichen, solltest du sie erlauben"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "map_members_a11y_separator",
+   "is": "; "
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "nav_safety",
+   "is": "Benachrichtigungen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "nav_settings",
+   "is": "Einstellungen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "parent_approved_by",
+   "is": "Genehmigt von %1$s"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "parent_needed_title",
+   "is": "Ein Elternteil muss dieses Konto genehmigen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "push_needed_body",
+   "is": "Track kann deinen Standort erst teilen, wenn eine Benachrichtigungs-App verbunden ist. Auch Kreis-Benachrichtigungen und Orts-Benachrichtigungen brauchen eine.\n\nntfy ist kostenlos und die übliche Wahl. Installiere und öffne die App, wähle sie in den Push-Einstellungen aus und öffne ntfy dann noch einmal, damit sie auf Benachrichtigungen warten kann."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "report_sent",
+   "is": "Gesendet. Deine Referenz ist %1$s. Wir wollen innerhalb von 5 Arbeitstagen entscheiden."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_plan_usage",
+   "is": "%1$s  %2$d / %3$d"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_plan_usage_unlimited",
+   "is": "%1$s  %2$d"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_push_distributor",
+   "is": "Verteiler auswählen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_push_distributor_app",
+   "is": "Verteiler-App auswählen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_push_distributor_none",
+   "is": "Keine UnifiedPush-Verteiler-Apps installiert. Installiere ntfy oder einen anderen Verteiler."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_push_no_distributors",
+   "is": "Keine UnifiedPush-Verteiler installiert"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "settings_push_unifiedpush_subtitle",
+   "is": "Benötigt eine Verteiler-App wie ntfy."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "Bestätigen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "Als erledigt markieren"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "sos_title",
+   "is": "Benachrichtigungen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "store_age_confirm_leave",
+   "is": "Ein Elternteil muss dieses Konto genehmigen. Du verlässt deine Kreise, und Kreise, die du erstellt hast, werden beendet."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "store_age_confirm_parent",
+   "is": "Ein Elternteil muss dieses Konto genehmigen."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "store_age_confirm_stays",
+   "is": "Die Genehmigung deiner Eltern bleibt bestehen."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "support_ticket_back",
+   "is": "Zurück zu den Einstellungen"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "two_factor_passkey_only_body",
+   "is": "Dieses Konto nutzt für den zweiten Anmeldeschritt einen Passkey, den diese App noch nicht verwenden kann. Füge in deinen Kontoeinstellungen eine Authentifizierungs-App hinzu oder melde dich im Web an."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "two_factor_prompt",
+   "is": "Gib den 6-stelligen Code aus deiner Authentifizierungs-App oder einen deiner Backup-Codes ein."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "alert_editor_self_inactivity",
+   "is": "Avisar a mi círculo si dejo de dar señales"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "check_in_all_clear",
+   "is": "Todo bien"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "circle_erase_body",
+   "is": "Se eliminarán tu historial de ubicación y tu última ubicación en este círculo. Seguirás compartiendo como hasta ahora."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "circle_repo_circle_not_here",
+   "is": "No se pudo eliminar a esta persona en este momento."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "map_members_a11y_separator",
+   "is": "; "
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "notification_channel_places",
+   "is": "Alertas de lugar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "parent_grown_up_confirm",
+   "is": "Aceptarás los Términos por tu cuenta."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "places_icon_parking",
+   "is": "Estacionamiento"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "push_needed_body",
+   "is": "Track no puede compartir tu ubicación hasta que haya una app de notificaciones conectada. Las notificaciones al círculo y las alertas de lugar también la necesitan.\n\nntfy es gratuita y la opción habitual. Instálala y ábrela, elígela en Ajustes de push y luego abre ntfy otra vez para que pueda recibir las alertas."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_delete_account_message",
+   "is": "¿Seguro que quieres eliminar tu cuenta de forma permanente? Esta acción no se puede deshacer.\n\nTodos tus datos, incluidos tu historial de ubicación y tus ajustes, se eliminarán de forma permanente.\n\n%1$s\n\nEsta es tu cuenta de Pingolin para todas las apps de Pingolin. Al eliminarla, se eliminan tus datos tanto en Pingolin Track como en Pingolin Note.\n\nAl eliminar tu cuenta se cancela cualquier suscripción que pagues a través de nosotros. Una suscripción del App Store es distinta: solo tú puedes cancelarla, en los ajustes de tu cuenta de Apple."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_display_name",
+   "is": "Nombre para mostrar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_display_name_edit_cd",
+   "is": "Editar el nombre para mostrar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_display_name_unset",
+   "is": "Toca para añadir un nombre para mostrar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_display_name_update_failed",
+   "is": "No se pudo actualizar el nombre para mostrar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_display_name_updated",
+   "is": "Nombre para mostrar actualizado"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_notif_locked_note",
+   "is": "Las notificaciones al círculo no se pueden desactivar e ignoran las horas de silencio, para que siempre veas cuándo alguien de tu círculo pide atención."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_notif_locked_toast",
+   "is": "Las notificaciones al círculo no se pueden desactivar."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_plan_place_alerts",
+   "is": "Alertas de lugar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_plan_usage",
+   "is": "%1$s  %2$d / %3$d"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_plan_usage_unlimited",
+   "is": "%1$s  %2$d"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "Confirmar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "Resolver"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "vermont_kind_place_alert",
+   "is": "Alertas de lugar"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "vermont_kind_sos",
+   "is": "Notificaciones al círculo"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "alerts_delete_battery",
+   "is": "Supprimer cette alerte de batterie?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "alerts_delete_check_in",
+   "is": "Supprimer cette alerte de message de présence?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "alerts_delete_inactivity",
+   "is": "Supprimer cette alerte d'inactivité?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "alerts_history_member_checked_in",
+   "is": "Un membre a envoyé un message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "alerts_history_no_location",
+   "is": "%1$s : aucune position depuis %2$d h"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "alerts_history_silent_now_active",
+   "is": "%1$s : aucune position pendant %2$d h, activité reprise"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_auto_lock_description",
+   "is": "Quand verrouiller après avoir quitté l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_backup_pin_message",
+   "is": "Un NIP à 4 chiffres est nécessaire en secours, au cas où la biométrie ne serait pas disponible (par exemple après l'ajout d'une empreinte ou en cas de panne du capteur)."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_backup_pin_title",
+   "is": "Définir un NIP de secours"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_confirm_pin",
+   "is": "Confirmez le NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_enter_pin",
+   "is": "Entrez le NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_mend_body",
+   "is": "Ce téléphone ne peut plus déverrouiller Track avec une empreinte digitale ou le visage, et aucun NIP ne peut prendre le relais. Définissez un NIP pour que Track reste verrouillé, ou désactivez le verrouillage de l'application."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_mend_set_pin",
+   "is": "Définir un NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_mend_title",
+   "is": "Définir un NIP pour le verrouillage de l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_mend_turn_off",
+   "is": "Désactiver le verrouillage de l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_no_hardware",
+   "is": "Ce téléphone ne peut pas déverrouiller d'applications avec une empreinte digitale ou le visage"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin",
+   "is": "Protéger par NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin_description",
+   "is": "Utiliser un NIP à 4 chiffres pour verrouiller l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin_four_digits",
+   "is": "Le NIP doit comporter 4 chiffres"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin_hint",
+   "is": "NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin_mismatch",
+   "is": "Les NIP ne correspondent pas"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin_removed",
+   "is": "Verrouillage par NIP désactivé"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_pin_set",
+   "is": "Verrouillage par NIP activé"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_add_biometrics_pin_body",
+   "is": "Pour déverrouiller Track avec une empreinte digitale ou le visage, entrez votre NIP."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_auto_lock_pin_body",
+   "is": "Pour modifier le moment où Track se verrouille, entrez votre NIP."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_change_pin_body",
+   "is": "Pour modifier le verrouillage de l'application, entrez votre NIP."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_change_title",
+   "is": "Modifier le verrouillage de l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_off_pin_body",
+   "is": "Pour désactiver le verrouillage de l'application, entrez votre NIP."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_off_title",
+   "is": "Désactiver le verrouillage de l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_pin_title",
+   "is": "Entrez votre NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_prove_use_pin",
+   "is": "Utiliser le NIP"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "app_lock_title",
+   "is": "Verrouillage de l'application"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_email",
+   "is": "Courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_email_verified",
+   "is": "Adresse courriel vérifiée"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_no_account_sign_up",
+   "is": "Vous n'avez pas de compte? Inscrivez-vous"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_no_email_app",
+   "is": "Aucune application de messagerie trouvée"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_open_email_app",
+   "is": "Ouvrir l'application de messagerie"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_resend_verification",
+   "is": "Renvoyer le courriel de vérification"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_verify_email_body",
+   "is": "Nous vous avons envoyé un lien de vérification par courriel. Consultez votre boîte de réception et touchez le lien pour vérifier votre compte."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_verify_email_cd",
+   "is": "Vérification de l'adresse courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "auth_verify_email_title",
+   "is": "Vérifiez votre adresse courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "background_exemption_body",
+   "is": "Ce téléphone peut arrêter les applications qui s'exécutent en arrière-plan, et vos cercles risquent alors de ne plus recevoir votre position. Laisser Track s'exécuter en arrière-plan peut consommer plus de batterie, et vous pouvez modifier ce choix dans les paramètres de Track."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "background_exemption_title",
+   "is": "Laisser Track s'exécuter en arrière-plan?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "background_location_rationale_body",
+   "is": "Pour que votre cercle reste à jour quand Track est fermé, choisissez « Toujours autoriser » sur l'écran suivant.\n\nSi vous passez cette étape, Track partage quand même votre position tant qu'il est ouvert."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "background_location_rationale_title",
+   "is": "Continuer le partage quand l'application est fermée"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "blocked_people_description",
+   "is": "Les personnes que vous bloquez ne peuvent pas vous inviter dans un cercle, même après avoir changé d'adresse courriel. Elles n'en sont pas informées."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "blocked_people_email_label",
+   "is": "Adresse courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_by",
+   "is": "Envoyer un message de présence avant"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_choice_arrived",
+   "is": "Je suis à destination"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_circle_gone",
+   "is": "Vous ne faites plus partie de %1$s. Choisissez un cercle pour envoyer un message de présence."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_circle_gone_unnamed",
+   "is": "Vous ne faites plus partie du cercle choisi. Choisissez un cercle pour envoyer un message de présence."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_circle_label",
+   "is": "Cercle :"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_by",
+   "is": "Votre cercle sera prévenu à %1$s si vous n'envoyez pas de message de présence."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_checked_in_next_on",
+   "is": "Message de présence envoyé. Prochain message de présence %1$s avant %2$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_checked_in_next_today",
+   "is": "Message de présence envoyé. Prochain message de présence aujourd'hui avant %1$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_checked_in_next_tomorrow",
+   "is": "Message de présence envoyé. Prochain message de présence demain avant %1$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_due",
+   "is": "Votre cercle a été prévenu à %1$s. Envoyez un message de présence pour annuler l'alerte."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_due_on",
+   "is": "Votre cercle a été prévenu le %1$s à %2$s. Envoyez un message de présence pour annuler l'alerte."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_in_hours",
+   "is": "Votre cercle sera prévenu dans %1$d h"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_in_hours_minutes",
+   "is": "Votre cercle sera prévenu dans %1$d h %2$d min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_in_minutes",
+   "is": "Votre cercle sera prévenu dans %1$d min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_next_on",
+   "is": "Prochain message de présence %1$s avant %2$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_next_today",
+   "is": "Prochain message de présence aujourd'hui avant %1$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_countdown_next_tomorrow",
+   "is": "Prochain message de présence demain avant %1$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_days_weekends",
+   "is": "la fin de semaine"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_dialog_title",
+   "is": "Envoyer un message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_empty",
+   "is": "Aucun message de présence pour l'instant"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_no_circle_hint",
+   "is": "Choisissez un cercle dans la liste ci-dessus pour voir les messages de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_once_help",
+   "is": "Prend fin quand la personne envoie un message de présence."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_once_help_self",
+   "is": "Prend fin quand vous envoyez un message de présence."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_pick_circle",
+   "is": "Choisissez un cercle pour envoyer un message de présence."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_quick",
+   "is": "Message de présence rapide"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_recent",
+   "is": "Messages de présence récents"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_choice",
+   "is": "✅ Message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_help",
+   "is": "Recevez une notification quand cette personne n'envoie pas son message de présence à temps."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_help_self",
+   "is": "Votre cercle est prévenu si vous n'envoyez pas votre message de présence à temps."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_self",
+   "is": "Prévenir mon cercle si je n'envoie pas de message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_summary_scheduled",
+   "is": "Message de présence avant %1$s, %2$s (%3$s)"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_summary_scheduled_phone",
+   "is": "Message de présence avant %1$s, %2$s (fuseau horaire du téléphone)"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_rule_type",
+   "is": "Message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_send_failed",
+   "is": "Impossible d'envoyer le message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_title",
+   "is": "Messages de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_type_other",
+   "is": "Message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_waiting_for_circles",
+   "is": "Vous ne pouvez pas encore envoyer de message de présence : ce téléphone n'est pas encore à jour avec vos cercles."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_with_message_cd",
+   "is": "Envoyer un message de présence avec un texte"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "check_in_within",
+   "is": "Envoyer un message de présence dans un délai de"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circle_erase_body",
+   "is": "Votre historique des positions et votre dernière position dans ce cercle seront supprimés. Le partage continue comme avant."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circle_erase_title",
+   "is": "Supprimer vos positions?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circle_key_unavailable_info_cd",
+   "is": "Pourquoi ce cercle est-il verrouillé?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circle_settings_alerts_on_me_hint",
+   "is": "Permettre aux membres de créer des alertes vous concernant : arrivée ou départ d'un lieu, batterie faible, inactivité"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_ask_body",
+   "is": "Le propriétaire de « %1$s » est prévenu immédiatement et peut refuser d'un seul geste.\n\nSans réponse de sa part, le cercle deviendra le vôtre à la fin du délai de préavis. Tous les membres du cercle peuvent voir que vous avez fait cette demande."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_ask_title",
+   "is": "Demander à reprendre ce cercle?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_body_member_unnamed",
+   "is": "Une personne qui administre ce cercle a demandé à en devenir propriétaire. Seul le propriétaire actuel peut refuser."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_body_owner",
+   "is": "%1$s a demandé à devenir propriétaire de ce cercle. Le propriétaire peut supprimer le cercle, le transmettre et choisir ses admins. Si vous ne faites rien, cette personne deviendra propriétaire et vous garderez le rôle d'admin."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_body_owner_unnamed",
+   "is": "Une personne qui administre ce cercle a demandé à en devenir propriétaire. Le propriétaire peut supprimer le cercle, le transmettre et choisir ses admins. Si vous ne faites rien, cette personne deviendra propriétaire et vous garderez le rôle d'admin."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_refuse_body",
+   "is": "Vous restez propriétaire de ce cercle. Si une personne qui administre ce cercle refait une demande plus tard, vous le saurez."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_refuse_title",
+   "is": "Refuser cette demande?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_claim_refused_body",
+   "is": "La demande a pris fin. Si une personne qui administre ce cercle refait une demande plus tard, vous le saurez."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_current_role",
+   "is": "Rôle actuel : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_delete_confirm",
+   "is": "Voulez-vous vraiment supprimer %1$s? Tous les membres en seront retirés, et cette action est irréversible."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_invite_recipient_hint",
+   "is": "Adresse courriel du destinataire"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_leave_confirm",
+   "is": "Voulez-vous vraiment quitter %1$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_owner_role_fixed",
+   "is": "Impossible de changer le rôle du propriétaire. Utilisez plutôt « Transférer la propriété »."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_privacy_not_loaded",
+   "is": "Vos paramètres pour ce cercle ne sont pas chargés : rien n'a donc été modifié. Réessayez."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_remove_fallback_body",
+   "is": "%1$s\n\nVous pouvez quand même retirer cette personne maintenant. Elle sort aussitôt du cercle, et le retrait se termine dès que l'application d'un membre est en ligne. Elle garde ce qu'elle a déjà vu."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_remove_member_confirm",
+   "is": "Retirer %1$s du cercle %2$s? Cette personne n'aura plus accès aux données de ce cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_removed_body",
+   "is": "Cette personne ne fait plus partie du cercle. Le retrait se termine dès que l'application d'un membre est en ligne."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_revoke_invite_confirm",
+   "is": "Voulez-vous vraiment révoquer cette invitation? La personne invitée ne pourra plus rejoindre le cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_revoke_invite_confirm_email",
+   "is": "Voulez-vous vraiment révoquer cette invitation? La personne invitée ne pourra plus rejoindre le cercle.\n\nCette invitation a été envoyée à : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_share_places_confirm",
+   "is": "Partager tous les lieux de « %1$s » avec « %2$s »?\n\nLes lieux seront copiés dans le cercle choisi."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_share_places_title",
+   "is": "Partager tous les lieux de « %1$s »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "circles_transfer_confirm",
+   "is": "Voulez-vous vraiment transférer la propriété de « %1$s » à %2$s?\n\nCette action est irréversible. Vous deviendrez un membre ordinaire du cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "city_scope_no_match",
+   "is": "Aucun résultat pour « %1$s »."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "coord_export_no_app",
+   "is": "Aucune application disponible pour partager les coordonnées"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "coord_export_points",
+   "is": "Points : %d"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "crash_logs_count",
+   "is": "Journaux enregistrés : %d"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "crash_reporting_description",
+   "is": "Enregistrer localement les plantages de l'application pour le dépannage"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "database_rebuilt_note",
+   "is": "Track n'a pas pu ouvrir ce qu'il avait enregistré sur ce téléphone : il est donc reparti de zéro. Les positions qu'il n'avait pas encore envoyées ont été perdues, de même que les modifications marquées « En attente de synchronisation ». Certaines entrées plus anciennes peuvent aussi manquer dans « Notifications ». Vos cercles, vos lieux et vos paramètres d'alerte sont récupérés depuis votre compte."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destination_limit_body",
+   "is": "Votre forfait comprend une destination active à la fois. Annulez votre trajet vers « %1$s » pour en partager une nouvelle. Premium inclut des destinations illimitées."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_cancel_body",
+   "is": "Annuler votre trajet vers « %1$s »?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_cancel_body_unnamed",
+   "is": "Annuler votre trajet en cours?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_delete_body",
+   "is": "Retirer « %1$s » de votre liste?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_delete_body_unnamed",
+   "is": "Retirer cette destination de votre liste?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_eta",
+   "is": "Arrivée prévue : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_report_arrival_body",
+   "is": "Signaler votre arrivée à « %1$s »?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "destinations_report_arrival_body_unnamed",
+   "is": "Signaler votre arrivée à cette destination?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "devices_nothing_to_sign_out",
+   "is": "Rien à déconnecter : ces appareils n'ont aucune connexion associée"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "devices_sign_out_message",
+   "is": "L'appareil sera déconnecté et ne recevra plus de notifications."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "devices_sign_out_named_title",
+   "is": "Déconnecter %1$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "devices_sign_out_others_title",
+   "is": "Déconnecter les autres appareils?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "devices_sign_out_this_title",
+   "is": "Déconnecter cet appareil?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "distance_100_m",
+   "is": "100 m"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "distance_250_m",
+   "is": "250 m"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "distance_500_m",
+   "is": "500 m"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "distance_50_m",
+   "is": "50 m"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_10_min",
+   "is": "10 min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_10_s",
+   "is": "10 s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_15_min",
+   "is": "15 min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_1_min",
+   "is": "1 min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_30_min",
+   "is": "30 min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_30_s",
+   "is": "30 s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "duration_5_min",
+   "is": "5 min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "export_check_ins",
+   "is": "Messages de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "export_passphrase_help",
+   "is": "Avec une phrase secrète, seule cette phrase ouvre le fichier, et une phrase perdue ne peut pas être récupérée. Laissez le champ vide si une autre application doit lire le fichier."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "export_readable_notice",
+   "is": "Quiconque ouvre le fichier peut le lire : conservez-le en lieu sûr ou ajoutez une phrase secrète ci-dessous."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "export_readable_notice_settings",
+   "is": "Quiconque ouvre un fichier d'exportation peut le lire : conservez-le en lieu sûr ou ajoutez une phrase secrète lors de l'exportation."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "forgot_password",
+   "is": "Mot de passe oublié? (s'ouvre dans votre navigateur)"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "guardian_detail_title",
+   "is": "Ce compte a été créé par un tuteur ou une tutrice"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "guardian_handover_detail",
+   "is": "La date fixée pour le transfert par la personne qui a créé ce compte est passée : ce compte est désormais le vôtre. Écrivez à help@support.pingolin.com et nous vous aiderons à en prendre le contrôle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "guardian_map_line",
+   "is": "Position et historique visibles par le tuteur ou la tutrice"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "history_check_ins_failed",
+   "is": "Les messages de présence n'ont pas pu être chargés."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "history_checked_in",
+   "is": "%1$s a envoyé un message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "history_you_checked_in",
+   "is": "Vous avez envoyé un message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "inactivity_since",
+   "is": "%1$s n'a pas partagé sa position depuis un moment (dernier partage : %2$s)."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_block_body",
+   "is": "Cette personne ne pourra pas vous inviter dans un cercle et n'en sera pas informée."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_block_title",
+   "is": "Bloquer %1$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_block_title_unknown",
+   "is": "Bloquer cette personne?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_email_explainer",
+   "is": "Entrez l'adresse courriel de la personne que vous voulez inviter."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_email_hint",
+   "is": "Adresse courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_history_from_join",
+   "is": "Cette personne verra les positions de ce cercle à partir de son adhésion."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_history_warning",
+   "is": "Cette personne verra aussi l'historique des positions déjà enregistré par ce cercle : deux jours sur un cercle gratuit, jusqu'à un an sur un cercle Premium."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_not_renewable",
+   "is": "Cette invitation ne peut plus être utilisée : la personne qui l'a envoyée ne peut plus inviter personne dans ce cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_pending_via_email",
+   "is": "Invitation par courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_received_from_to",
+   "is": "%1$s vous invite à rejoindre « %2$s »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_received_to",
+   "is": "Invitation à rejoindre « %1$s »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_received_via_email",
+   "is": "Invitation par courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_received_via_email_from",
+   "is": "Invitation par courriel envoyée par %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invite_renewal_explainer",
+   "is": "« C'est bien la personne » renouvelle votre invitation dans %1$s pour cette personne. « Non » la retire."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invitee_changed_body",
+   "is": "%1$s a réinitialisé son mot de passe : Pingolin ne peut donc pas savoir seul s'il s'agit toujours de la même personne. En cas de doute, vérifiez d'abord par un autre moyen."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "invitee_changed_title",
+   "is": "Est-ce vraiment %1$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "late_joiner_waiting_body_unnamed",
+   "is": "Votre invitation a expiré avant que le téléphone d'un membre ait pu vous ouvrir le cercle. Une personne qui possède ou administre le cercle a reçu une demande pour vous laisser entrer."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "let_in_title",
+   "is": "Laisser entrer %1$s dans %2$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "licenses_title",
+   "is": "Licences des logiciels libres"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "location_notice_invite_not_joined",
+   "is": "Vous n'avez pas rejoint %1$s. Votre invitation est toujours dans « Invitations » si vous changez d'avis."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "locked_circle_awaiting_body",
+   "is": "Vous avez rejoint %1$s. Le cercle s'ouvrira ici dès que l'application d'un autre membre sera en ligne, généralement en moins d'une minute."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "locked_circle_reset_body",
+   "is": "Vous avez réinitialisé votre mot de passe : un membre de %1$s a donc été invité à confirmer que c'est bien vous. Le cercle s'ouvrira ici dès que ce sera fait. Si vous avez encore votre clé de récupération, vous pouvez plutôt rétablir l'accès dans les paramètres de votre compte."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "main_circle_opens_soon",
+   "is": "Vous avez rejoint le cercle. Il s'ouvrira ici dès que l'application d'un autre membre sera en ligne."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "main_history_truncated",
+   "is": "Cette période contenait trop d'historique pour tout afficher : les points les plus anciens ont été omis. Choisissez une période plus courte."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "main_rooted_body",
+   "is": "Ce téléphone semble rooté ou modifié :\n\n%1$s\n\nVos données de position sont moins protégées sur un téléphone rooté."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_add_to_places_title",
+   "is": "Ajouter aux Lieux?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_age_days",
+   "is": "%1$d j"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_age_hours",
+   "is": "%1$d h"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_age_minutes",
+   "is": "%1$d min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_age_years",
+   "is": "%1$d a"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_awaiting_circle_sync",
+   "is": "Les positions ne peuvent pas encore être affichées : ce téléphone n'est pas encore à jour avec le cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_cancelling_trip",
+   "is": "Annulation du trajet vers « %1$s »…"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_check_in_failed",
+   "is": "Impossible d'envoyer le message de présence pour le moment."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_check_in_message_hint",
+   "is": "Que souhaitez-vous partager?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_check_in_message_title",
+   "is": "Texte du message de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_check_in_sent",
+   "is": "Message de présence envoyé"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_delete_place_confirm",
+   "is": "Voulez-vous vraiment supprimer « %1$s »?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_delete_place_confirm_unnamed",
+   "is": "Voulez-vous vraiment supprimer ce lieu?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_fab_label_quick_checkin",
+   "is": "Message de présence rapide"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_hours_ago",
+   "is": "il y a %1$d h"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_last_seen",
+   "is": "Dernière position : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_location_approximate",
+   "is": "La position exacte est désactivée pour Track : vos cercles ne peuvent donc pas voir où vous êtes. Appuyez pour l'activer."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_location_not_allowed",
+   "is": "L'accès à la position est désactivé pour Track : vos cercles ne peuvent donc pas voir où vous êtes. Appuyez pour l'activer."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_location_services_off",
+   "is": "La localisation est désactivée sur ce téléphone : vos cercles ne peuvent donc pas voir où vous êtes. Appuyez pour l'activer."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_marker_at_place",
+   "is": "Lieu : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_members_a11y_separator",
+   "is": "; "
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_minutes_ago",
+   "is": "il y a %1$d min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_not_saving_no_push",
+   "is": "Votre position n'est pas enregistrée : Track a d'abord besoin d'une appli de notifications. Touchez pour en configurer une."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_not_sharing_no_push",
+   "is": "Position non partagée : Track a d'abord besoin d'une appli de notifications. Touchez pour en configurer une."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_range_1h",
+   "is": "1 h"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_range_24h",
+   "is": "24 h"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_range_7d",
+   "is": "7 j"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_refresh_status_offline",
+   "is": "Pingolin injoignable : affichage des dernières données connues"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_search_no_match_here",
+   "is": "Aucun résultat pour « %1$s » dans cette partie de la carte. Pour chercher ailleurs, ajoutez la ville après une virgule."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_sending_check_in",
+   "is": "Envoi du message de présence…"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_tapped_at",
+   "is": "%1$s : %2$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_tapped_member_at",
+   "is": "%1$s · %2$s : %3$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "map_tapped_you_are_here",
+   "is": "Vous êtes ici : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_at_place",
+   "is": "Lieu : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_name_joining",
+   "is": "%1$s · Adhésion en cours…"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_reset_body",
+   "is": "%1$s a réinitialisé son mot de passe : Pingolin ne peut donc pas savoir seul s'il s'agit toujours de la même personne. Si vous n'avez aucun doute, laissez cette personne revenir dans %2$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_reset_check",
+   "is": "En cas de doute, vérifiez d'abord auprès de %1$s par un autre moyen. Numéro à comparer : %2$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_reset_title",
+   "is": "Est-ce vraiment %1$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_role_admin",
+   "is": "Admin"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_role_admin_hint",
+   "is": "Les admins peuvent inviter des membres par courriel."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "member_unknown",
+   "is": "Personne inconnue"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "membership_question_invitee_changed",
+   "is": "Est-ce vraiment %1$s? Cette personne a réinitialisé son mot de passe après votre invitation."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "missed_check_in_by",
+   "is": "%1$s n'a pas envoyé de message de présence avant %2$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "missed_check_in_title",
+   "is": "Message de présence manqué"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "not_approved_need_help",
+   "is": "Besoin d'aide?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "notification_channel_places",
+   "is": "Alertes de lieu"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "notification_location_services_off",
+   "is": "La localisation est désactivée sur ce téléphone : vos cercles ne peuvent donc pas voir où vous êtes"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "notification_not_sharing_no_push",
+   "is": "Position non partagée : Track a d'abord besoin d'une appli de notifications"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "own_sharing_and_history_off",
+   "is": "Le partage de position et l'historique des positions sont désactivés dans ce cercle. Les membres voient « Partage de position désactivé » à côté de votre nom, et aucune de vos positions."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "own_sharing_no_push",
+   "is": "Vous ne partagez pas encore votre position : Track a d'abord besoin d'une appli de notifications."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "own_sharing_off",
+   "is": "Le partage de position est désactivé dans ce cercle. Les membres voient votre historique jusque-là et peuvent encore voir la dernière position que vous avez partagée, avec « Partage de position désactivé » à côté de votre nom."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "parent_email_hint",
+   "is": "Adresse courriel d'un parent"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "pause_tracking_moved",
+   "is": "L'interrupteur « Pause Tracking » a été déplacé. Vos cercles sont en pause, et vous reprenez le partage depuis chaque cercle. Track enregistre de nouveau votre propre historique des positions, visible par vous uniquement."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "pause_tracking_removed_no_circles",
+   "is": "L'interrupteur « Pause Tracking » a été supprimé. Track enregistre de nouveau votre propre historique des positions, visible par vous uniquement."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "photo_remove_title",
+   "is": "Retirer la photo?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "photo_too_large",
+   "is": "Choisissez une photo de moins de 50 Mo."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_email",
+   "is": "Courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_notify_when",
+   "is": "Me prévenir quand quelqu'un :"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_pick_people",
+   "is": "Choisissez au moins une personne, ou « Tout le monde dans le cercle »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_pick_trigger",
+   "is": "Choisissez « Arrive », « Part » ou les deux"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_push",
+   "is": "Notification poussée"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_spinner_no_circle",
+   "is": "Aucun cercle : les alertes de lieu en ont besoin d'un"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_alert_suppressed_by_target",
+   "is": "Alerte en pause : cette personne a désactivé les alertes la concernant dans ce cercle"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "place_needs_a_position",
+   "is": "Recherchez d'abord l'adresse du lieu : Track ne connaît pas encore votre position."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "places_manage_sharing_title",
+   "is": "Gérer le partage de « %1$s »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "places_share_failed",
+   "is": "Impossible de partager ce lieu : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "places_unshare_failed",
+   "is": "Impossible d'arrêter de partager ce lieu : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "plan_history_expiring_circle",
+   "is": "L'historique des positions de plus de %1$s sera supprimé %2$s. Réabonnez-vous, ou faites entrer un membre Premium dans votre cercle, pour le conserver."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "plan_tier_free",
+   "is": "Track : forfait gratuit"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "plan_tier_premium",
+   "is": "Track : Premium"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "plan_tier_premium_circle",
+   "is": "Track : Premium grâce à votre cercle"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "premium_sheet_manage",
+   "is": "Gérez votre forfait sur pingolin.com"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "premium_sheet_manage_action",
+   "is": "Gérer le forfait"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "privacy_low_battery_needs_alerts",
+   "is": "Activez « Autoriser les alertes me concernant » pour utiliser cette option"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "privacy_settings_load_failed",
+   "is": "Impossible de charger vos paramètres pour ce cercle : ils ne peuvent donc pas être modifiés ici pour le moment."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "privacy_zone_delete_confirm",
+   "is": "Supprimer cette zone privée?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "privacy_zone_name_hint",
+   "is": "Nom (visible par vous seulement)"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "privacy_zone_size",
+   "is": "Taille : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "promote_email_invitee_body",
+   "is": "%1$s a reçu par courriel une invitation à ce cercle. En cas de doute, vérifiez d'abord auprès de %1$s par un autre moyen. Numéro à comparer : %2$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "promote_email_invitee_confirm",
+   "is": "Nommer admin"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "promote_email_invitee_title",
+   "is": "Donner le rôle d'admin à %1$s?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "push_needed_body",
+   "is": "Track ne peut pas partager votre position tant qu'aucune appli de notifications n'est connectée. Les notifications au cercle et les alertes de lieu en ont aussi besoin.\n\nntfy est gratuit et c'est le choix habituel. Installez-le et ouvrez-le, choisissez-le dans « Notifications poussées », puis ouvrez ntfy une nouvelle fois pour qu'il puisse recevoir les alertes."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "push_needed_body_sharing",
+   "is": "Track ne peut pas partager votre position tant qu'aucune appli de notifications n'est connectée.\n\nntfy est gratuit et c'est le choix habituel. Installez-le et ouvrez-le, choisissez-le dans « Notifications poussées », puis ouvrez ntfy une nouvelle fois."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "push_needed_settings",
+   "is": "Notifications poussées"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "recovery_email_desc",
+   "is": "Une deuxième adresse qui peut recevoir un lien de réinitialisation du mot de passe. Elle rétablit seulement l'accès au compte : vos données nécessitent toujours votre clé de récupération."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "recovery_email_info_cd",
+   "is": "Qu'est-ce qu'une adresse courriel de récupération?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "recovery_email_manage",
+   "is": "Gérer l'adresse courriel de récupération (s'ouvre dans votre navigateur)"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "recovery_email_status_pending",
+   "is": "%1$s : en attente de vérification. Cherchez le lien dans cette boîte de réception."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "recovery_email_status_verified",
+   "is": "%1$s : vérifiée"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "recovery_email_title",
+   "is": "Adresse courriel de récupération"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "rekey_warning_member_left",
+   "is": "Départ d'un membre en cours de finalisation. Il se termine dès que l'application d'un membre est en ligne."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "rekey_warning_member_removed",
+   "is": "Retrait d'un membre en cours de finalisation. Il se termine dès que l'application d'un membre est en ligne."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "report_details_hint",
+   "is": "Autre chose? (facultatif)"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "report_sent",
+   "is": "Envoyé. Votre référence est %1$s. Nous visons une décision sous 5 jours ouvrables."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "report_whats_wrong",
+   "is": "Quel est le problème?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "restore_data_explainer",
+   "is": "Choisissez un fichier d'exportation Track. Ses lieux et ses alertes sont ajoutés, et rien de ce qui se trouve déjà ici n'est supprimé. L'appartenance aux cercles n'est pas restaurée.\n\nVos paramètres de notification sont remplacés par ceux du fichier. Vos paramètres de confidentialité de chaque cercle restent tels quels. Ceux du fichier ne servent que pour un cercle qui n'en a pas encore."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_not_sent_gone",
+   "is": "Non envoyé : vous ne faites plus partie de %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_not_sent_gone_unnamed",
+   "is": "Non envoyé : vous ne faites plus partie de ce cercle"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_not_sent_off",
+   "is": "Non envoyé : le partage de position est désactivé dans %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_not_sent_off_unnamed",
+   "is": "Non envoyé : le partage de position est désactivé dans ce cercle"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_not_sent_paused",
+   "is": "Non envoyé : le partage de position est en pause dans %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_not_sent_paused_unnamed",
+   "is": "Non envoyé : le partage de position est en pause dans ce cercle"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_waiting_for_circle",
+   "is": "En attente d'envoi à %1$s : ce téléphone n'est pas encore à jour avec le cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "send_now_waiting_for_circle_unnamed",
+   "is": "En attente d'envoi à ce cercle : ce téléphone n'est pas encore à jour."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_backup_encrypted_message",
+   "is": "Entrez la phrase secrète utilisée lors de l'exportation."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_block_screenshots_hint",
+   "is": "Empêcher les captures d'écran et masquer l'application dans les applications récentes"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_crash_log_no_share_app",
+   "is": "Aucune application disponible pour partager le journal de plantage"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_crash_log_subject",
+   "is": "Journal de plantage Track : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_data_export",
+   "is": "Exportation des données"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_delete_account_message",
+   "is": "Voulez-vous vraiment supprimer définitivement votre compte? Cette action est irréversible.\n\nToutes vos données, y compris votre historique des positions et vos paramètres, seront définitivement supprimées.\n\n%1$s\n\nIl s'agit de votre compte Pingolin, commun à toutes les applications Pingolin. Le supprimer efface vos données dans Pingolin Track comme dans Pingolin Note.\n\nLa suppression de votre compte annule tout abonnement que vous payez par notre intermédiaire. Un abonnement App Store est différent : il ne peut être annulé que par vous, dans les réglages de votre compte Apple."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_email_notifications",
+   "is": "Notifications par courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_email_notifications_hint",
+   "is": "Recevoir les notifications par courriel."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_export_not_prepared",
+   "is": "Impossible de préparer l'exportation pour le moment."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_logout",
+   "is": "Se déconnecter"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_always_on",
+   "is": "%1$s : toujours activées"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_detail_full",
+   "is": "Noms et lieux : « Alice est arrivée à la maison »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_detail_generic",
+   "is": "Générique : « Appuyez pour voir »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_detail_names",
+   "is": "Noms uniquement : « Alice est arrivée dans un lieu »"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_email_locked_note",
+   "is": "Quand quelqu'un de votre cercle demande qu'on prenne de ses nouvelles, vous recevez toujours aussi un courriel, quel que soit le réglage choisi ici."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_locked_note",
+   "is": "Les notifications au cercle ne peuvent pas être désactivées et s'affichent même pendant les heures calmes : vous voyez donc toujours quand quelqu'un de votre cercle demande qu'on prenne de ses nouvelles."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_locked_toast",
+   "is": "Les notifications au cercle ne peuvent pas être désactivées."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_notif_next_email",
+   "is": "Suivant : courriel"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_open_source_licenses",
+   "is": "Licences des logiciels libres"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_plan_place_alerts",
+   "is": "Alertes de lieu"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_plan_usage",
+   "is": "%1$s  %2$d / %3$d"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_plan_usage_unlimited",
+   "is": "%1$s  %2$d"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push",
+   "is": "Notifications poussées"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_distributor_app",
+   "is": "Choisir l'application de distribution"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_distributor_none",
+   "is": "Aucune application de distribution UnifiedPush n'est installée. Installez ntfy ou un autre distributeur."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_registration_failed",
+   "is": "Échec de l'enregistrement : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_registration_pending",
+   "is": "Enregistrement en attente : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_status",
+   "is": "État : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_status_not_configured",
+   "is": "État : non configuré"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_status_not_synced",
+   "is": "État : %1$s · non synchronisé avec le serveur"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_status_paused",
+   "is": "État : %1$s · en pause"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_status_pending",
+   "is": "État : %1$s · enregistrement en attente"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_push_unifiedpush_subtitle",
+   "is": "Nécessite une application de distribution comme ntfy."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_restore_hint",
+   "is": "Remettre en place les lieux et les paramètres d'un fichier d'exportation"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_restore_nothing_new",
+   "is": "Rien de nouveau à restaurer : tout le contenu de cette sauvegarde est déjà ici."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "settings_sign_out_confirm",
+   "is": "Voulez-vous vraiment vous déconnecter?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sharing_is_membership",
+   "is": "Partager votre position fait partie du fait d'être dans ce cercle. Vous pouvez mettre le partage en pause à tout moment; pour arrêter de partager pour de bon, vous quittez le cercle. Si le cercle vous appartient, vous le supprimez, ou vous en transférez la propriété puis vous le quittez."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sign_cd_only_you",
+   "is": "Personne d'autre ne voit votre position. En savoir plus."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sign_only_you",
+   "is": "Vous seulement"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sign_row_alerts",
+   "is": "Les membres peuvent créer des alertes vous concernant"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sign_row_history",
+   "is": "Les endroits où vous avez été"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sign_row_no_alerts",
+   "is": "Les membres ne peuvent pas créer d'alertes vous concernant"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sign_row_no_history",
+   "is": "Pas les endroits où vous avez été"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "signouts_unenforced",
+   "is": "Les déconnexions peuvent être retardées. Un appareil que vous déconnectez ici peut continuer à recevoir des positions pendant un moment : jusqu'à 15 minutes pour un téléphone, ou jusqu'à la fin de sa session pour un navigateur. Pour arrêter le partage tout de suite, quittez le cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "Confirmer"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_delivery_alone",
+   "is": "Personne d'autre n'est dans ce cercle : il n'y avait donc personne à prévenir. Ajoutez quelqu'un, ou choisissez un autre cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_delivery_emailed",
+   "is": "Nous avons aussi envoyé un courriel à %1$d personne(s)."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_delivery_partial",
+   "is": "Accusés de réception : %1$d sur %2$d. Les autres destinataires pas encore. Un téléphone éteint ou sans réseau ne peut pas en envoyer."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_delivery_title",
+   "is": "Votre notification est-elle bien arrivée?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_minor_sends_to",
+   "is": "Envoie votre position à :"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_minor_until_end",
+   "is": "Les membres voient où vous êtes jusqu'à ce que vous y mettiez fin."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_not_sent_waiting",
+   "is": "Pas encore envoyée : pas de connexion. Votre cercle sera prévenu dès que ce téléphone sera de nouveau en ligne. Si vous devez joindre ses membres maintenant, appelez-les ou envoyez-leur un message."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_not_sent_waiting_store",
+   "is": "Pas encore envoyée : Track ne peut pas envoyer pour le moment. Votre cercle sera prévenu dès que Track le pourra. Si vous devez joindre ses membres maintenant, appelez-les ou envoyez-leur un message."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_notice_waiting_title",
+   "is": "Notification au cercle pas encore envoyée : pas de connexion"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_reached_nobody_alone",
+   "is": "Personne d'autre n'est dans ce cercle : il n'y avait donc personne à prévenir. Si vous avez besoin d'aide maintenant, contactez directement quelqu'un, ou prévenez un autre cercle."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_remaining_hours_minutes",
+   "is": "%1$d h %2$d min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_remaining_minutes",
+   "is": "%1$d min"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_remaining_seconds",
+   "is": "%1$d s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "Résoudre"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "sos_which_circle",
+   "is": "Quel cercle prévenir?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "support_ticket_sent_with_id",
+   "is": "Votre demande n° %1$s a été créée. Nous vous répondrons bientôt."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "their_number",
+   "is": "Numéro à comparer : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "tracking_health_all_the_time_body",
+   "is": "L'accès à la position n'est pas réglé sur « Toujours autoriser ». Appuyez pour l'autoriser, et le partage redémarre de lui-même."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "tracking_health_stopped_body",
+   "is": "Track a essayé de le relancer, sans succès. Appuyez sur « Réessayer » ou ouvrez Track."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "two_factor_passkey_only_body",
+   "is": "La deuxième étape de ce compte utilise une clé d'accès, que cette application ne peut pas encore utiliser. Ajoutez une application d'authentification dans les paramètres de votre compte, ou connectez-vous sur le web."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "two_factor_title",
+   "is": "Connexion en deux étapes"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "unconfirmed_invite_body",
+   "is": "%1$s a reçu une invitation de quelqu'un dont ce téléphone ne peut pas confirmer l'identité. En cas de doute, vérifiez d'abord auprès de %1$s par un autre moyen. Numéro à comparer : %2$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "unconfirmed_invite_body_with_email",
+   "is": "%1$s (%2$s) a reçu une invitation de quelqu'un dont ce téléphone ne peut pas confirmer l'identité. En cas de doute, vérifiez d'abord auprès de %1$s par un autre moyen. Numéro à comparer : %3$s."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "under_review_body",
+   "is": "Un administrateur ou une administratrice vérifie chaque demande de compte. Nous vous enverrons un courriel quand la vôtre sera approuvée."
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "under_review_signed_in_as",
+   "is": "Compte connecté : %1$s"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "vermont_kind_check_in",
+   "is": "Messages de présence"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "vermont_kind_place_alert",
+   "is": "Alertes de lieu"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "vermont_kind_sos",
+   "is": "Notifications au cercle"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "name": "vermont_kinds_hint",
+   "is": "Aucune n'arrive entre minuit et 6 h."
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "check_in_choice_arrived",
+   "is": "到着しました"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "circle_erase_body",
+   "is": "このサークルでのあなたの位置履歴と最後の位置が削除されます。共有はこれまでどおり続きます。"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "minor_sees_your_location",
+   "is": "あなたの位置情報を見られます"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "parent_approved_by",
+   "is": "承認者：%1$s"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "pending_let_in_details_keep_changing_unnamed",
+   "is": "相手の情報が何度も変わるため、この人をサークルに入れませんでした。"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "privacy_zone_size",
+   "is": "大きさ：%1$s"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "push_needed_body",
+   "is": "通知アプリを接続するまで、Track は位置情報を共有できません。サークルへの通知と場所のアラートにも必要です。\n\nntfy は無料で、一般的な選択肢です。インストールして開き、プッシュ設定で選択してから、アラートを受け取れるようにもう一度 ntfy を開いてください。"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "settings_battery_saver",
+   "is": "バッテリー節約"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "settings_battery_saver_off",
+   "is": "バッテリー節約をオフにしました"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "settings_battery_saver_on",
+   "is": "バッテリー節約をオンにしました"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "settings_delete_account_message",
+   "is": "アカウントを完全に削除してもよろしいですか？この操作は取り消せません。\n\n位置履歴や設定を含むすべてのデータが完全に削除されます。\n\n%1$s\n\nこれはすべてのPingolinアプリで共通のPingolinアカウントです。削除すると、Pingolin TrackとPingolin Noteの両方のデータが削除されます。\n\nアカウントを削除すると、当社経由でお支払いのサブスクリプションは解約されます。App Storeのサブスクリプションは別で、Apple Accountの設定からご自身でのみ解約できます。"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "settings_notif_detail_generic",
+   "is": "汎用：「タップして表示」"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "settings_notification_detail",
+   "is": "通知に表示する内容"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "確認"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "sos_minor_sends_to",
+   "is": "位置情報の送信先："
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "解決"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "check_in_choice_arrived",
+   "is": "도착했습니다"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "check_in_im_safe",
+   "is": "안전합니다"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "circle_repo_circle_not_here",
+   "is": "지금은 이 사람을 제거하지 못했습니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "circle_settings_privacy",
+   "is": "개인정보 설정"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "circles_privacy_update_failed",
+   "is": "개인정보 설정을 업데이트하지 못했습니다"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "destinations_arrived_button",
+   "is": "도착했습니다"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "guardian_detail_body",
+   "is": "이 계정을 만든 사람은 비밀번호를 알고 있습니다. 상대방은 내가 지금 어디에 있는지, 이 서클이 기록을 보관하는 동안 어디에 있었는지 볼 수 있고, 내가 어딘가에 도착하거나 떠날 때 알림을 받도록 설정할 수 있습니다.\n\n상대방이 확인해도 나에게 알려지지 않으며 기록도 남지 않습니다.\n\n만 18세가 되면 계정은 본인 소유가 됩니다. 비밀번호만 바꿔서는 상대방의 접근 권한이 사라지지 않습니다. 서비스 약관 6조에 절차가 있습니다.\n\n물어보는 것이 안전하지 않다면 묻지 마세요. 대신 abuse@mail.pingolin.com 으로 알려주시면 됩니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "invite_block_body",
+   "is": "이 사람은 나를 서클에 초대할 수 없게 됩니다. 상대방에게는 알리지 않습니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "invite_block_failed",
+   "is": "지금은 차단하지 못했습니다. 다시 시도하세요."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "invite_join_means",
+   "is": "이 서클의 모든 사람이 내 위치를 보게 됩니다. 기록은 직접 켠 경우에만 공유됩니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "invite_renewal_explainer",
+   "is": "'본인이 맞습니다'를 누르면 이 사람에게 보낸 %1$s 초대가 갱신됩니다. '아니요'를 누르면 초대가 철회됩니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "location_repo_privacy_not_checked",
+   "is": "보내지 못했습니다: 지금은 이 서클의 개인정보 설정을 확인하지 못했습니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "map_make_privacy_zone",
+   "is": "여기에 개인정보 구역 만들기"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "map_members_a11y_separator",
+   "is": "; "
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "member_reset_confirm",
+   "is": "본인이 맞습니다"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "parent_grown_up_confirm",
+   "is": "서비스 약관에는 직접 동의하게 됩니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zone_delete_confirm",
+   "is": "이 개인정보 구역을 삭제할까요?"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zone_edit_title",
+   "is": "개인정보 구역 수정"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zone_new_title",
+   "is": "새 개인정보 구역"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zone_unnamed",
+   "is": "개인정보 구역"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zones_empty",
+   "is": "아직 개인정보 구역이 없습니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zones_full",
+   "is": "개인정보 구역은 20개까지 만들 수 있습니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "privacy_zones_title",
+   "is": "개인정보 구역"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "report_failed",
+   "is": "신고를 보내지 못했습니다. 다시 시도하세요."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "report_too_many",
+   "is": "지금은 신고가 너무 많습니다. 나중에 다시 시도하세요."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "settings_plan_usage",
+   "is": "%1$s  %2$d / %3$d"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "settings_plan_usage_unlimited",
+   "is": "%1$s  %2$d"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "settings_privacy",
+   "is": "개인정보"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "settings_terms",
+   "is": "서비스 약관"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "sign_privacy_settings",
+   "is": "개인정보 설정"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "sign_sheet_zone_unnamed",
+   "is": "개인정보 구역 안에 있습니다. 서클에는 그 중심이 보입니다."
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "확인"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "해결"
+  },
+  {
+   "lang": "ko",
+   "from": "review",
+   "name": "suspended_body",
+   "is": "Track 이용이 정지되었습니다. 이의를 제기하려면 abuse@mail.pingolin.com으로 연락하세요."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "alerts_history_offline",
+   "is": "Alerta offline"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "app_lock_backup_pin_message",
+   "is": "É necessário um PIN de 4 dígitos como reserva caso a biometria não esteja disponível (por exemplo, se uma nova impressão digital for cadastrada ou o sensor falhar)."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "app_lock_backup_pin_title",
+   "is": "Definir PIN reserva"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "auth_two_step_ended",
+   "is": "Esse login terminou. Entre novamente."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "background_exemption_body",
+   "is": "Este celular pode interromper apps que funcionam em segundo plano, e então seus círculos podem deixar de receber sua localização. Permitir que o Track funcione em segundo plano pode usar mais bateria, e você pode mudar isso nas Configurações do Track."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "check_in_all_clear",
+   "is": "Tudo bem"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "check_in_choice_arrived",
+   "is": "Cheguei"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "circle_erase_body",
+   "is": "Seu histórico de localização e sua última localização neste círculo serão excluídos. O compartilhamento continua como antes."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "map_members_a11y_separator",
+   "is": "; "
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "member_name_asked_to_update",
+   "is": "%1$s · Recebeu um pedido para atualizar o Pingolin"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "nav_settings",
+   "is": "Configurações"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "notif_check_in_all_clear_title",
+   "is": "Tudo bem"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "notif_circle_notifications",
+   "is": "Notificações ao círculo"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "notification_channel_places",
+   "is": "Alertas de lugar"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "place_needs_a_position",
+   "is": "Busque primeiro o endereço do lugar: o Track ainda não tem sua localização."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "push_needed_body",
+   "is": "O Track só pode compartilhar sua localização depois que um app de notificações estiver conectado. As notificações ao círculo e os alertas de lugar também precisam de um.\n\nO ntfy é gratuito e a escolha habitual. Instale e abra o app, escolha-o nas configurações de push e depois abra o ntfy mais uma vez para que ele possa receber os alertas."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "report_copy_hint",
+   "is": "O Pingolin vai vê-la para analisar sua denúncia."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "report_helpline_default",
+   "is": "Converse com alguém de confiança ou encontre uma linha de ajuda para crianças e adolescentes em %1$s. Se você estiver em perigo imediato, entre em contato com os serviços de emergência locais."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_delete_account_message",
+   "is": "Tem certeza de que deseja excluir sua conta permanentemente? Esta ação não pode ser desfeita.\n\nTodos os seus dados, incluindo seu histórico de localização e suas configurações, serão excluídos permanentemente.\n\n%1$s\n\nEsta é a sua conta Pingolin para todos os apps Pingolin. Excluí-la exclui seus dados tanto no Pingolin Track quanto no Pingolin Note.\n\nExcluir sua conta cancela qualquer assinatura que você pague por meio de nós. Uma assinatura da App Store é diferente: só você pode cancelá-la, nos ajustes da sua conta Apple."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_notif_detail_full",
+   "is": "Nomes e lugares: “Alice chegou a Casa”"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_notif_detail_names",
+   "is": "Só nomes: “Alice chegou a um lugar”"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_notif_locked_note",
+   "is": "As notificações ao círculo não podem ser desativadas e ignoram o horário de silêncio, para que você sempre veja quando alguém do seu círculo pedir atenção."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_notif_locked_toast",
+   "is": "As notificações ao círculo não podem ser desativadas."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_notification_detail",
+   "is": "Detalhes nas notificações"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_plan_place_alerts",
+   "is": "Alertas de lugar"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_plan_usage",
+   "is": "%1$s  %2$d / %3$d"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_plan_usage_unlimited",
+   "is": "%1$s  %2$d"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "settings_send_on_interval",
+   "is": "Enviar em intervalos de tempo"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "Confirmar"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "Resolver"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "support_ticket_back",
+   "is": "Voltar para Configurações"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "tracking_diagnostics_off",
+   "is": "O registro de eventos está desativado. Ative-o para manter um registro de por que o rastreamento começa e para."
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "vermont_kind_member_joined",
+   "is": "Novo membro"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "vermont_kind_place_alert",
+   "is": "Alertas de lugar"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "vermont_kind_sos",
+   "is": "Notificações ao círculo"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "alerts_low_battery",
+   "is": "低电量"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "check_in_all_clear",
+   "is": "一切安好"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "check_in_choice_arrived",
+   "is": "我已到达"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "check_in_kind_scheduled",
+   "is": "在指定时间前"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "circle_erase_body",
+   "is": "这会删除你在此圈子中的位置历史和最后位置。共享会照常继续。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "circle_repo_circle_not_here",
+   "is": "暂时无法移除对方。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "destinations_empty_hint",
+   "is": "共享你要去的地方，让你的圈子知道你大概何时到达。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "invite_history_warning",
+   "is": "对方还能看到这个圈子过去的位置历史记录：免费圈子为两天，高级版圈子最长可达一年。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "invite_join_means",
+   "is": "这个圈子里的每个人都会看到你在哪里。只有你开启后，你的历史记录才会被共享。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "invite_join_means_minor",
+   "is": "你可以选择圈子里谁能看到你的位置。只有你开启后，你的历史记录才会被共享。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "invite_share_past",
+   "is": "同时让对方看到这个圈子过去的位置"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "main_background_location_needed",
+   "is": "需要后台位置信息权限才能持续定位"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "map_start_tracking_cd",
+   "is": "开始持续定位"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "map_tracking_active_cd",
+   "is": "持续定位已开启"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "map_tracking_started",
+   "is": "已开始持续定位"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "my_keys_explainer",
+   "is": "这些是其他成员看到的你的公开值。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "my_keys_row_description",
+   "is": "其他成员看到的你的公开值"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "notif_sos_acknowledged_by",
+   "is": "%1$s已确认你的圈子通知"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "notif_sos_resolved_body",
+   "is": "一位圈子成员已将其圈子通知标记为已解决"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "notif_sos_their_request_resolved",
+   "is": "%1$s的圈子通知已标记为已解决"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "notif_sos_your_request_resolved",
+   "is": "你的圈子通知已标记为已解决"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "pending_deleted_someone",
+   "is": "%1$s未完成：对方的账户已被删除。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "place_alert_notify_when",
+   "is": "有人出现以下情况时通知我："
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "recovery_email_desc",
+   "is": "可用来接收密码重置链接的第二个电子邮件地址。它只能恢复账户访问权限：你的数据仍需要恢复密钥。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "rekey_warning_member_left",
+   "is": "正在处理成员离开。只要有成员的应用在线就会完成。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "report_helpline_us",
+   "is": "和你信任的人谈谈。在美国，可以拨打或发短信至 %1$s，也可以拨打 %2$s 电话 %3$s。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_block_screenshots",
+   "is": "阻止截屏"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_notif_detail_full",
+   "is": "名字和地点：“小明已到家”"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_notif_detail_generic",
+   "is": "通用：“点按即可查看”"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_notif_detail_names",
+   "is": "仅名字：“小明已到达某个地点”"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_notif_locked_note",
+   "is": "圈子通知无法关闭，也不受免打扰时段限制，因此当你的圈子中有人请求关注时，你总能看到。"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_notification_detail",
+   "is": "通知详情"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "settings_screenshots_blocked",
+   "is": "已阻止截屏"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "sign_chip_exact",
+   "is": "确切"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "sos_acknowledge",
+   "is": "确认"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "sos_false_alarm",
+   "is": "标记为误报"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "sos_resolve",
+   "is": "解决"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "store_age_confirm_leave",
+   "is": "此账户需要家长批准。你将离开你的圈子，你创建的圈子将会结束。"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "map_age_hours",
+   "is": "%1$d h"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "map_age_days",
+   "is": "%1$d d"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "map_age_years",
+   "is": "%1$d a"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "map_age_hours",
+   "is": "%1$d h"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "map_age_days",
+   "is": "%1$d d"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "map_age_years",
+   "is": "%1$d a"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "notif_invite_body",
+   "is": "%1$sさんから%2$sへの招待が届いています"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "name": "notif_invite_body_names_only",
+   "is": "%1$sさんからサークルへの招待が届いています"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "map_minutes_ago",
+   "is": "vor %1$d Min."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "map_hours_ago",
+   "is": "vor %1$d Std."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "sos_remaining_hours_minutes",
+   "is": "%1$d Std. %2$d Min."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "sos_remaining_seconds",
+   "is": "%1$d Sek."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "notif_ongoing_last_shared_minutes",
+   "has": "Zuletzt geteilt: vor %d Min."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "notif_ongoing_last_shared_hours",
+   "has": "Zuletzt geteilt: vor %d Std."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "alerts_history_no_location",
+   "is": "%1$s: seit %2$d Std. kein Standort"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "alerts_history_silent_now_active",
+   "is": "%1$s: %2$d Std. ohne Standort, jetzt wieder aktiv"
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "journal_age_minutes",
+   "is": "vor %1$d Min."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "journal_age_hours",
+   "is": "vor %1$d Std. %2$d Min."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "journal_age_days",
+   "is": "vor %1$d T. %2$d Std."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "map_minutes_ago",
+   "is": "hace %1$d min"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "journal_age_minutes",
+   "is": "hace %1$d min"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "map_hours_ago",
+   "is": "hace %1$d h"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "journal_age_hours",
+   "is": "hace %1$d h %2$d min"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "journal_age_days",
+   "is": "hace %1$d d %2$d h"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "notif_ongoing_last_shared_minutes",
+   "has": "Último envío: hace %d min"
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "notif_ongoing_last_shared_hours",
+   "has": "Último envío: hace %d h"
+  },
+  {
+   "lang": "pt",
+   "from": "review",
+   "name": "sign_sheet_limited",
+   "is": "Se o seu celular encerrar o Track, seus círculos verão só sua última localização até você abrir o Track."
+  },
+  {
+   "lang": "es",
+   "from": "review",
+   "name": "settings_us_privacy_notice",
+   "is": "Aviso de privacidad para EE. UU."
+  },
+  {
+   "lang": "de",
+   "from": "review",
+   "name": "map_search_searching_farther",
+   "is": "Suche in größerer Entfernung…"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "map_search_beyond_view_metered",
+   "is": "在地图范围外搜索（使用更多流量）→"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "name": "map_search_farther_metered",
+   "is": "搜索更远的地方（使用更多流量）→"
+  }
+ ],
+ "absent": [
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "e-mail"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "E-mail"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "code PIN"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "Code PIN"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "Authentification à deux facteurs"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "check-in"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "Check-in"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": "week-end"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " ?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " ?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " ?"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " !"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " !"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " ;"
+  },
+  {
+   "lang": "fr",
+   "from": "review",
+   "text": " ;"
+  },
+  {
+   "lang": "ja",
+   "from": "review",
+   "text": "Appleアカウント"
+  },
+  {
+   "lang": "zh",
+   "from": "review",
+   "text": "备用码"
+  }
+ ]
+}

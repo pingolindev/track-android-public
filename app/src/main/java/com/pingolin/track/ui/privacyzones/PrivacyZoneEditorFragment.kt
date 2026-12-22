@@ -84,6 +84,13 @@ class PrivacyZoneEditorFragment : Fragment() {
     private var radiusM: Int = PrivacyZoneRule.DEFAULT_RADIUS_M
     private val zoneId: String? get() = arguments?.getString(ARG_ZONE_ID)
 
+    /**
+     * Whether something says where the zone's center is: the zone itself, the point pressed on the map, this
+     * phone's position, "Use current location", or the person moving the map. Until then Save saves nothing:
+     * with no fix the map rests on its first view, 0, 0, and a zone saved there hides nothing.
+     */
+    private var centerChosen = false
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         MapLibre.getInstance(requireContext())
         _binding = FragmentPrivacyZoneEditorBinding.inflate(inflater, container, false)
@@ -112,6 +119,8 @@ class PrivacyZoneEditorFragment : Fragment() {
         val start = existing?.let { it.lat to it.lng }
             ?: arguments?.takeIf { it.containsKey(ARG_LAT) && it.containsKey(ARG_LNG) }?.let { it.getDouble(ARG_LAT) to it.getDouble(ARG_LNG) }
             ?: viewModel.ownPosition()
+        // A view rebuilt (a rotation) keeps the person's own choice along with the map's camera.
+        centerChosen = start != null || savedInstanceState?.getBoolean(STATE_CENTER_CHOSEN) == true
 
         binding.mapView.onCreate(savedInstanceState)
         binding.mapView.getMapAsync { map ->
@@ -121,11 +130,18 @@ class PrivacyZoneEditorFragment : Fragment() {
             }
             map.addOnCameraMoveListener { drawZone() }
             map.addOnCameraIdleListener { drawZone() }
+            // The person's own move says where the center is; the camera's own (its first view, a fix) doesn't.
+            map.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) centerChosen = true
+            }
             loadStyle(map)
             if (start == null) {
-                // No zone, no pressed point and no fix sent lately: ask for one, and go there when it comes.
+                // No zone, no pressed point and no fix sent lately: ask for one, and go there when it comes,
+                // unless the person has said where by then.
                 viewLifecycleOwner.lifecycleScope.launch {
                     viewModel.currentPosition()?.let { (lat, lng) ->
+                        if (centerChosen) return@let
+                        centerChosen = true
                         map.moveCamera(CameraUpdateFactory.newCameraPosition(
                             CameraPosition.Builder().target(LatLng(lat, lng)).zoom(zoomFor(radiusM)).build(),
                         ))
@@ -137,15 +153,23 @@ class PrivacyZoneEditorFragment : Fragment() {
         binding.btnCurrentLocation.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 val here = viewModel.currentPosition()
-                if (here == null) {
+                val shown = map
+                if (here == null || shown == null) {
                     Toast.makeText(requireContext(), R.string.privacy_zone_location_unavailable, Toast.LENGTH_SHORT).show()
                 } else {
-                    map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(here.first, here.second)))
+                    centerChosen = true
+                    shown.animateCamera(CameraUpdateFactory.newLatLng(LatLng(here.first, here.second)))
                 }
             }
         }
 
         binding.btnSave.setOnClickListener {
+            // Nowhere yet: the editor stays open with what was typed, and says why.
+            if (!centerChosen) {
+                binding.tvFailure.setText(R.string.privacy_zone_needs_a_center)
+                binding.tvFailure.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
             val center = map?.cameraPosition?.target?.wrap() ?: return@setOnClickListener
             binding.tvFailure.visibility = View.GONE
             viewModel.save(zoneId, binding.etName.text?.toString().orEmpty(), center.latitude, center.longitude, radiusM)
@@ -248,6 +272,7 @@ class PrivacyZoneEditorFragment : Fragment() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         _binding?.mapView?.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_CENTER_CHOSEN, centerChosen)
     }
 
     override fun onDestroyView() {
@@ -265,5 +290,6 @@ class PrivacyZoneEditorFragment : Fragment() {
         private const val ZONE_SOURCE = "privacy-zone-source"
         private const val ZONE_FILL = "privacy-zone-fill"
         private const val ZONE_LINE = "privacy-zone-line"
+        private const val STATE_CENTER_CHOSEN = "center_chosen"
     }
 }

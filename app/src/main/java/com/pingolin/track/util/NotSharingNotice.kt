@@ -48,6 +48,8 @@ object NotSharingNotice {
     const val NOTIFICATION_ID = 1005
 
     fun show(context: Context) {
+        // Held for a minor's phone in Vermont, as every notice of the app's own is.
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.OTHER)) return
         try {
             val body = context.getString(R.string.not_sharing_text)
             val open = PendingIntent.getActivity(

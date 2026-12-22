@@ -110,6 +110,35 @@ internal object PushSignals {
      * wake is the watchdog's: it looks again soon, never later than a look already due, and
      * starts tracking once the store opens.
      */
+    /** What a `wake_location` push did here ([wake]). */
+    enum class WakeOutcome { CHECKED_IN, STARTED, LEFT_ALONE }
+
+    /**
+     * Answer a `wake_location` push: the server has heard nothing from this phone for 40 minutes,
+     * then for each hour after, six times at most. A running service checks in now, under the
+     * re-send rule ([StillResend]), and is started again as well, which re-attaches its location
+     * updates. One that isn't running is started again only where location is allowed all the
+     * time; otherwise it is left alone, since it could not run in the background anyway.
+     *
+     * The caller has checked the session (signed in, tracking not paused). Starting can throw
+     * (ForegroundServiceStartNotAllowedException, SecurityException): the caller catches it.
+     */
+    fun wake(context: android.content.Context, transport: String): WakeOutcome {
+        val checkedIn = LocationTrackingService.requestCheckIn("wake push ($transport)")
+        val allowedAllTheTime =
+            LocationPolicy.hasPreciseLocation(context) && LocationPolicy.hasBackgroundLocation(context)
+        if (allowedAllTheTime) {
+            val intent = android.content.Intent(context, LocationTrackingService::class.java)
+                .apply { action = LocationTrackingService.ACTION_START }
+            androidx.core.content.ContextCompat.startForegroundService(context, intent)
+        }
+        return when {
+            checkedIn -> WakeOutcome.CHECKED_IN
+            allowedAllTheTime -> WakeOutcome.STARTED
+            else -> WakeOutcome.LEFT_ALONE
+        }
+    }
+
     fun handOff(context: android.content.Context, action: Action) {
         when (action) {
             Action.FETCH_NOTIFICATIONS -> com.pingolin.track.worker.NotificationTickleWorker.runNow(context)

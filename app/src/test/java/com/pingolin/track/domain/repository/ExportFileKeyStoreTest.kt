@@ -29,6 +29,7 @@ import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.ExportMetadata
 import com.pingolin.track.data.remote.dto.LocationExport
 import com.pingolin.track.data.remote.dto.PlaceExport
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.KeyStorageCallbackImpl
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -96,7 +97,7 @@ class ExportFileKeyStoreTest {
         every { file.importPrivateKey("account-sharing-key") } just Runs
         every { file.storeCircleKey(any(), any(), any(), any(), any(), any(), any(), any()) } just Runs
         every { file.close() } just Runs
-        repo = ExportRepository(exportApi(), live, keyStorage, mockk()).also {
+        repo = ExportRepository(exportApi(), live, keyStorage, mockk(), words = EnglishWords).also {
             it.newFileKeyStore = { fileStoresMade++; file }
         }
     }

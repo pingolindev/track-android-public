@@ -50,6 +50,7 @@ class PrivacyResumedNameTest {
             sessionManager = mockk(relaxed = true),
             circleRepository = dagger.Lazy { mockk(relaxed = true) },
             sosRepository = dagger.Lazy { mockk(relaxed = true) },
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 

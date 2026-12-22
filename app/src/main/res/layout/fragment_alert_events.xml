@@ -58,7 +58,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="No alert history"
+                android:text="@string/alert_history_empty"
                 android:textAppearance="?attr/textAppearanceTitleMedium" />
 
             <TextView
@@ -66,7 +66,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="When alerts are triggered, they will appear here"
+                android:text="@string/alert_history_empty_hint"
                 android:textColor="?android:attr/textColorSecondary" />
 
         </LinearLayout>

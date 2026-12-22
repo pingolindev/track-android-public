@@ -45,6 +45,8 @@ import javax.inject.Singleton
 @Singleton
 class LocationConsentRepository @Inject constructor(
     private val tracksApi: TrackApi,
+    /** The app's language, for the notice in it. */
+    private val words: com.pingolin.track.util.Words,
 ) {
     companion object {
         private const val TAG = "LocationConsentRepo"
@@ -59,7 +61,7 @@ class LocationConsentRepository @Inject constructor(
      * when this call did not.
      */
     suspend fun notice(): LocationConsentNoticeResponse? = try {
-        val response = tracksApi.getLocationConsentNotice()
+        val response = tracksApi.getLocationConsentNotice(words.get(com.pingolin.track.R.string.ui_language).substringBefore('-'))
         response.body()?.takeIf { response.isSuccessful && it.success }?.data
     } catch (e: Exception) {
         Log.w(TAG, "Could not fetch the location notice: ${e.message}")

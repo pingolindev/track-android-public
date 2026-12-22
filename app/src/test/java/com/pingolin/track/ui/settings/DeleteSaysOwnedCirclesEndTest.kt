@@ -53,14 +53,19 @@ class DeleteSaysOwnedCirclesEndTest {
     fun `the delete warning says it before the button, after what the account loses`() {
         val settings = File("src/main/java/com/pingolin/track/ui/settings/SettingsFragment.kt").readText()
         val warning = settings.substringAfter("private fun showDeleteAccountConfirmation(").substringBefore("\n    private fun ")
+        val message = warning.indexOf(
+            ".setMessage(getString(R.string.settings_delete_account_message, getString(R.string.delete_account_owned_circles)))"
+        )
+        assertTrue("in the warning", message > 0)
+        assertTrue("in the message, before the button", message < warning.indexOf(".setPositiveButton(R.string.delete)"))
+
         // And the line before it doesn't say "circles" go: only the ones you
         // own do.
-        val data = warning.indexOf("All your data, including your location history and settings, will be permanently deleted.")
-        assertFalse(warning.contains("All your data including location history, circles, and settings"))
-        val circles = warning.indexOf("\"\\n\\n\" + getString(R.string.delete_account_owned_circles) +")
-        assertTrue("in the warning", circles > 0)
+        val text = context.getString(R.string.settings_delete_account_message, "OWNED CIRCLES")
+        val data = text.indexOf("All your data, including your location history and settings, will be permanently deleted.")
+        assertFalse(text.contains("All your data including location history, circles, and settings"))
+        val circles = text.indexOf("\n\nOWNED CIRCLES\n\n")
+        assertTrue("its own paragraph", circles > 0)
         assertTrue("after what the account loses", data in 0 until circles)
-        assertTrue("in the message, before the button", circles < warning.indexOf(".setPositiveButton(\"Delete\")"))
-        assertTrue(warning.indexOf(".setMessage(") < data)
     }
 }

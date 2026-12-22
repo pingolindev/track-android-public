@@ -257,4 +257,4 @@ data class CircuitStatus(
 /**
  * Exception thrown when circuit breaker is open.
  */
-class CircuitBreakerOpenException(message: String) : IOException(message)
+class CircuitBreakerOpenException(message: String) : IOException(message), ForLogsOnly

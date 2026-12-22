@@ -26,6 +26,7 @@ import com.pingolin.track.data.local.entity.PrivacySettingEntity
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.PrivacySettingsResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.UxEventBus
 import io.mockk.coEvery
@@ -98,13 +99,14 @@ class OnlyTheServersNoRowIsADefaultTest {
             cryptoManager = cryptoManager,
             locationRepository = dagger.Lazy<LocationRepository> { mockk(relaxed = true) },
             uxEventBus = UxEventBus(),
-            currentKeyGate = CurrentKeyGate(db.circleDao(), cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(db.circleDao(), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
             avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
+            words = EnglishWords,
         )
     }
 

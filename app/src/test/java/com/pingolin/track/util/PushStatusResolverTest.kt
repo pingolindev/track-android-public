@@ -18,6 +18,9 @@
 
 package com.pingolin.track.util
 
+import android.content.Context
+import android.content.res.Resources
+import androidx.test.core.app.ApplicationProvider
 import com.pingolin.track.data.remote.dto.PushRegistration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +28,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The Push Notifications status line. Local prefs alone cannot tell these two
@@ -39,7 +45,12 @@ import org.junit.Test
  * each combination, because the failure mode is a status that is merely
  * *plausible* rather than true.
  */
+// The words are string resources: a plain Application reads them without TrackApplication's startup.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class PushStatusResolverTest {
+
+    private val resources: Resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private fun webpush(
         endpoint: String? = "https://ntfy.sh/abc123?up=1",
@@ -76,7 +87,7 @@ class PushStatusResolverTest {
             serverRegistrations = listOf(webpush()),
         )
 
-        assertEquals("Status: UnifiedPush", status.text)
+        assertEquals("Status: UnifiedPush", status.text(resources))
         assertFalse(status.isError)
         assertEquals(SessionManager.PUSH_TYPE_UNIFIED_PUSH, status.restore?.pushType)
         assertEquals("https://ntfy.sh/abc123?up=1", status.restore?.endpoint)
@@ -92,7 +103,7 @@ class PushStatusResolverTest {
             serverRegistrations = listOf(webpush()),
         )
 
-        assertEquals("Status: UnifiedPush", status.text)
+        assertEquals("Status: UnifiedPush", status.text(resources))
         assertEquals(SessionManager.PUSH_TYPE_UNIFIED_PUSH, status.restore?.pushType)
     }
 
@@ -112,7 +123,7 @@ class PushStatusResolverTest {
             serverRegistrations = emptyList(),
         )
 
-        assertEquals("Status: UnifiedPush · not synced to server", status.text)
+        assertEquals("Status: UnifiedPush · not synced to server", status.text(resources))
         assertTrue(status.isError)
         assertNull(status.restore)
         assertTrue(
@@ -229,7 +240,7 @@ class PushStatusResolverTest {
     @Test
     fun `nothing anywhere is not configured`() {
         val status = PushStatusResolver.resolve(null, null, null, emptyList())
-        assertEquals("Status: Not configured", status.text)
+        assertEquals("Status: Not configured", status.text(resources))
         assertFalse(status.isError)
     }
 
@@ -243,7 +254,7 @@ class PushStatusResolverTest {
             serverRegistrations = emptyList(),
         )
 
-        assertEquals("Status: UnifiedPush · registration pending", status.text)
+        assertEquals("Status: UnifiedPush · registration pending", status.text(resources))
         assertFalse(status.isError)
         assertNull(status.restore)
     }
@@ -259,7 +270,7 @@ class PushStatusResolverTest {
             serverRegistrations = listOf(fcm()),
         )
 
-        assertEquals("Status: Google FCM", status.text)
+        assertEquals("Status: Google FCM", status.text(resources))
         assertFalse(status.isError)
         assertNull(status.restore)
     }
@@ -273,7 +284,7 @@ class PushStatusResolverTest {
             serverRegistrations = listOf(fcm(paused = true)),
         )
 
-        assertEquals("Status: Google FCM · paused", status.text)
+        assertEquals("Status: Google FCM · paused", status.text(resources))
     }
 
     // MARK: - No opinion from the server
@@ -288,14 +299,14 @@ class PushStatusResolverTest {
         val healthy = PushStatusResolver.resolve(
             SessionManager.PUSH_TYPE_UNIFIED_PUSH, null, "https://ntfy.sh/abc123?up=1", null
         )
-        assertEquals("Status: UnifiedPush", healthy.text)
+        assertEquals("Status: UnifiedPush", healthy.text(resources))
         assertFalse(healthy.isError)
         assertNull(healthy.restore)
 
         val pending = PushStatusResolver.resolve(
             SessionManager.PUSH_TYPE_UNIFIED_PUSH, null, null, null
         )
-        assertEquals("Status: UnifiedPush · registration pending", pending.text)
+        assertEquals("Status: UnifiedPush · registration pending", pending.text(resources))
         assertFalse(pending.isError)
         assertNull(pending.restore)
     }
@@ -329,7 +340,7 @@ class PushStatusResolverTest {
             serverRegistrations = listOf(fcm()),
         )
 
-        assertEquals("Status: UnifiedPush · not synced to server", status.text)
+        assertEquals("Status: UnifiedPush · not synced to server", status.text(resources))
         assertTrue(status.isError)
     }
 
@@ -339,20 +350,24 @@ class PushStatusResolverTest {
     fun `distributor line prefers either endpoint over offering setup`() {
         assertEquals(
             "No UnifiedPush distributor apps installed. Install ntfy or another distributor.",
-            PushStatusResolver.distributorStatus(0, null, null)
+            PushStatusResolver.distributorStatus(resources, 0, null, null)
         )
         // Distributor installed, local copy lost, server has it.
         assertEquals(
             "Registered (endpoint configured)",
-            PushStatusResolver.distributorStatus(1, null, "https://ntfy.sh/abc123?up=1")
+            PushStatusResolver.distributorStatus(resources, 1, null, "https://ntfy.sh/abc123?up=1")
         )
         assertEquals(
             "Registered (endpoint configured)",
-            PushStatusResolver.distributorStatus(1, "https://ntfy.sh/abc123?up=1", null)
+            PushStatusResolver.distributorStatus(resources, 1, "https://ntfy.sh/abc123?up=1", null)
         )
         assertEquals(
-            "2 distributor(s) available",
-            PushStatusResolver.distributorStatus(2, null, null)
+            "2 distributors available",
+            PushStatusResolver.distributorStatus(resources, 2, null, null)
+        )
+        assertEquals(
+            "1 distributor available",
+            PushStatusResolver.distributorStatus(resources, 1, null, null)
         )
     }
 
@@ -361,7 +376,7 @@ class PushStatusResolverTest {
     fun `no distributor wins even when an endpoint is on file`() {
         assertEquals(
             "No UnifiedPush distributor apps installed. Install ntfy or another distributor.",
-            PushStatusResolver.distributorStatus(0, "https://ntfy.sh/abc123?up=1", "https://ntfy.sh/abc123?up=1")
+            PushStatusResolver.distributorStatus(resources, 0, "https://ntfy.sh/abc123?up=1", "https://ntfy.sh/abc123?up=1")
         )
     }
 }

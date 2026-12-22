@@ -19,6 +19,7 @@
 package com.pingolin.track.domain.repository
 
 import android.location.Location
+import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.LocationDao
@@ -33,6 +34,7 @@ import com.pingolin.track.data.remote.dto.EncryptedLocationResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.LatestLocationsWrapper
 import com.pingolin.track.location.LocationProvider
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -167,12 +169,13 @@ class LocationRepositoryTest {
             circleRepository = circleRepositoryLazy,
             boundaryRepository = boundaryRepositoryLazy,
             placeAlertEvaluator = placeAlertEvaluator,
-            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager),
+            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager, EnglishWords),
             queuedCircleLocationDao = queuedCircleLocationDao,
             approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
             newestOwnFix = newestOwnFix,
             pauseIntervals = pauseIntervals,
             approximateIntervals = approximateIntervals,
+            words = EnglishWords,
         )
     }
 
@@ -188,7 +191,22 @@ class LocationRepositoryTest {
 
         // Then: Should fail with appropriate error
         assertTrue(result.isFailure)
-        assertEquals("No user", result.exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.auth_not_signed_in), result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `a store check's hold sends nothing on the envelope path, a change awaiting a parent included`() = runTest {
+        // SessionManagerTest: the younger-age mark and the change mark both make isStoreHeld.
+        whenever(sessionManager.isStoreHeld()).thenReturn(true)
+
+        val live = locationRepository.sendEnvelopeLocation(listOf("circle-123"), createMockLocation(), 80)
+        val check = locationRepository.sendEnvelopeLivenessRefresh(listOf("circle-123"), createMockLocation(), 80)
+
+        assertTrue(live.isFailure)
+        assertTrue(check.isFailure)
+        verify(cryptoManager, never()).encryptLocationWithSessionKeyBound(any(), any(), any())
+        verify(cryptoManager, never()).encryptLocationBound(any(), any(), any())
+        verify(pendingLocationDao, never()).insert(any())
     }
 
     @Test
@@ -394,13 +412,14 @@ class LocationRepositoryTest {
         circleRepository = circleRepositoryLazy,
         boundaryRepository = boundaryRepositoryLazy,
         placeAlertEvaluator = placeAlertEvaluator,
-        currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager),
+        currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager, EnglishWords),
         queuedCircleLocationDao = queuedCircleLocationDao,
         approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
         newestOwnFix = newestOwnFix,
         pauseIntervals = pauseIntervals,
         approximateIntervals = approximateIntervals,
         privacyZones = zones,
+        words = EnglishWords,
     )
 
     /** The center of a 500 m zone, as the lock hands it over: radius for accuracy, no motion. */
@@ -2386,5 +2405,61 @@ class LocationRepositoryTest {
         doThrow(SecurityException("Could not encrypt value")).whenever(sessionManager).setDeviceRegistered(false)
 
         locationRepository.LocationStreamErrorCallback().onLocationRejected("test-device-id", "Device not found or not owned by user")
+    }
+
+    // ===== circles the server no longer has =====
+
+    @Test
+    fun `a gone circle is forgotten only when the whole list confirms it, at most once a half hour`() = runTest {
+        var now = 10_000_000L
+        locationRepository.elapsedNow = { now }
+        val circleRepo = mock<CircleRepository>()
+        whenever(circleRepositoryLazy.get()).thenReturn(circleRepo)
+        whenever(circleDao.getAll()).thenReturn(listOf(
+            CircleEntity(id = "circle-kept", name = "K", encryptedKey = null, createdAt = 0L, updatedAt = 0L),
+            CircleEntity(id = "circle-gone", name = "G", encryptedKey = null, createdAt = 0L, updatedAt = 0L),
+        ))
+        whenever(circleRepo.refreshCirclesWhole()).thenReturn(setOf("circle-kept"))
+        whenever(circleRepo.isStillAMember("circle-gone")).thenReturn(false)
+
+        locationRepository.pruneGoneCircles()
+        verify(circleRepo, times(1)).deleteLocalCircle("circle-gone")
+        verify(circleRepo, never()).deleteLocalCircle("circle-kept")
+
+        // Again within the half hour: nothing asked.
+        now += 29 * 60_000L
+        locationRepository.pruneGoneCircles()
+        verify(circleRepo, times(1)).refreshCirclesWhole()
+        now += 60_000L
+        locationRepository.pruneGoneCircles()
+        verify(circleRepo, times(2)).refreshCirclesWhole()
+    }
+
+    @Test
+    fun `an answer that is not definite forgets nothing`() = runTest {
+        locationRepository.elapsedNow = { 10_000_000L }
+        val circleRepo = mock<CircleRepository>()
+        whenever(circleRepositoryLazy.get()).thenReturn(circleRepo)
+        whenever(circleDao.getAll()).thenReturn(listOf(
+            CircleEntity(id = "circle-gone", name = "G", encryptedKey = null, createdAt = 0L, updatedAt = 0L),
+        ))
+        // A list with more pages, or a failed refresh: no whole list.
+        whenever(circleRepo.refreshCirclesWhole()).thenReturn(null)
+        locationRepository.pruneGoneCircles()
+        verify(circleRepo, never()).deleteLocalCircle(any())
+        verify(circleRepo, never()).isStillAMember(any())
+    }
+
+    @Test
+    fun `a refused session key asks the list, and a 500 asks nothing`() = runTest {
+        assertTrue(LocationRepository.refusalLooksLikeGoneCircle(404, null))
+        assertTrue(LocationRepository.refusalLooksLikeGoneCircle(403, null))
+        assertTrue(LocationRepository.refusalLooksLikeGoneCircle(null, "Circle not found"))
+        assertTrue(LocationRepository.refusalLooksLikeGoneCircle(null, "User is not a member of this circle"))
+        assertFalse(LocationRepository.refusalLooksLikeGoneCircle(500, "Internal error"))
+        assertFalse(LocationRepository.refusalLooksLikeGoneCircle(null, "Device not found or not owned by user"))
+        assertTrue(LocationRepository.goneCircleCheckDue(5_000L, null))
+        assertFalse(LocationRepository.goneCircleCheckDue(30 * 60_000L - 1, 0L))
+        assertTrue(LocationRepository.goneCircleCheckDue(30 * 60_000L, 0L))
     }
 }

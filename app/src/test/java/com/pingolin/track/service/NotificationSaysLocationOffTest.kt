@@ -44,7 +44,7 @@ class NotificationSaysLocationOffTest {
         val text = service.substring(service.indexOf("private fun buildNotificationText(")).let { it.substring(0, it.indexOf("\n    }\n")) }
         val off = text.indexOf("if (!com.pingolin.track.util.LocationAccess.servicesOn(this)) {")
         assertTrue(off > text.indexOf("notSharingText()?.let { return it }"))
-        assertTrue(off in 0 until text.indexOf("else \"Location sharing active\""))
+        assertTrue(off in 0 until text.indexOf("else getString(R.string.notif_ongoing_sharing_active)"))
         assertTrue(text.contains("return getString(R.string.notification_location_services_off)"))
     }
 

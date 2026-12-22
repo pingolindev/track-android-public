@@ -46,11 +46,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = android.app.Application::class)
 class LockedCircleTest {
 
+    private lateinit var context: android.content.Context
     private lateinit var res: Resources
 
     @Before
     fun setup() {
-        res = ApplicationProvider.getApplicationContext<android.app.Application>().resources
+        context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        res = context.resources
     }
 
     private fun body(cause: Cause, isOwner: Boolean) =
@@ -165,9 +167,9 @@ class LockedCircleTest {
             "0123456789abcdef0123456789abcdef",
         )) {
             assertTrue(stored, LockedCircle.isPlaceholder(stored))
-            assertEquals(stored, LockedCircle.PLACEHOLDER_NAME, CirclesAdapter.sanitizeCircleName(stored))
+            assertEquals(stored, LockedCircle.PLACEHOLDER_NAME, CirclesAdapter.sanitizeCircleName(context, stored))
         }
         assertFalse(LockedCircle.isPlaceholder("Family"))
-        assertEquals("Family", CirclesAdapter.sanitizeCircleName("Family"))
+        assertEquals("Family", CirclesAdapter.sanitizeCircleName(context, "Family"))
     }
 }

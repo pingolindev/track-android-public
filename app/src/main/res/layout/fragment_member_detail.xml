@@ -72,6 +72,15 @@
                 android:visibility="gone"
                 tools:visibility="visible" />
 
+            <!-- For another member only: the sound of alerts about them, on this phone (SoundPicker.bindPersonRow). -->
+            <include
+                android:id="@+id/rowPersonSound"
+                layout="@layout/item_sound_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:visibility="gone" />
+
             <!-- For another member only (ReportDialog): them, and their photo while they have one. -->
             <LinearLayout
                 android:id="@+id/layoutReport"
@@ -139,14 +148,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Copy" />
+                android:text="@string/my_keys_copy" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchVerified"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="Mark verified" />
+                android:text="@string/member_detail_mark_verified" />
 
             <TextView
                 android:id="@+id/tvVerifiedSubtitle"

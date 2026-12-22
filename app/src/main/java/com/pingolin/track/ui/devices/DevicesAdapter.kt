@@ -18,9 +18,11 @@
 
 package com.pingolin.track.ui.devices
 
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.StringRes
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -30,19 +32,34 @@ import com.pingolin.track.data.remote.dto.TrackingDevice
 import com.pingolin.track.databinding.ItemDeviceBinding
 import com.pingolin.track.databinding.ItemDeviceCurrentBinding
 import com.pingolin.track.databinding.ItemDeviceSectionHeaderBinding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * One row per device-list line. Four view types to render the design
  * (filled hero card for "this device", inline section labels with an
  * optional bulk action, the standard per-device card, and the same card
  * without an overflow menu for a device that has no sign-in behind it).
+ *
+ * The rows say what to show; the words are the phone's, found when a row is drawn.
  */
 sealed class DeviceListItem {
-    data class Current(val session: SessionInfo, val subtitle: String) : DeviceListItem()
-    data class SectionHeader(val title: String, val actionLabel: String?) : DeviceListItem()
+    data class Current(val session: SessionInfo, val lastActive: LastActive) : DeviceListItem()
+
+    /**
+     * A section's label: "Active", or "Older (N)" over its [count] rows. Older offers "Sign out all"
+     * when one of its rows has a sign-in to end ([signOutAll]).
+     */
+    data class SectionHeader(val older: Boolean, val count: Int, val signOutAll: Boolean = false) : DeviceListItem() {
+        fun title(context: Context): String =
+            if (older) context.getString(R.string.devices_section_older, count)
+            else context.getString(R.string.devices_section_active)
+    }
+
     data class Other(
         val session: SessionInfo,
-        val subtitle: String,
+        val lastActive: LastActive,
         val dimmed: Boolean = false,
     ) : DeviceListItem()
 
@@ -62,16 +79,54 @@ sealed class DeviceListItem {
      */
     data class Unlinked(
         val device: TrackingDevice,
-        val name: String,
-        val subtitle: String,
+        @StringRes val name: Int,
+        val lastActive: LastActive,
         val dimmed: Boolean = false,
-    ) : DeviceListItem()
+    ) : DeviceListItem() {
+        /** When it was last active, and why the row has no menu. */
+        fun subtitle(context: Context): String =
+            context.getString(R.string.devices_unlinked_subtitle, lastActive.text(context))
+    }
+}
+
+/**
+ * When a device was last active, judged when the list loads: "Active now", "5 minutes ago",
+ * "3 days ago", or the date for a month or more.
+ */
+sealed class LastActive {
+    object Unknown : LastActive()
+    object Now : LastActive()
+    data class MinutesAgo(val minutes: Int) : LastActive()
+    data class HoursAgo(val hours: Int) : LastActive()
+    object Yesterday : LastActive()
+    data class DaysAgo(val days: Int) : LastActive()
+    data class WeeksAgo(val weeks: Int) : LastActive()
+    data class On(val ms: Long) : LastActive()
+
+    fun text(context: Context): String {
+        val res = context.resources
+        return when (this) {
+            Unknown -> context.getString(R.string.devices_last_active_unknown)
+            Now -> context.getString(R.string.devices_active_now)
+            is MinutesAgo -> res.getQuantityString(R.plurals.devices_minutes_ago, minutes, minutes)
+            is HoursAgo -> res.getQuantityString(R.plurals.devices_hours_ago, hours, hours)
+            Yesterday -> context.getString(R.string.devices_yesterday)
+            is DaysAgo -> res.getQuantityString(R.plurals.devices_days_ago, days, days)
+            is WeeksAgo -> res.getQuantityString(R.plurals.devices_weeks_ago, weeks, weeks)
+            is On -> {
+                val locale = Locale.getDefault()
+                SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdyyyy"), locale)
+                    .format(Date(ms))
+            }
+        }
+    }
 }
 
 class DevicesAdapter(
     private val onRenameCurrent: (SessionInfo) -> Unit,
     private val onRowMenu: (SessionInfo, View) -> Unit,
-    private val onSectionAction: (String) -> Unit,
+    /** The Older section's "Sign out all", the only action a section has. */
+    private val onSignOutAll: () -> Unit,
 ) : ListAdapter<DeviceListItem, RecyclerView.ViewHolder>(Diff()) {
 
     companion object {
@@ -112,8 +167,9 @@ class DevicesAdapter(
     inner class CurrentVH(private val binding: ItemDeviceCurrentBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(item: DeviceListItem.Current) {
-            binding.tvName.text = displayName(item.session)
-            binding.tvSubtitle.text = item.subtitle
+            val context = binding.root.context
+            binding.tvName.text = displayName(context, item.session)
+            binding.tvSubtitle.text = item.lastActive.text(context)
             binding.ivIcon.setImageResource(iconFor(item.session))
             binding.btnRename.setOnClickListener { onRenameCurrent(item.session) }
         }
@@ -122,11 +178,11 @@ class DevicesAdapter(
     inner class HeaderVH(private val binding: ItemDeviceSectionHeaderBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(item: DeviceListItem.SectionHeader) {
-            binding.tvSectionTitle.text = item.title
-            if (item.actionLabel != null) {
+            binding.tvSectionTitle.text = item.title(binding.root.context)
+            if (item.signOutAll) {
                 binding.btnSectionAction.visibility = View.VISIBLE
-                binding.btnSectionAction.text = item.actionLabel
-                binding.btnSectionAction.setOnClickListener { onSectionAction(item.title) }
+                binding.btnSectionAction.setText(R.string.devices_sign_out_all)
+                binding.btnSectionAction.setOnClickListener { onSignOutAll() }
             } else {
                 binding.btnSectionAction.visibility = View.GONE
                 binding.btnSectionAction.setOnClickListener(null)
@@ -137,8 +193,9 @@ class DevicesAdapter(
     inner class OtherVH(private val binding: ItemDeviceBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(item: DeviceListItem.Other) {
-            binding.tvName.text = displayName(item.session)
-            binding.tvSubtitle.text = item.subtitle
+            val context = binding.root.context
+            binding.tvName.text = displayName(context, item.session)
+            binding.tvSubtitle.text = item.lastActive.text(context)
             binding.ivIcon.setImageResource(iconFor(item.session))
             binding.card.alpha = if (item.dimmed) 0.6f else 1.0f
             // Explicit, even though RecyclerView pools by view type and so never
@@ -155,8 +212,8 @@ class DevicesAdapter(
     inner class UnlinkedVH(private val binding: ItemDeviceBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(item: DeviceListItem.Unlinked) {
-            binding.tvName.text = item.name
-            binding.tvSubtitle.text = item.subtitle
+            binding.tvName.setText(item.name)
+            binding.tvSubtitle.text = item.subtitle(binding.root.context)
             binding.ivIcon.setImageResource(iconForPlatform(item.device.platform))
             binding.card.alpha = if (item.dimmed) 0.6f else 1.0f
             // No session behind this row, so neither of the two actions the menu
@@ -170,14 +227,14 @@ class DevicesAdapter(
         }
     }
 
-    private fun displayName(session: SessionInfo): String {
+    private fun displayName(context: Context, session: SessionInfo): String {
         val raw = session.deviceName?.trim().orEmpty()
         if (raw.isNotEmpty()) return raw
         // Server-side row with no user-agent parse (typically an
         // older session or a service-account login). Fall back to a
         // friendly placeholder rather than a literal "null" /
         // "Unknown Device".
-        return "Unnamed device"
+        return context.getString(R.string.devices_unnamed)
     }
 
     /**
@@ -217,7 +274,7 @@ class DevicesAdapter(
             a is DeviceListItem.Current && b is DeviceListItem.Current -> a.session.id == b.session.id
             a is DeviceListItem.Other && b is DeviceListItem.Other -> a.session.id == b.session.id
             a is DeviceListItem.Unlinked && b is DeviceListItem.Unlinked -> a.device.id == b.device.id
-            a is DeviceListItem.SectionHeader && b is DeviceListItem.SectionHeader -> a.title == b.title
+            a is DeviceListItem.SectionHeader && b is DeviceListItem.SectionHeader -> a.older == b.older
             else -> false
         }
 

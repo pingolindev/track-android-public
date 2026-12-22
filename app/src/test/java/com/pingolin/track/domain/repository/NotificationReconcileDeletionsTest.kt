@@ -69,7 +69,7 @@ class NotificationReconcileDeletionsTest {
         coEvery { notificationDao.deleteServerRowsNotIn(any()) } returns 0
         coEvery { notificationDao.deleteServerRowsNotInSince(any(), any()) } returns 0
         coEvery { notificationDao.deleteAllServerRows() } returns 0
-        repo = NotificationRepository(tracksApi, notificationDao, placeDao, destinationRepository, io.mockk.mockk(), io.mockk.mockk())
+        repo = NotificationRepository(tracksApi, notificationDao, placeDao, destinationRepository, io.mockk.mockk(), io.mockk.mockk(), com.pingolin.track.testutil.EnglishWords)
     }
 
     /** A partial page IS the complete list, so an unbounded delete is correct. */

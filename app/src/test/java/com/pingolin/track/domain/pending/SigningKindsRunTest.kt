@@ -24,6 +24,7 @@ import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.InviteRenewalQuestion
 import com.pingolin.track.domain.repository.InviteeChangedException
 import com.pingolin.track.domain.repository.MembershipStatements
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -48,6 +49,7 @@ class SigningKindsRunTest {
     private val executors = PendingExecutors(
         mockk(), mockk(), mockk(), mockk(), mockk(), { circles }, mockk(), mockk(), sessionManager,
         { mockk<com.pingolin.track.domain.repository.AuthRepository> { every { signingKeyMissing() } answers { keyMissing } } },
+        EnglishWords,
     )
 
     private fun change(kind: PendingKind, inputs: PendingInputs) = PendingChangeEntity(
@@ -149,7 +151,7 @@ class SigningKindsRunTest {
 
         // The address names another account by then: never invited in its place.
         coEvery { circles.confirmInviteeAndInvite(any(), any(), any()) } returns
-            Result.failure(com.pingolin.track.domain.repository.InviteeNotAsConfirmedException("dan@x.test"))
+            Result.failure(com.pingolin.track.domain.repository.InviteeNotAsConfirmedException("Their details keep changing, so dan@x.test wasn't invited."))
         assertEquals(PendingOutcome.Dropped("Their details keep changing, so dan@x.test wasn't invited."), run(PendingKind.INVITE, confirmed))
     }
 
@@ -345,7 +347,7 @@ class SigningKindsRunTest {
         coEvery { circles.lateJoinerNow("c-1", "sam") } returns CircleRepository.LetInNow.LET_IN
 
         assertEquals(
-            PendingOutcome.Done(PendingLines.alreadyLetIn("Sam")),
+            PendingOutcome.Done(PendingLines.alreadyLetIn(EnglishWords, "Sam")),
             run(PendingKind.LET_IN, letIn.copy(questionKind = com.pingolin.track.domain.repository.KeyAccessRequest.Reason.LATE_JOINER.name)),
         )
         coVerify(exactly = 0) { circles.letInNow(any(), any()) }
@@ -411,7 +413,7 @@ class SigningKindsRunTest {
         )
         removed = false
         assertEquals(
-            PendingOutcome.Dropped(PendingLines.memberLeft(PendingInputs.subject(renewal), "dan@x.test", "Family")),
+            PendingOutcome.Dropped(PendingLines.memberLeft(EnglishWords, PendingInputs.subject(EnglishWords, renewal), "dan@x.test", "Family")),
             run(PendingKind.RENEW_INVITATION, renewal.copy(tapVersion = 3)),
         )
 
@@ -457,6 +459,6 @@ class SigningKindsRunTest {
         )
         coEvery { circles.renewInvitation(question, any(), any()) } returns
             Result.failure(InviteeChangedException("c-1", "dan@x.test", "eve", "s2", "g2", "5"))
-        assertEquals(PendingOutcome.Dropped(PendingLines.RENEWAL_DETAILS_KEEP_CHANGING), run(PendingKind.RENEW_INVITATION, renewal))
+        assertEquals(PendingOutcome.Dropped(PendingLines.renewalDetailsKeepChanging(EnglishWords)), run(PendingKind.RENEW_INVITATION, renewal))
     }
 }

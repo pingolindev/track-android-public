@@ -21,6 +21,7 @@ package com.pingolin.track.domain.repository
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.SosAlertDao
 import com.pingolin.track.data.local.entity.CircleEntity
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.every
@@ -45,7 +46,7 @@ class CurrentKeyGateTest {
     private val cryptoManager = mockk<CryptoManager>()
     private val sosAlertDao = mockk<SosAlertDao>()
     private val sessionManager = mockk<SessionManager>().also { every { it.getUserId() } returns "me" }
-    private val gate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager)
+    private val gate = CurrentKeyGate(circleDao, cryptoManager, sosAlertDao, sessionManager, EnglishWords)
 
     private fun circle(id: String, keyVersion: Int) = CircleEntity(
         id = id, name = "Family", encryptedKey = null, createdAt = 0, updatedAt = 0, keyVersion = keyVersion,

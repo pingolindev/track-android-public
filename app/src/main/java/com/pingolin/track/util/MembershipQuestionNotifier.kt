@@ -89,10 +89,14 @@ class AndroidMembershipQuestionNotifier(
     }
 
     override fun waitingToJoin(circleId: String, circleName: String, userId: String, name: String) {
+        // A name this phone doesn't know is never a blank at the start of the sentence.
+        val unnamed = name.isBlank()
         post(
             JOIN, circleId, userId,
-            detailed = context.getString(R.string.membership_question_join, name, circleName),
-            namesOnly = context.getString(R.string.membership_question_join_names_only, name),
+            detailed = if (unnamed) context.getString(R.string.membership_question_join_unnamed, circleName)
+            else context.getString(R.string.membership_question_join, name, circleName),
+            namesOnly = if (unnamed) context.getString(R.string.membership_question_join_names_only_unnamed)
+            else context.getString(R.string.membership_question_join_names_only, name),
         )
     }
 
@@ -111,6 +115,8 @@ class AndroidMembershipQuestionNotifier(
 
     private fun post(kind: String, circleId: String, userId: String, detailed: String, namesOnly: String) {
         if (MembershipQuestionNotifier.circlesScreenShowing) return
+        // Held for a minor's phone in Vermont, as every notice of the app's own is.
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.OTHER)) return
         val key = "$kind|${AccountIds.storeKey(circleId)}|${AccountIds.storeKey(userId)}"
         val at = now()
         val last = runCatching { posted.getLong(key, 0L) }.getOrDefault(0L)

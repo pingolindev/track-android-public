@@ -16,7 +16,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="Circles"
+            app:title="@string/nav_circles"
             app:menu="@menu/menu_circles" />
 
         <FrameLayout
@@ -61,7 +61,7 @@
                                 android:layout_width="24dp"
                                 android:layout_height="24dp"
                                 android:src="@drawable/ic_notifications"
-                                android:contentDescription="Invites"
+                                android:contentDescription="@string/circles_invites_cd"
                                 app:tint="@color/on_primary_container" />
 
                             <TextView
@@ -78,7 +78,7 @@
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:src="@drawable/ic_chevron_right"
-                                android:contentDescription="View invites"
+                                android:contentDescription="@string/circles_view_invites_cd"
                                 app:tint="@color/on_primary_container" />
 
                         </LinearLayout>
@@ -119,7 +119,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="No circles yet"
+                    android:text="@string/circles_empty"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -128,7 +128,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:gravity="center"
-                    android:text="Create a circle to share your location with family and friends"
+                    android:text="@string/circles_empty_hint"
                     android:textColor="?android:attr/textColorSecondary" />
 
                 <TextView
@@ -136,7 +136,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:gravity="start"
-                    android:text="1. Create a circle for your group\n2. Invite family or friends\n3. Share your locations"
+                    android:text="@string/circles_empty_steps"
                     android:textColor="?android:attr/textColorSecondary"
                     android:textSize="14sp"
                     android:lineSpacingExtra="4dp" />
@@ -163,6 +163,6 @@
         android:layout_marginTop="16dp"
         android:layout_marginBottom="24dp"
         android:src="@drawable/ic_add"
-        android:contentDescription="Create Circle" />
+        android:contentDescription="@string/circles_create" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

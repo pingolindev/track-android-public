@@ -291,7 +291,8 @@ private fun Fragment.showPlaceAlertEditorWith(
                 membersEmitted = true
                 dialogBinding.layoutMemberCheckboxes.removeAllViews()
                 memberCheckboxMap.clear()
-                for (member in members) {
+                // Never a minor who hasn't shared their location with this account: no alert can be about them.
+                for (member in com.pingolin.track.ui.circles.MemberSharing.alertTargets(members)) {
                     val cb = CheckBox(requireContext()).apply {
                         text = member.displayName
                         tag = member.userId
@@ -543,6 +544,12 @@ private fun Fragment.showPlaceAlertEditorWith(
             val result = deferred.await()
             if (result.isSuccess) {
                 dialog.dismiss()
+                // A new place alert's notifications, for a minor whose phone is in Vermont.
+                if (!isEditing) {
+                    com.pingolin.track.ui.vermont.AlertsNeedNotifications.offer(
+                        this@showPlaceAlertEditorWith, com.pingolin.track.domain.vermont.MinorPushKinds.PLACE_ALERT,
+                    )
+                }
             } else {
                 dialogBinding.tvAlertError.text =
                     result.exceptionOrNull()?.plainTextOrNull() ?: getString(R.string.place_alert_save_failed)

@@ -322,7 +322,7 @@ class PlacesFragment : Fragment() {
                         limit = 6,
                         onProgress = { scope ->
                             if (scope != null) {
-                                dialogBinding.tvSearchLoading.text = getString(R.string.places_search_loading, scope.label())
+                                dialogBinding.tvSearchLoading.text = requireContext().searchScopeLine(scope, R.string.places_search_loading, R.string.places_search_loading_this_area)
                                 dialogBinding.tvSearchLoading.visibility = View.VISIBLE
                             } else {
                                 dialogBinding.tvSearchLoading.visibility = View.GONE
@@ -332,7 +332,7 @@ class PlacesFragment : Fragment() {
                     dialogBinding.tvSearchLoading.visibility = View.GONE
 
                     if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
-                        val scopeLabel = result.scopedTo?.let { scope -> getString(R.string.places_search_in, scope.label()) }
+                        val scopeLabel = result.scopedTo?.let { scope -> requireContext().searchScopeLine(scope, R.string.places_search_in, R.string.places_search_in_this_area) }
                         searchAdapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
                         dialogBinding.rvSearchResults.visibility = View.VISIBLE
                         dialogBinding.tvSearchEmpty.visibility = View.GONE
@@ -340,7 +340,7 @@ class PlacesFragment : Fragment() {
                         searchAdapter.clear()
                         dialogBinding.rvSearchResults.visibility = View.GONE
                         dialogBinding.tvSearchEmpty.text = result.scopedTo?.let { scope ->
-                            getString(R.string.places_search_no_match_in, scope.label())
+                            requireContext().searchScopeLine(scope, R.string.places_search_no_match_in, R.string.places_search_no_match_in_this_area)
                         } ?: getString(R.string.places_search_no_match)
                         dialogBinding.tvSearchEmpty.visibility = View.VISIBLE
                     }

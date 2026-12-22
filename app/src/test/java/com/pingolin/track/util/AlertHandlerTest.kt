@@ -22,6 +22,7 @@ import android.app.NotificationManager
 import android.content.Context
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.LocationRepository
+import com.pingolin.track.testutil.BACKGROUND_WAIT_MS
 import io.mockk.*
 import io.mockk.impl.annotations.MockK
 import org.junit.After
@@ -99,6 +100,7 @@ class AlertHandlerTest {
         locationProvider,
         dagger.Lazy { placeAlertEvaluator },
         dagger.Lazy { sosRepository },
+        com.pingolin.track.testutil.EnglishWords,
     ).also { handler ->
         // No WorkManager in a JVM test: member_joined's work runs in place.
         handler.enqueueMemberJoined = { circleId, delivery, rotation, send ->
@@ -388,7 +390,7 @@ class AlertHandlerTest {
             mapOf("circle_id" to fam, "needs_delivery" to "true", "needs_key_rotation" to "true"),
         )
 
-        coVerify(timeout = 5_000) { circleRepository.deliverOwedAccess(fam) }
+        coVerify(timeout = BACKGROUND_WAIT_MS) { circleRepository.deliverOwedAccess(fam) }
         coVerify(exactly = 0) { circleRepository.autoRotateIfNeeded(any()) }
     }
 
@@ -450,7 +452,7 @@ class AlertHandlerTest {
         every { sessionManager.getNotificationDetailLevel() } returns SessionManager.NOTIF_DETAIL_NAMES
         assertEquals(named.second, alertHandler.resolveDisplayMessage(named.first, named.second))
         every { sessionManager.getNotificationDetailLevel() } returns SessionManager.NOTIF_DETAIL_GENERIC
-        assertEquals(AlertHandler.GENERIC_MESSAGE, alertHandler.resolveDisplayMessage(named.first, named.second))
+        assertEquals("Tap to view", alertHandler.resolveDisplayMessage(named.first, named.second))
     }
 
     @Test
@@ -501,7 +503,7 @@ class AlertHandlerTest {
 
         alertHandler.handleAlert("member_joined", mapOf("circle_id" to fam, "needs_key_rotation" to "true"))
 
-        coVerify(timeout = 5_000) { circleRepository.autoRotateIfNeeded(fam) }
+        coVerify(timeout = BACKGROUND_WAIT_MS) { circleRepository.autoRotateIfNeeded(fam) }
         coVerify(exactly = 0) { circleRepository.deliverOwedAccess(any()) }
     }
 
@@ -567,7 +569,7 @@ class AlertHandlerTest {
         alertHandler = newAlertHandler()
 
         assertEquals(
-            AlertHandler.GENERIC_MESSAGE,
+            "Tap to view",
             alertHandler.resolveDisplayMessage("Alice arrived at Home", "Alice arrived at a place")
         )
     }
@@ -699,10 +701,10 @@ class AlertHandlerTest {
         val src = java.io.File("src/main/java/com/pingolin/track/util/AlertHandler.kt").readText()
         fun body(signature: String) = src.substring(src.indexOf(signature)).substringBefore("\n    }\n")
         val acknowledged = body("private fun handleSosAcknowledged(")
-        assertTrue(acknowledged.contains("title = \"Acknowledged\","))
+        assertTrue(acknowledged.contains("title = words.get(R.string.notif_sos_acknowledged_title),"))
         assertTrue(acknowledged.contains("message = sosAcknowledgedCopy(data),"))
         val resolved = body("private fun handleSosResolved(")
-        assertTrue(resolved.contains("title = \"Resolved\","))
+        assertTrue(resolved.contains("title = words.get(R.string.notif_sos_resolved_title),"))
         assertTrue(resolved.contains("message = sosResolvedCopy(data),"))
         // The message goes through the detail level (titles stay as passed).
         assertTrue(body("private fun showNotification(").contains("val displayMessage = resolveDisplayMessage(message, namesOnlyMessage ?: message)"))

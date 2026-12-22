@@ -30,6 +30,7 @@ import com.pingolin.track.data.remote.dto.PutAvatarRequest
 import com.pingolin.track.data.remote.dto.PutAvatarShareRequest
 import com.pingolin.track.domain.repository.AvatarRepository.OwnPicture
 import com.pingolin.track.domain.repository.AvatarRepository.RosterPicture
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPrefs
 import com.pingolin.track.util.HiddenPhotoStore
 import com.pingolin.track.util.SessionManager
@@ -275,7 +276,7 @@ class AvatarRepositoryTest {
         coEvery { getAll() } answers { circles.values.toList() }
         coEvery { getById(any()) } answers { circles[firstArg()] }
     }
-    private val gate = CurrentKeyGate(circleDao, crypto, mockk(relaxed = true), session)
+    private val gate = CurrentKeyGate(circleDao, crypto, mockk(relaxed = true), session, EnglishWords)
     private val locations: LocationRepository = mockk { coEvery { ensurePersonalKeyExists() } answers { personalKey } }
 
     /** What the pictures' bytes decode to, one bitmap per picture; what doesn't decode isn't in it. */

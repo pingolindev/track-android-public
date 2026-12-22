@@ -50,6 +50,11 @@ data class PendingRaise(
      * those words.
      */
     val storeRefused: Boolean = false,
+    /**
+     * A minor's raise: the members its screen named before the button, sent with it as
+     * `shown_to` whenever it goes. Null for anyone else's.
+     */
+    val shownTo: List<String>? = null,
 ) {
     enum class State {
         /** A try is going out. A process that ends now may have reached the server with it. */
@@ -134,27 +139,40 @@ class SecurePrefsPendingRaises(
         private const val STORE = "pending requests for help"
         internal const val FILE_NAME = "pending_sos_raises"
 
-        /** Waiting on the store gets a sixth field; every other line keeps the five
-         * fields.
-         */
+        /** Waiting on the store adds a field; every other line keeps the five fields. */
         private const val STORE_REFUSED = "store"
+
+        /** A minor's raise adds the members it named: "to=" and their ids, comma-separated. */
+        private const val SHOWN_TO = "to="
 
         internal fun encode(raise: PendingRaise): String =
             listOfNotNull(
                 raise.circleId, raise.pressAt, raise.raisedAt, raise.state.name, raise.told,
                 STORE_REFUSED.takeIf { raise.storeRefused },
+                raise.shownTo?.let { SHOWN_TO + it.joinToString(",") },
             ).joinToString("\t")
 
         internal fun decode(line: String): PendingRaise? {
             val parts = line.split('\t')
-            if (parts.size != 5 && !(parts.size == 6 && parts[5] == STORE_REFUSED)) return null
+            if (parts.size < 5) return null
+            var storeRefused = false
+            var shownTo: List<String>? = null
+            for (extra in parts.drop(5)) {
+                when {
+                    extra == STORE_REFUSED && !storeRefused && shownTo == null -> storeRefused = true
+                    extra.startsWith(SHOWN_TO) && shownTo == null ->
+                        shownTo = extra.removePrefix(SHOWN_TO).split(',').filter { it.isNotEmpty() }
+                    else -> return null
+                }
+            }
             return PendingRaise(
                 circleId = parts[0].takeIf { it.isNotEmpty() } ?: return null,
                 pressAt = parts[1].toLongOrNull() ?: return null,
                 raisedAt = parts[2].toLongOrNull() ?: return null,
                 state = runCatching { PendingRaise.State.valueOf(parts[3]) }.getOrNull() ?: return null,
                 told = parts[4].toBooleanStrictOrNull() ?: return null,
-                storeRefused = parts.size == 6,
+                storeRefused = storeRefused,
+                shownTo = shownTo,
             )
         }
 

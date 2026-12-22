@@ -64,6 +64,9 @@ class AuthActivity : AppCompatActivity() {
     @javax.inject.Inject
     lateinit var sessionManager: SessionManager
 
+    /** The store's age range at the first launch after install (T1), asked here when that is signed out. */
+    @javax.inject.Inject
+    lateinit var storeAgeCheck: com.pingolin.track.domain.storeage.StoreAgeCheck
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,6 +108,14 @@ class AuthActivity : AppCompatActivity() {
         // Back on screen (typically from the mail app): check the verification
         // status at once rather than on the next poll tick.
         viewModel.onVerificationScreenStarted()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Signed out, only the first launch asks (T1); its answer waits in memory for a sign-in that follows.
+        if (::storeAgeCheck.isInitialized && !viewModel.isLoggedIn()) {
+            lifecycleScope.launch { storeAgeCheck.runDue(this@AuthActivity) }
+        }
     }
 
     override fun onStop() {

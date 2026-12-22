@@ -41,6 +41,7 @@ import com.pingolin.track.domain.pending.PendingOutcome
 import com.pingolin.track.domain.sos.SosDispatcher
 import com.pingolin.track.domain.sos.SosRaiseOutside
 import com.pingolin.track.service.PushSignals
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.ui.main.MainActivity
 import com.pingolin.track.worker.AlertsCheckWorker
 import com.pingolin.track.worker.IdentitiesCheckWorker
@@ -173,7 +174,7 @@ class StoreRefusalKeepsWorkTest {
             .setWorkerFactory(workers(session, mapOf(SosRaiseOutside::class.java to outside))).build() as androidx.work.CoroutineWorker
         assertEquals(ListenableWorker.Result.retry(), runBlocking { built.doWork() })
         val notice = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.single()
-        assertEquals(TrackApplication.SOS_CHANNEL_ID, notice.channelId)
+        assertEquals(TrackApplication.ALERTS_CHANNEL_ID, notice.channelId)
         assertEquals("Not sent yet", notice.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(
             "Your circle will be notified as soon as Track can send it. If you need them now, call or text them.",
@@ -204,18 +205,18 @@ class StoreRefusalKeepsWorkTest {
         // A plain IOException may have reached the server.
         assertEquals(SosDispatcher.NotSent.Why.UNSURE, SosDispatcher.whyNotSent(java.io.IOException("reset")))
 
-        val subject = PendingInputs.subject(PendingInputs.CheckIn("Family", "t", null, null, null, null, 0))
-        assertEquals(PendingOutcome.Transient(maybeSent = false), PendingChangeRunner.classify(atTheStore, subject, "Family"))
+        val subject = PendingInputs.subject(EnglishWords, PendingInputs.CheckIn("Family", "t", null, null, null, null, 0))
+        assertEquals(PendingOutcome.Transient(maybeSent = false), PendingChangeRunner.classify(EnglishWords, atTheStore, subject, "Family"))
         // The store itself refusing, or the database: waits too, never dropped, and as one that
         // may have gone, for it may have failed after the request left (PlaceWaitingTest).
-        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(refused, subject, "Family"))
-        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(DatabaseKeyRefusedException(refused), subject, "Family"))
+        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(EnglishWords, refused, subject, "Family"))
+        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(EnglishWords, DatabaseKeyRefusedException(refused), subject, "Family"))
         assertEquals(
             PendingOutcome.Transient(maybeSent = true),
-            PendingChangeRunner.classify(android.database.sqlite.SQLiteFullException("database or disk is full"), subject, "Family"),
+            PendingChangeRunner.classify(EnglishWords, android.database.sqlite.SQLiteFullException("database or disk is full"), subject, "Family"),
         )
         // A bug is still dropped.
-        assertTrue(PendingChangeRunner.classify(IllegalStateException("a bug"), subject, "Family") is PendingOutcome.Dropped)
+        assertTrue(PendingChangeRunner.classify(EnglishWords, IllegalStateException("a bug"), subject, "Family") is PendingOutcome.Dropped)
         // The interceptor throws it.
         assertTrue(File("src/main/java/com/pingolin/track/di/AppModule.kt").readText()
             .contains("throw com.pingolin.track.util.StoreRefusedIOException(e)"))

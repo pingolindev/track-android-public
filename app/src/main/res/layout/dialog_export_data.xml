@@ -19,7 +19,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Select data to export"
+            android:text="@string/export_select_data"
             android:textSize="14sp"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Devices"
+            android:text="@string/devices_title"
             android:checked="true" />
 
         <CheckBox
@@ -36,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Circles"
+            android:text="@string/nav_circles"
             android:checked="true" />
 
         <CheckBox
@@ -44,7 +44,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Places"
+            android:text="@string/nav_places"
             android:checked="true" />
 
         <CheckBox
@@ -52,7 +52,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Check-ins"
+            android:text="@string/export_check_ins"
             android:checked="true" />
 
         <CheckBox
@@ -60,7 +60,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Location History"
+            android:text="@string/export_location_history"
             android:checked="true" />
 
         <View
@@ -72,7 +72,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Date Range"
+            android:text="@string/export_date_range"
             android:textSize="14sp"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -88,14 +88,14 @@
                 android:id="@+id/chip7Days"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="7 days"
+                android:text="@string/export_range_7_days"
                 style="@style/Widget.Material3.Chip.Filter" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip30Days"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="30 days"
+                android:text="@string/export_range_30_days"
                 android:checked="true"
                 style="@style/Widget.Material3.Chip.Filter" />
 
@@ -103,21 +103,21 @@
                 android:id="@+id/chip90Days"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="90 days"
+                android:text="@string/export_range_90_days"
                 style="@style/Widget.Material3.Chip.Filter" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip6Months"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="6 months"
+                android:text="@string/export_range_6_months"
                 style="@style/Widget.Material3.Chip.Filter" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip1Year"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1 year"
+                android:text="@string/export_range_1_year"
                 style="@style/Widget.Material3.Chip.Filter" />
 
         </com.google.android.material.chip.ChipGroup>

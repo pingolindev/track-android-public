@@ -61,6 +61,8 @@ class PendingExecutors @Inject constructor(
     private val placeAlertDao: PlaceAlertDao,
     private val sessionManager: SessionManager,
     private val auth: dagger.Lazy<com.pingolin.track.domain.repository.AuthRepository>,
+    /** The lines' words, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) {
     /** The signing key is missing on this phone: a change that signs waits for the password. */
     fun signingKeyMissing(): Boolean = runCatching { auth.get().signingKeyMissing() }.getOrDefault(false)
@@ -92,7 +94,7 @@ class PendingExecutors @Inject constructor(
         onSuccess = { PendingOutcome.Done() },
         onFailure = {
             if (it is RemovedSinceDecided) memberLeft(inputs, member)
-            else PendingChangeRunner.classify(it, PendingInputs.subject(inputs), inputs.circleName)
+            else PendingChangeRunner.classify(words, it, PendingInputs.subject(words, inputs), inputs.circleName)
         },
     )
 
@@ -110,10 +112,12 @@ class PendingExecutors @Inject constructor(
     }
 
     private fun memberLeft(inputs: PendingInputs, name: String?) = PendingOutcome.Dropped(
-        PendingLines.memberLeft(PendingInputs.subject(inputs), name ?: "they", inputs.circleName)
+        PendingLines.memberLeft(words, PendingInputs.subject(words, inputs), name, inputs.circleName)
     )
 
-    private fun deleted(inputs: PendingInputs) = PendingOutcome.Dropped(PendingLines.deleted(PendingInputs.subject(inputs)))
+    private fun deleted(inputs: PendingInputs) = PendingOutcome.Dropped(PendingLines.deleted(words, PendingInputs.subject(words, inputs)))
+
+    private fun notDone(inputs: PendingInputs) = PendingOutcome.Dropped(PendingLines.notDone(words, PendingInputs.subject(words, inputs)))
 
     // Check-in: the position goes as the stricter of the setting when queued (already applied
     // to the stored one) and at send (the check-in's own rule, applied again); a place that is
@@ -169,19 +173,19 @@ class PendingExecutors @Inject constructor(
             // Listed, but not readable on this phone just now.
             val place = placeDao.getById(i.placeId) ?: return WAIT
             // Someone else's place, shared into a circle of theirs: not this person's to share.
-            if (place.wrapViaCircle != null) return PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+            if (place.wrapViaCircle != null) return notDone(i)
             if (change.circleId in sharedWith(place)) {
                 // The "already shared" line when someone else did it. After a
                 // lost answer it was most likely this change's own earlier try:
                 // done, with nothing to say.
-                val line = if (change.lastOutcome == PendingChanges.LOST_ANSWER) null else PendingLines.alreadyShared(place.name, i.circleName)
+                val line = if (change.lastOutcome == PendingChanges.LOST_ANSWER) null else PendingLines.alreadyShared(words, place.name, i.circleName)
                 return PendingOutcome.Done(line)
             }
             // It may have gone out, and the place isn't shared now: the person may have unshared
             // it on another device meanwhile. Never shared again: [PendingLines.notDone]'s line.
             // The share route has no request id to tell the two apart.
             if (change.lastOutcome == PendingChanges.LOST_ANSWER) {
-                return PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+                return notDone(i)
             }
             return places.get().sharePlaceWithCircle(i.placeId, change.circleId, pendingRun = run).toOutcome(i)
         }
@@ -197,7 +201,7 @@ class PendingExecutors @Inject constructor(
                 val place = placeDao.getById(i.placeId) ?: return WAIT
                 return places.get().copyPlaceToCircle(place, change.circleId, pendingRun = run).toOutcome(i)
             }
-            val source = i.sourceCircleId ?: return PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+            val source = i.sourceCircleId ?: return notDone(i)
             val ids = runCatching { com.google.gson.Gson().fromJson(change.seen, Array<String>::class.java).toSet() }
                 .getOrNull().orEmpty()
             val still = ids.filter { it in listed }.toSet()
@@ -219,7 +223,7 @@ class PendingExecutors @Inject constructor(
             if (i.placeId !in listed) return deleted(i)
             val place = placeDao.getById(i.placeId) ?: return WAIT
             val seen = runCatching { com.google.gson.Gson().fromJson(change.seen, PendingInputs.EditPlace::class.java) }.getOrNull()
-            if (seen == null || !stillAsSeen(place, seen)) return PendingOutcome.Dropped(PendingLines.placeChanged(i.placeName))
+            if (seen == null || !stillAsSeen(place, seen)) return PendingOutcome.Dropped(PendingLines.placeChanged(words, i.placeName))
             return places.get().updatePlace(
                 i.placeId, i.name, i.notes, i.latitude, i.longitude, i.radius, i.icon, i.color, i.boundaryRadius,
                 pendingRun = run,
@@ -237,7 +241,7 @@ class PendingExecutors @Inject constructor(
             val place = placeDao.getById(i.placeId) ?: return WAIT
             // No longer shared with this circle: the alert has nothing to watch there.
             if (place.circleId != change.circleId && change.circleId !in sharedWith(place)) {
-                return PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+                return notDone(i)
             }
             if (i.memberId != null) {
                 val members = circles.get().memberIdsWhole(change.circleId) ?: return WAIT
@@ -293,7 +297,7 @@ class PendingExecutors @Inject constructor(
             if (i.ruleId !in listed.ids) return deleted(i)
             // The rule as the person saw it when queued: as it was → sent; already as the change
             // makes it → done, nothing sent; anything else → changed on another device meanwhile,
-            // never overwritten ([PendingLines.ALERT_CHANGED]). Read from this refresh: listed but
+            // never overwritten ([PendingLines.alertChanged]). Read from this refresh: listed but
             // not readable here, it waits.
             val seen = runCatching { com.google.gson.Gson().fromJson(change.seen, PendingInputs.AlertChange::class.java) }.getOrNull()
             val current = listed.rules.firstOrNull { it.id == i.ruleId } ?: return WAIT
@@ -305,13 +309,13 @@ class PendingExecutors @Inject constructor(
                 val already = current.batteryThreshold == i.threshold &&
                     (i.notifyPush == null || current.notifyPush == i.notifyPush) &&
                     (i.notifyEmail == null || current.notifyEmail == i.notifyEmail)
-                return if (already) PendingOutcome.Done() else PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+                return if (already) PendingOutcome.Done() else notDone(i)
             }
             val target = Triple(i.threshold ?: seen.threshold, i.notifyPush ?: seen.notifyPush, i.notifyEmail ?: seen.notifyEmail)
             when {
                 sameAs(seen.threshold, seen.notifyPush, seen.notifyEmail) -> Unit
                 sameAs(target.first, target.second, target.third) -> return PendingOutcome.Done()
-                else -> return PendingOutcome.Dropped(PendingLines.ALERT_CHANGED)
+                else -> return PendingOutcome.Dropped(PendingLines.alertChanged(words))
             }
             return alertRules.get().updateAlertRule(
                 i.ruleId,
@@ -335,7 +339,7 @@ class PendingExecutors @Inject constructor(
                 return memberLeft(i, i.watchedNames[i.watchedUserIds.first()])
             }
             if (!i.isSelfAlert && i.watchedUserIds.isEmpty() && members.none { it != self }) {
-                return PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+                return notDone(i)
             }
             val existing = inactivityAlerts.get().refreshInactivityAlerts().getOrElse { return WAIT }
             val targets = when {
@@ -375,7 +379,7 @@ class PendingExecutors @Inject constructor(
     }
 
     private fun notOwner(inputs: PendingInputs) =
-        PendingOutcome.Dropped(PendingLines.notOwner(PendingInputs.subject(inputs), inputs.circleName))
+        PendingOutcome.Dropped(PendingLines.notOwner(words, PendingInputs.subject(words, inputs), inputs.circleName))
 
     // Invite: still an owner or admin; the server's own answers decide "already" (which of
     // this change's statements it holds); "Is this really {email}?" is asked again at most
@@ -411,7 +415,7 @@ class PendingExecutors @Inject constructor(
                     e is com.pingolin.track.domain.repository.InviteeChangedException ->
                         // Asked once already: the details keep changing.
                         if (i.confirmedUserId != null) {
-                            PendingOutcome.Dropped(PendingLines.inviteDetailsKeepChanging(i.email))
+                            PendingOutcome.Dropped(PendingLines.inviteDetailsKeepChanging(words, i.email))
                         } else {
                             PendingOutcome.NeedsPerson(
                                 PendingQuestions.ask(PendingQuestions.Ask(PendingQuestions.INVITEE, e.userId, e.sharingKeyHex, e.signingKeyHex, e.number)),
@@ -422,16 +426,16 @@ class PendingExecutors @Inject constructor(
                     e is RemovedSinceDecided -> memberLeft(i, i.email)
                     // "It's them" was about another account than the address names now.
                     e is com.pingolin.track.domain.repository.InviteeNotAsConfirmedException ->
-                        PendingOutcome.Dropped(PendingLines.inviteDetailsKeepChanging(i.email))
+                        PendingOutcome.Dropped(PendingLines.inviteDetailsKeepChanging(words, i.email))
                     // A resend of this change's own request, or someone else's: the look decides.
                     code == PendingChangeRunner.REQUEST_ALREADY_DONE -> PendingOutcome.Already(null)
-                    code == "invite_already_exists" -> PendingOutcome.Already(PendingLines.alreadyInvited(i.email, i.circleName))
-                    code == "circle_already_member" -> PendingOutcome.Already(PendingLines.alreadyIn(i.email, i.circleName))
+                    code == "invite_already_exists" -> PendingOutcome.Already(PendingLines.alreadyInvited(words, i.email, i.circleName))
+                    code == "circle_already_member" -> PendingOutcome.Already(PendingLines.alreadyIn(words, i.email, i.circleName))
                     // Past the inviter's allowance of invitation e-mails: a 429 that can last most
                     // of a day. It ends here with its own line: waiting on it like any other 429
                     // would retry all day and then send the invitation by itself, hours later.
-                    code == "invite_limit_reached" -> PendingOutcome.Dropped(PendingLines.inviteLimit(PendingInputs.subject(i)))
-                    else -> PendingChangeRunner.classify(e, PendingInputs.subject(i), i.circleName)
+                    code == "invite_limit_reached" -> PendingOutcome.Dropped(PendingLines.inviteLimit(words, PendingInputs.subject(words, i)))
+                    else -> PendingChangeRunner.classify(words, e, PendingInputs.subject(words, i), i.circleName)
                 }
             }
         }
@@ -468,10 +472,10 @@ class PendingExecutors @Inject constructor(
                             circles.get().acceptMemberKeys(change.circleId, i.memberId, i.memberName, seen)
                             val again = circles.get().promotionKeysNow(change.circleId, i.memberId)
                             if (again == null || !sameKeys(again, seen)) {
-                                return PendingOutcome.Dropped(PendingLines.adminDetailsKeepChanging(i.memberName))
+                                return PendingOutcome.Dropped(PendingLines.adminDetailsKeepChanging(words, i.memberName))
                             }
                         }
-                        i.asked || listed == null -> return PendingOutcome.Dropped(PendingLines.adminDetailsKeepChanging(i.memberName))
+                        i.asked || listed == null -> return PendingOutcome.Dropped(PendingLines.adminDetailsKeepChanging(words, i.memberName))
                         else -> return PendingOutcome.NeedsPerson(
                             PendingQuestions.ask(
                                 PendingQuestions.Ask(
@@ -524,10 +528,10 @@ class PendingExecutors @Inject constructor(
             when (now) {
                 null -> return WAIT
                 // Let in by someone else meanwhile.
-                CircleRepository.LetInNow.LET_IN -> return PendingOutcome.Done(PendingLines.alreadyLetIn(i.memberName))
+                CircleRepository.LetInNow.LET_IN -> return PendingOutcome.Done(PendingLines.alreadyLetIn(words, i.memberName))
                 // No longer a question here (their invitation no longer holds
                 // up, say): [PendingLines.notDone]'s line.
-                CircleRepository.LetInNow.NOT_ASKED -> return PendingOutcome.Dropped(PendingLines.notDone(PendingInputs.subject(i)))
+                CircleRepository.LetInNow.NOT_ASKED -> return notDone(i)
                 // Still waiting; or this person's own choice is recorded here (by an older
                 // version, which recorded it before the admission) but none of the change's
                 // admissions is stored: it goes on, and signs one.
@@ -536,7 +540,7 @@ class PendingExecutors @Inject constructor(
             val listed = circles.get().listedKeys(change.circleId, i.memberId) ?: return WAIT
             if (!sameKeys(listed, i.sharingKey to i.signingKey)) {
                 return if (i.asked) {
-                    PendingOutcome.Dropped(PendingLines.letInDetailsKeepChanging(i.memberName))
+                    PendingOutcome.Dropped(PendingLines.letInDetailsKeepChanging(words, i.memberName))
                 } else {
                     PendingOutcome.NeedsPerson(
                         PendingQuestions.ask(
@@ -605,7 +609,7 @@ class PendingExecutors @Inject constructor(
             val question = when (now) {
                 com.pingolin.track.domain.repository.CircleRepository.RenewalNow.CouldNotRead -> return WAIT
                 com.pingolin.track.domain.repository.CircleRepository.RenewalNow.Ended ->
-                    return PendingOutcome.Dropped(PendingLines.invitationEnded(i.email))
+                    return PendingOutcome.Dropped(PendingLines.invitationEnded(words, i.email))
                 is com.pingolin.track.domain.repository.CircleRepository.RenewalNow.Pending -> now.question
             }
             val signing = run.copy(beforeSend = stillDecided(change.circleId, i.inviteeUserId, i.tapVersion, i.sharingKey to i.signingKey))
@@ -617,7 +621,7 @@ class PendingExecutors @Inject constructor(
                     e is com.pingolin.track.domain.repository.InviteeChangedException ->
                         // Another account behind the address, or asked once already: never renewed.
                         if (i.asked || !e.userId.equals(i.inviteeUserId, ignoreCase = true)) {
-                            PendingOutcome.Dropped(PendingLines.RENEWAL_DETAILS_KEEP_CHANGING)
+                            PendingOutcome.Dropped(PendingLines.renewalDetailsKeepChanging(words))
                         } else {
                             PendingOutcome.NeedsPerson(
                                 PendingQuestions.ask(PendingQuestions.Ask(PendingQuestions.RENEWAL, e.userId, e.sharingKeyHex, e.signingKeyHex, e.number)),
@@ -625,8 +629,8 @@ class PendingExecutors @Inject constructor(
                         }
                     // Renewed, withdrawn or run out meanwhile.
                     e is com.pingolin.track.data.remote.dto.RefusedException && e.status == 409 ->
-                        PendingOutcome.Dropped(PendingLines.invitationEnded(i.email))
-                    else -> PendingChangeRunner.classify(e, PendingInputs.subject(i), i.circleName)
+                        PendingOutcome.Dropped(PendingLines.invitationEnded(words, i.email))
+                    else -> PendingChangeRunner.classify(words, e, PendingInputs.subject(words, i), i.circleName)
                 }
             }
         }

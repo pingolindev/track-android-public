@@ -56,6 +56,10 @@ class WhoCanSeeYouSheet : BottomSheetDialogFragment() {
 
     private val viewModel: WhoCanSeeYouViewModel by viewModels(ownerProducer = { requireParentFragment() })
 
+    /** The distance unit the person chose (km or mi), for the bubble's size. */
+    @javax.inject.Inject
+    lateinit var sessionManager: com.pingolin.track.util.SessionManager
+
     private var _binding: SheetWhoCanSeeYouBinding? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
@@ -86,7 +90,41 @@ class WhoCanSeeYouSheet : BottomSheetDialogFragment() {
 
     private fun bind(sign: Sign) {
         val b = _binding ?: return
-        WhoCanSeeYouSheetContent.bind(b, sign, layoutInflater, ::openPrivacy)
+        WhoCanSeeYouSheetContent.bind(b, sign, layoutInflater, sessionManager.useMiles(), ::allowAllTheTime, ::openPrivacy)
+    }
+
+    /**
+     * Android's own question for "Allow all the time" (from Android 11 it opens the app's location page). When
+     * Android won't ask any more, the app's settings page, where Location is.
+     */
+    private val allTheTimeRequest = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted && !shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+            openAppSettings()
+        }
+    }
+
+    private fun allowAllTheTime() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        try {
+            allTheTimeRequest.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } catch (e: android.content.ActivityNotFoundException) {
+            openAppSettings()
+        }
+    }
+
+    /** The app's own settings page, reachable on every device. */
+    private fun openAppSettings() {
+        val context = context ?: return
+        try {
+            startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData("package:${context.packageName}".toUri()),
+            )
+        } catch (_: Exception) {
+            runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
+        }
     }
 
     /** The circle's own privacy settings, on the Circles tab, as the bottom bar opens it. */
@@ -117,26 +155,46 @@ class WhoCanSeeYouSheet : BottomSheetDialogFragment() {
 /** The sheet's words and cards for a [Sign]: kept out of the fragment so a test can lay them out. */
 internal object WhoCanSeeYouSheetContent {
 
-    fun bind(b: SheetWhoCanSeeYouBinding, sign: Sign, inflater: LayoutInflater, openPrivacy: (String) -> Unit) {
+    /** [useMiles]: the distance unit the person chose, for the bubble's size. [allowAllTheTime]: the Limited state's button. */
+    fun bind(
+        b: SheetWhoCanSeeYouBinding,
+        sign: Sign,
+        inflater: LayoutInflater,
+        useMiles: Boolean,
+        allowAllTheTime: () -> Unit = {},
+        openPrivacy: (String) -> Unit,
+    ) {
         val res = b.root.resources
         val state = sign.state
         b.tvSignSummary.text = when (state) {
             is SignState.Sharing -> res.getQuantityString(R.plurals.sign_sheet_sharing, state.count, state.count)
+            is SignState.Limited -> res.getQuantityString(R.plurals.sign_sheet_sharing, state.count, state.count)
             SignState.Paused -> res.getString(R.string.sign_sheet_paused)
             SignState.NotSending -> res.getString(R.string.sign_sheet_not_sending)
             SignState.OnlyYou -> res.getString(R.string.sign_sheet_only_you)
         }
-        val zone = (state as? SignState.Sharing)?.zoneName
+        // Only while Track runs: what happens when Android stops it, and the way to "Allow all the time".
+        val limited = state is SignState.Limited
+        b.tvSignLimited.isVisible = limited
+        b.btnSignAllowAllTheTime.isVisible = limited
+        b.btnSignAllowAllTheTime.setOnClickListener { allowAllTheTime() }
+        // A known minor whose notifications are off: said under the state, nothing asked.
+        b.tvSignNotifications.isVisible = sign.notificationsOff
+        val zone = when (state) {
+            is SignState.Sharing -> state.zoneName
+            is SignState.Limited -> state.zoneName
+            else -> null
+        }
         b.tvSignZone.isVisible = zone != null
         if (zone != null) {
             b.tvSignZone.text =
                 if (zone.isBlank()) res.getString(R.string.sign_sheet_zone_unnamed) else res.getString(R.string.sign_sheet_zone_named, zone)
         }
         b.signCircles.removeAllViews()
-        for (circle in sign.circles) b.signCircles.addView(card(b, circle, inflater, openPrivacy))
+        for (circle in sign.circles) b.signCircles.addView(card(b, circle, inflater, useMiles, openPrivacy))
     }
 
-    private fun card(b: SheetWhoCanSeeYouBinding, circle: SignCircle, inflater: LayoutInflater, openPrivacy: (String) -> Unit): View {
+    private fun card(b: SheetWhoCanSeeYouBinding, circle: SignCircle, inflater: LayoutInflater, useMiles: Boolean, openPrivacy: (String) -> Unit): View {
         val res = b.root.resources
         val item = ItemWhoCanSeeCircleBinding.inflate(inflater, b.signCircles, false)
         item.tvSignCircleName.text = circle.name
@@ -151,7 +209,14 @@ internal object WhoCanSeeYouSheetContent {
         val miles = circle.approximateMiles
         when {
             circle.paused -> row(item.tvSignSees, res.getString(R.string.sign_row_paused), R.drawable.ic_sign_pause)
-            miles != null -> row(item.tvSignSees, res.getQuantityString(R.plurals.sign_row_roughly, miles, miles), R.drawable.ic_sign_eye)
+            miles != null -> row(
+                item.tvSignSees,
+                res.getString(
+                    R.string.sign_row_roughly_within,
+                    com.pingolin.track.ui.places.formatMileRadius(miles, useMiles, com.pingolin.track.util.uiLocale(b.root.context)),
+                ),
+                R.drawable.ic_sign_eye,
+            )
             else -> row(item.tvSignSees, res.getString(R.string.sign_row_now), R.drawable.ic_sign_eye)
         }
         if (circle.historyVisible) row(item.tvSignHistory, res.getString(R.string.sign_row_history), R.drawable.ic_sign_history)

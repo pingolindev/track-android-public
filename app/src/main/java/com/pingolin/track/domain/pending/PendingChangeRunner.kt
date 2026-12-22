@@ -27,6 +27,7 @@ import com.pingolin.track.data.remote.dto.RefusedException
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -120,6 +121,8 @@ class PendingChangeRunner @Inject constructor(
     private val circleRepository: CircleRepository,
     private val scheduler: PendingChangeScheduler,
     private val executors: PendingExecutors,
+    /** The lines' words, in the phone's language. */
+    private val words: Words,
 ) {
     private val mutex = Mutex()
 
@@ -207,7 +210,7 @@ class PendingChangeRunner @Inject constructor(
                 for (change in changes) {
                     val inputs = PendingInputs.read(change)
                     val line = if (change.state in SHOWN && inputs != null) {
-                        PendingLines.circleGone(PendingInputs.subject(inputs), inputs.circleName)
+                        PendingLines.circleGone(words, PendingInputs.subject(words, inputs), inputs.circleName)
                     } else null
                     remove(change, line)
                     ended++
@@ -220,8 +223,8 @@ class PendingChangeRunner @Inject constructor(
                 // that keeps it behind gets these lines, never a late
                 // surprise. One that signed settles its statement ids first.
                 if (change.state in SHOWN && now > change.expiresAt) {
-                    val subject = PendingInputs.read(change)?.let { PendingInputs.subject(it) }
-                    if (end(change, How.DROPPED, subject?.let { PendingLines.tooOld(it) }, now)) ended++
+                    val subject = PendingInputs.read(change)?.let { PendingInputs.subject(words, it) }
+                    if (end(change, How.DROPPED, subject?.let { PendingLines.tooOld(words, it) }, now)) ended++
                     continue
                 }
                 live += change
@@ -312,8 +315,8 @@ class PendingChangeRunner @Inject constructor(
                         else -> {
                             noneHeld = true
                             if (signed.size >= MAX_SIGNED) {
-                                val subject = PendingInputs.read(snapshot)?.let { PendingInputs.subject(it) }
-                                end(snapshot, How.DROPPED, subject?.let { PendingLines.notDone(it) }, now, noneHeld = true)
+                                val subject = PendingInputs.read(snapshot)?.let { PendingInputs.subject(words, it) }
+                                end(snapshot, How.DROPPED, subject?.let { PendingLines.notDone(words, it) }, now, noneHeld = true)
                                 return Step.NEXT
                             }
                         }
@@ -352,10 +355,10 @@ class PendingChangeRunner @Inject constructor(
             end(running, How.DROPPED, null, now, noneHeld = noneHeld)
             return Step.NEXT
         }
-        val subject = PendingInputs.subject(inputs)
+        val subject = PendingInputs.subject(words, inputs)
         val executor = executorFor(kind)
         if (executor == null) {
-            end(running, How.DROPPED, PendingLines.notDone(subject), now, noneHeld = noneHeld, answered = true)
+            end(running, How.DROPPED, PendingLines.notDone(words, subject), now, noneHeld = noneHeld, answered = true)
             return Step.NEXT
         }
         // A statement this run signed, saved before its request leaves.
@@ -402,9 +405,9 @@ class PendingChangeRunner @Inject constructor(
                 }
                 throw e
             }
-            classify(e, subject, inputs.circleName)
+            classify(words, e, subject, inputs.circleName)
         } catch (e: Exception) {
-            classify(e, subject, inputs.circleName)
+            classify(words, e, subject, inputs.circleName)
         }
         // As it is now: this run may have saved statement ids to it.
         val after = dao.get(running.id) ?: return Step.NEXT
@@ -510,21 +513,21 @@ class PendingChangeRunner @Inject constructor(
         // cancel). With none of its own held, it leaves no choice behind.
         if (held != null && kind == PendingKind.LET_IN && !recordLetIn(change)) return park(change, how, line).let { false }
         val dead = signed.filter { it !== held }.map { it.id }
-        val subject = PendingInputs.read(change)?.let { PendingInputs.subject(it) }
+        val subject = PendingInputs.read(change)?.let { PendingInputs.subject(words, it) }
         val shown: String? = when {
             held != null && how == How.CANCELLED ->
                 if (kind == PendingKind.MAKE_ADMIN) {
                     // A stored admission isn't a promotion; only a changed role is.
                     val userId = (PendingInputs.read(change) as? PendingInputs.MakeAdmin)?.memberId
                     when (userId?.let { madeAdmin(change.circleId, it) }) {
-                        true -> subject?.let { PendingLines.alreadyWentOut(it) }
+                        true -> subject?.let { PendingLines.alreadyWentOut(words, it) }
                         false -> null
                         null -> return park(change, how, line).let { false }
                     }
                 } else {
                     // A let-in's choice is recorded above. The "already went
                     // out" line either way.
-                    subject?.let { PendingLines.alreadyWentOut(it) }
+                    subject?.let { PendingLines.alreadyWentOut(words, it) }
                 }
             // Make-admin: a stored admission isn't a promotion; how the run ended
             // stands.
@@ -617,12 +620,12 @@ class PendingChangeRunner @Inject constructor(
          * 5xx and no answer wait; "already done" is done; the rest is permanent, with
          * its line.
          */
-        fun classify(e: Throwable, subject: PendingLines.Subject, circleName: String): PendingOutcome = when (e) {
+        fun classify(words: Words, e: Throwable, subject: PendingLines.Subject, circleName: String): PendingOutcome = when (e) {
             is KeyNotCurrentException, is QueuedForSync -> PendingOutcome.Behind
             // Nothing was sent (an unsaved statement id fails closed; a store that can't be read
             // decides nothing): it waits.
             is StatementNotSaved, is CouldNotCheck, is com.pingolin.track.util.StoreUnreadable -> PendingOutcome.Transient(maybeSent = false)
-            is RefusedException -> refused(e, subject, circleName)
+            is RefusedException -> refused(words, e, subject, circleName)
             is java.net.ConnectException, is java.net.UnknownHostException, is java.net.NoRouteToHostException,
             // Refused before it left: the session store couldn't be opened.
             is com.pingolin.track.util.StoreRefusedIOException ->
@@ -635,10 +638,10 @@ class PendingChangeRunner @Inject constructor(
             // waits, never dropped. It may have failed after the request left (a share's own
             // record, written after its 2xx), so, as an IOException, it may have gone.
             else -> if (com.pingolin.track.util.DatabaseUnavailable.isUnavailable(e)) PendingOutcome.Transient(maybeSent = true)
-            else PendingOutcome.Dropped(PendingLines.notDone(subject))
+            else PendingOutcome.Dropped(PendingLines.notDone(words, subject))
         }
 
-        fun refused(e: RefusedException, subject: PendingLines.Subject, circleName: String): PendingOutcome = when {
+        fun refused(words: Words, e: RefusedException, subject: PendingLines.Subject, circleName: String): PendingOutcome = when {
             e.status == 401 -> PendingOutcome.Stop
             e.status == 429 -> PendingOutcome.Transient(maybeSent = false)
             e.status >= 500 -> PendingOutcome.Transient(maybeSent = true)
@@ -649,24 +652,12 @@ class PendingChangeRunner @Inject constructor(
             e.status == 402 -> {
                 val quota = (e as? QuotaException)?.quota
                 if (quota != null && quota.isCountLimit && quota.limit > 0) {
-                    PendingOutcome.Dropped(PendingLines.limit(subject, circleName, quota.limit, things(quota.resource)))
+                    PendingOutcome.Dropped(PendingLines.limit(words, subject, circleName, quota.limit, quota.resource))
                 } else {
-                    PendingOutcome.Dropped(PendingLines.notDone(subject))
+                    PendingOutcome.Dropped(PendingLines.notDone(words, subject))
                 }
             }
-            else -> PendingOutcome.Dropped(PendingLines.notDone(subject))
-        }
-
-        /** The name of what a plan limit is on, for
-         * [PendingLines.limit], from the 402's
-         * `quota.resource`.
-         */
-        fun things(resource: String): String = when (resource) {
-            "place_alerts" -> "place alerts"
-            "alert_rules" -> "alerts"
-            "inactivity_alerts" -> "alerts"
-            "circles" -> "circles"
-            else -> resource.replace('_', ' ')
+            else -> PendingOutcome.Dropped(PendingLines.notDone(words, subject))
         }
 
         /** A create sent again with the same `client_request_id`. */

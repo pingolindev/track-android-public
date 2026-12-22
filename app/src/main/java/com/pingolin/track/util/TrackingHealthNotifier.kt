@@ -93,6 +93,8 @@ object TrackingHealthNotifier {
      * reused, so repeated calls update rather than stack.
      */
     fun show(context: Context) {
+        // Held for a minor's phone in Vermont, as every notice of the app's own is.
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.OTHER)) return
         try {
             ensureChannel(context)
 
@@ -167,6 +169,7 @@ object TrackingHealthNotifier {
      * in. Tapping lands on the sign-in screen, which is the actual fix.
      */
     fun showSignedOut(context: Context) {
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.OTHER)) return
         try {
             ensureChannel(context)
 

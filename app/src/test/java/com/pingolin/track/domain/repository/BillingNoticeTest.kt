@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.testutil.EnglishWords
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -46,7 +47,7 @@ class BillingNoticeTest {
             appStoreSubscriptionsRemaining = appStore,
             cancellationsFailed = failed,
             needsAttention = appStore > 0 || failed > 0,
-        ).deletionNotice()
+        ).deletionNotice(EnglishWords)
 
     @Test
     fun `app store only names apple and not support`() {
@@ -98,21 +99,21 @@ class BillingNoticeTest {
      * asked for, so the notice must say it. */
     @Test
     fun `a queued erasure is reported`() {
-        val text = AccountDeletionOutcome(dataErasure = "queued").deletionNotice()
+        val text = AccountDeletionOutcome(dataErasure = "queued").deletionNotice(EnglishWords)
         assertTrue("must say the erasure has not finished: $text", text.contains("retried until it goes"))
         assertTrue("must give the address to check: $text", text.contains("privacy@mail.pingolin.com"))
     }
 
     @Test
     fun `a failed erasure is reported as possibly not done`() {
-        val text = AccountDeletionOutcome(dataErasure = "failed").deletionNotice()
+        val text = AccountDeletionOutcome(dataErasure = "failed").deletionNotice(EnglishWords)
         assertTrue("must not imply it completed: $text", text.contains("may not have"))
         assertTrue(text, text.contains("privacy@mail.pingolin.com"))
     }
 
     @Test
     fun `a completed erasure adds nothing`() {
-        val text = AccountDeletionOutcome(appStoreSubscriptionsRemaining = 1, dataErasure = "completed").deletionNotice()
+        val text = AccountDeletionOutcome(appStoreSubscriptionsRemaining = 1, dataErasure = "completed").deletionNotice(EnglishWords)
         assertFalse("nothing outstanding must not mention privacy@: $text", text.contains("privacy@mail.pingolin.com"))
     }
 
@@ -120,8 +121,8 @@ class BillingNoticeTest {
      * case entirely. */
     @Test
     fun `erasure alone still produces a notice`() {
-        assertNotNull(erasureNotice("queued"))
-        assertNull(erasureNotice("completed"))
-        assertNull(erasureNotice("not_applicable"))
+        assertNotNull(erasureNotice("queued", EnglishWords))
+        assertNull(erasureNotice("completed", EnglishWords))
+        assertNull(erasureNotice("not_applicable", EnglishWords))
     }
 }

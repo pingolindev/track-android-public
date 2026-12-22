@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleMemberDao
 import com.pingolin.track.data.local.dao.InactivityAlertDao
 import com.pingolin.track.data.local.dao.LocalInactivityEventDao
@@ -34,6 +35,7 @@ import com.pingolin.track.util.CheckInScheduleSetting
 import com.pingolin.track.util.InactivityWatches
 import com.pingolin.track.util.ServerTime
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +55,8 @@ class InactivityAlertRepository @Inject constructor(
     private val currentKeyGate: CurrentKeyGate,
     /** Where an inactivity alert set up while this phone is behind waits. */
     private val pendingChanges: PendingChanges,
+    /** What a refusal says, in the phone's language. */
+    private val words: Words,
 ) {
     companion object {
         /** Milliseconds per day for day bucket calculation */
@@ -216,7 +220,7 @@ class InactivityAlertRepository @Inject constructor(
                 else -> circleMemberDao.getByCircle(circleId).map { it.userId }.filter { it != selfId }
             }
             if (targets.isEmpty()) {
-                return Result.failure(Exception("No members to watch for inactivity"))
+                return Result.failure(Exception(words.get(R.string.alerts_repo_no_members_to_watch)))
             }
 
             // Each target is an independent create call whose encryptData +
@@ -281,11 +285,11 @@ class InactivityAlertRepository @Inject constructor(
                             } else {
                                 android.util.Log.w("InactivityAlertRepo", "createInactivityAlert HTTP not OK: code=${response.code()}")
                                 if (firstErr == null) {
-                                    firstErr = RefusedException(when (response.code()) {
-                                        402 -> "Inactivity alerts need a subscription. If anyone in this circle subscribes, the whole circle gets them."
-                                        403 -> "You can only create alerts for members of your circle."
-                                        else -> "Failed to create inactivity alert"
-                                    }, response.code(), ApiErrors.codeOf(response))
+                                    firstErr = RefusedException(words.get(when (response.code()) {
+                                        402 -> R.string.alerts_repo_inactivity_needs_subscription
+                                        403 -> R.string.alerts_repo_members_only
+                                        else -> R.string.alerts_repo_inactivity_create_failed
+                                    }), response.code(), ApiErrors.codeOf(response))
                                 }
                             }
                         } catch (e: Exception) {
@@ -395,7 +399,7 @@ class InactivityAlertRepository @Inject constructor(
                 }
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to update inactivity alert"))
+                Result.failure(Exception(words.get(R.string.alerts_repo_inactivity_update_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -423,7 +427,7 @@ class InactivityAlertRepository @Inject constructor(
             )
             // Refused (a 4xx): asking again changes nothing. Otherwise worth another try.
             if (!response.isSuccessful) {
-                return Result.failure(RefusedException("Failed to update the alert's time zone", response.code(), ApiErrors.codeOf(response)))
+                return Result.failure(RefusedException(words.get(com.pingolin.track.R.string.inactivity_alert_time_zone_failed), response.code(), ApiErrors.codeOf(response)))
             }
             inactivityAlertDao.getById(alertId)?.let { inactivityAlertDao.update(it.copy(scheduleTz = tz)) }
             Result.success(Unit)
@@ -442,7 +446,7 @@ class InactivityAlertRepository @Inject constructor(
                 inactivityAlertDao.deleteById(alertId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to delete inactivity alert"))
+                Result.failure(Exception(words.get(R.string.alerts_repo_inactivity_delete_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -488,7 +492,7 @@ class InactivityAlertRepository @Inject constructor(
                 )
                 val items = response.body()?.takeIf { response.isSuccessful && it.success }?.data
                 if (items == null) {
-                    if (page == 1) return Result.failure(Exception("Failed to fetch inactivity alerts"))
+                    if (page == 1) return Result.failure(Exception(words.get(R.string.alerts_repo_inactivity_load_failed)))
                     break
                 }
                 // To an empty page, not a short one: a page can come back short of what the server
@@ -564,7 +568,7 @@ class InactivityAlertRepository @Inject constructor(
         return try {
             val response = tracksApi.getCircleSelfAlerts()
             val requests = response.body()?.takeIf { response.isSuccessful && it.success }?.data
-                ?: return Result.failure(Exception("Failed to fetch circle self-alerts"))
+                ?: return Result.failure(IllegalStateException("Failed to fetch circle self-alerts"))
             Result.success(requests.filter { it.watchesCheckIns })
         } catch (e: Exception) {
             Result.failure(e)
@@ -580,7 +584,7 @@ class InactivityAlertRepository @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 Result.success(response.body()!!.data!!)
             } else {
-                Result.failure(Exception("Failed to fetch inactivity events"))
+                Result.failure(IllegalStateException("Failed to fetch inactivity events"))
             }
         } catch (e: Exception) {
             Result.failure(e)

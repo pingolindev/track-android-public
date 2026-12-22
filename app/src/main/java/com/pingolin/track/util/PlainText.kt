@@ -18,6 +18,8 @@
 
 package com.pingolin.track.util
 
+import com.pingolin.track.R
+
 /**
  * What a person reads about a failure: never text that isn't this app's (as iOS's
  * `Error.plainText`). The SDK's errors describe themselves in technical terms (`Key not found: …`),
@@ -37,13 +39,27 @@ fun Throwable.plainText(fallback: String): String = when (this) {
 fun Throwable.plainTextOrNull(): String? = plainText("").takeIf { it.isNotEmpty() }
 
 /** "Pingolin couldn't be reached." The same words as on iPhone. */
-const val UNREACHABLE_TEXT = "Pingolin couldn't be reached. Check your connection and try again."
+val UNREACHABLE_TEXT: String
+    get() = AppWords.get(R.string.plain_unreachable, "Pingolin couldn't be reached. Check your connection and try again.")
 
 /** This phone's secure storage (its Keystore) refused. */
-const val SECURE_STORAGE_TEXT = "Track couldn't set up its secure storage on this phone. Please try again."
+val SECURE_STORAGE_TEXT: String
+    get() = AppWords.get(R.string.plain_secure_storage, "Track couldn't set up its secure storage on this phone. Please try again.")
 
 /** The database's key refused in a way that may pass: nothing was deleted. */
-const val DATABASE_KEY_REFUSED_TEXT = "Track couldn't open what it had saved on this phone. Please try again."
+val DATABASE_KEY_REFUSED_TEXT: String
+    get() = AppWords.get(R.string.plain_database_refused, "Track couldn't open what it had saved on this phone. Please try again.")
 
+/**
+ * One of this app's exceptions whose message is for the log only (it names ids, stores or keys): [plainText] gives
+ * the caller's words instead.
+ */
+interface ForLogsOnly
+
+/**
+ * Whether [t]'s message is this app's words for people. They come from the string resources, so a plain
+ * `Exception` or an app exception type is never built with a literal message (NoHardCodedEnglishTest); a message
+ * for the log goes in an `IllegalStateException` or a [ForLogsOnly] type.
+ */
 private fun saidByThisApp(t: Throwable): Boolean =
-    t.javaClass == Exception::class.java || t.javaClass.name.startsWith("com.pingolin.track.")
+    t !is ForLogsOnly && (t.javaClass == Exception::class.java || t.javaClass.name.startsWith("com.pingolin.track."))

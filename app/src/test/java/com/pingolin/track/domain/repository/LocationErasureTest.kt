@@ -4,6 +4,7 @@ import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.LocationErasureResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.UxEventBus
 import io.mockk.coEvery
@@ -48,13 +49,14 @@ class LocationErasureTest {
             locationRepository = dagger.Lazy<LocationRepository> { mockk(relaxed = true) },
             previousIdentityLoader = mockk(relaxed = true),
             uxEventBus = UxEventBus(),
-            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), mockk(relaxed = true)),
+            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), mockk(relaxed = true), EnglishWords),
             keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
             avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
+            words = EnglishWords,
         )
     }
 

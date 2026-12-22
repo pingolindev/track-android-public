@@ -25,6 +25,7 @@ import com.pingolin.track.data.remote.dto.CheckInExport
 import com.pingolin.track.data.remote.dto.DataExportResponse
 import com.pingolin.track.data.remote.dto.ExportMetadata
 import com.pingolin.track.domain.backup.TrackBackupFile
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.*
@@ -61,7 +62,7 @@ class ExportCirclelessCheckInTest {
 
     private val api: TrackApi = mockk()
     private val crypto: CryptoManager = mockk(relaxed = true)
-    private val repo = ExportRepository(api, crypto, mockk(), mockk())
+    private val repo = ExportRepository(api, crypto, mockk(), mockk(), words = EnglishWords)
 
     /** This device's own keys only: no export file store. */
     private val liveOnly = ExportRepository.ExportKeys(crypto, null, emptySet())

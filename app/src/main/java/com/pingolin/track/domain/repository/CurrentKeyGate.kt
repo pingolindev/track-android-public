@@ -19,10 +19,12 @@
 package com.pingolin.track.domain.repository
 
 import android.util.Log
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.SosAlertDao
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +58,8 @@ class CurrentKeyGate @Inject constructor(
     private val cryptoManager: CryptoManager,
     private val sosAlertDao: SosAlertDao,
     private val sessionManager: SessionManager,
+    /** What a write held back says ([notCurrent]), in the phone's language. */
+    private val words: Words,
 ) {
     private val _behind = MutableStateFlow<Set<String>>(emptySet())
 
@@ -166,8 +170,11 @@ class CurrentKeyGate @Inject constructor(
     suspend fun requireCurrentKey(circleId: String) {
         if (holdsCurrentKey(circleId)) return
         if (catchUp?.invoke(circleId) == true && holdsCurrentKey(circleId)) return
-        throw KeyNotCurrentException()
+        throw notCurrent()
     }
+
+    /** The refusal of a write the user asked for while this device is behind, in the phone's language. */
+    fun notCurrent(): KeyNotCurrentException = KeyNotCurrentException(words.get(R.string.security_waiting_to_sync))
 
     /** Judge every circle in [circles], freshly listed, at once. */
     fun noteListed(circles: List<CircleEntity>) {
@@ -226,9 +233,8 @@ class CurrentKeyGate @Inject constructor(
 /**
  * A write refused because this device does not hold the circle's current key (see
  * [CurrentKeyGate]), after [CurrentKeyGate.requireCurrentKey] has already waited for it;
- * its message is shown as it stands. It says what happened, not "try again", and promises
- * nothing. The same words on every client.
+ * its [message] is shown as it stands. [CurrentKeyGate.notCurrent] gives the words: what
+ * happened, not "try again", promising nothing, the same on every client. One a person
+ * never reads (a background report) may have none, and a screen then says its own.
  */
-class KeyNotCurrentException : Exception(
-    "Not done: this phone is still waiting to sync this circle's settings from another member."
-)
+class KeyNotCurrentException(message: String? = null) : Exception(message)

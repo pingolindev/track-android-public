@@ -18,10 +18,12 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.data.remote.dto.ApiErrors
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.SrpStep1Response
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.AuthRateLimiter
 import com.pingolin.track.util.RateLimitResult
 import com.pingolin.track.util.SessionManager
@@ -105,6 +107,7 @@ class SignInFailureTest {
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
             avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
+            words = EnglishWords,
         )
         auth.srpSessions = { srp }
     }
@@ -212,7 +215,7 @@ class SignInFailureTest {
     @Test
     fun `the code step says this phone's storage plainly too, and keeps nothing`() = runTest {
         // finishSignIn opens the database first; on the code step its failure is said in this
-        // phone's storage words, not passed to plainText(TWO_STEP_ENDED), which shows this
+        // phone's storage words, not passed to plainText(auth_two_step_ended), which shows this
         // app's own exceptions' words as they are.
         coEvery { authApi.verify2fa(any()) } returns Response.success(ApiResponse(success = true, data = com.pingolin.track.data.remote.dto.TwoFactorVerifyResponse(
             accessToken = "access", refreshToken = "refresh", expiresIn = null,
@@ -221,7 +224,7 @@ class SignInFailureTest {
         ), error = null))
         for (failure in listOf(
             com.pingolin.track.util.SecureStorageUnavailableException(java.security.ProviderException("Keystore key generation failed")),
-            com.pingolin.track.util.DeviceLockedException(java.security.KeyStoreException("x")),
+            com.pingolin.track.util.DeviceLockedException(EnglishWords.get(R.string.security_unlock_phone), java.security.KeyStoreException("x")),
         )) {
             clearMocks(sessionManager, userDao, answers = false)
             coEvery { userDao.getById(any()) } throws failure
@@ -236,7 +239,7 @@ class SignInFailureTest {
     fun `the storage exceptions' own words are plain, wherever plainText shows them`() {
         for (e in listOf(
             com.pingolin.track.util.SecureStorageUnavailableException(java.security.ProviderException("x")),
-            com.pingolin.track.util.DeviceLockedException(java.security.KeyStoreException("x")),
+            com.pingolin.track.util.DeviceLockedException(EnglishWords.get(R.string.security_unlock_phone), java.security.KeyStoreException("x")),
         )) {
             val shown = e.plainText("Couldn't do that just now.")
             for (word in listOf("passphrase", "Keystore", "key", "Database")) assertFalse(shown, shown.contains(word, ignoreCase = true))
@@ -251,7 +254,7 @@ class SignInFailureTest {
         for (failure in listOf(
             java.security.ProviderException("Keystore key generation failed"),
             IllegalStateException("Room couldn't open", com.pingolin.track.util.SecureStorageUnavailableException(java.security.ProviderException("x"))),
-            com.pingolin.track.util.DeviceLockedException(java.security.KeyStoreException("x")),
+            com.pingolin.track.util.DeviceLockedException(EnglishWords.get(R.string.security_unlock_phone), java.security.KeyStoreException("x")),
         )) {
             clearMocks(authApi, rateLimiter, answers = false)
             coEvery { authApi.srpStep1(any()) } throws failure

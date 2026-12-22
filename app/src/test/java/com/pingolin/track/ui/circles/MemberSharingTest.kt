@@ -217,9 +217,23 @@ class MemberSharingTest {
         // History on: the sentence is the same as without it.
         assertNull(MemberSharing.ownSentence(context, SharingStatus.On, true, now))
         assertEquals(MemberSharing.ownSentence(context, SharingStatus.Off, now), MemberSharing.ownSentence(context, SharingStatus.Off, true, now))
-        // The privacy dialog says it with the circle's history switch.
+        // The privacy dialog says it with the circle's history switch, a minor's line for a minor.
         val screen = java.io.File("src/main/java/com/pingolin/track/ui/circles/CirclesFragment.kt").readText()
-        assertTrue(screen.contains("MemberSharing.ownSentence(requireContext(), status, settings.shareHistory, now)"))
+        assertTrue(screen.contains("MemberSharing.ownSentence(requireContext(), status, settings.shareHistory, now, minor = sessionManager.isMinor())"))
+    }
+
+    @Test
+    fun `a minor's own sentence with history off says the others see it only from the moment they turn it on`() {
+        assertEquals(
+            "Location history is off in this circle. The people who see you see only where you are now. If you turn it on, they see your history only from that moment, not before.",
+            MemberSharing.ownSentence(context, SharingStatus.On, shareHistory = false, nowMs = now, minor = true),
+        )
+        // Only that line changes for a minor.
+        assertNull(MemberSharing.ownSentence(context, SharingStatus.On, shareHistory = true, nowMs = now, minor = true))
+        assertEquals(
+            MemberSharing.ownSentence(context, SharingStatus.Off, shareHistory = false, nowMs = now),
+            MemberSharing.ownSentence(context, SharingStatus.Off, shareHistory = false, nowMs = now, minor = true),
+        )
     }
 
     @Test

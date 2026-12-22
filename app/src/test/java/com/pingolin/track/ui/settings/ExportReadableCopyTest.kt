@@ -54,13 +54,18 @@ class ExportReadableCopyTest {
 
     private fun layout(name: String): Element = parse("src/main/res/layout/$name.xml")
 
-    /** strings.xml's values, by name, as the app reads them (`\'` unescaped). */
+    /** The default strings' values, by name, from every values/strings*.xml, as the app reads them (`\'` unescaped). */
     private val strings: Map<String, String> by lazy {
-        val all = parse("src/main/res/values/strings.xml").getElementsByTagName("string")
-        (0 until all.length).associate { i ->
-            val e = all.item(i) as Element
-            e.getAttribute("name") to e.textContent.replace("\\'", "'")
-        }
+        File("src/main/res/values").listFiles()!!.filter { it.name.startsWith("strings") && it.name.endsWith(".xml") }
+            .sortedBy { it.name }
+            .flatMap { file ->
+                val all = parse(file.path).getElementsByTagName("string")
+                (0 until all.length).map { i ->
+                    val e = all.item(i) as Element
+                    e.getAttribute("name") to e.textContent.replace("\\'", "'")
+                }
+            }
+            .toMap()
     }
 
     /** An attribute's value, a `@string/` reference resolved. */
@@ -161,7 +166,7 @@ class ExportReadableCopyTest {
         assertEquals("the body is set once, sealed or readable", 1, onSuccess.split("pendingExportBody =").size - 1)
         // A seal that throws says so and returns before the picker opens, so no file is written.
         assertTrue(onSuccess, onSuccess.substringAfter("} catch (e: Exception) {").contains(
-            "\"Couldn't prepare the export just now.\", Toast.LENGTH_LONG).show() return@onSuccess } } " +
+            "R.string.settings_export_not_prepared, Toast.LENGTH_LONG).show() return@onSuccess } } " +
                 "pendingExportSummary = export createBackupDocument.launch("
         ))
         // The picker opens from there only, and writes that body.

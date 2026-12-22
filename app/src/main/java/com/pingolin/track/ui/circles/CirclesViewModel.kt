@@ -18,8 +18,10 @@
 
 package com.pingolin.track.ui.circles
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.data.local.entity.CircleMemberEntity
 import com.pingolin.track.data.local.entity.PendingInviteEntity
@@ -57,6 +59,8 @@ class CirclesViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val locationConsentRepository: com.pingolin.track.domain.repository.LocationConsentRepository,
     private val pendingChanges: com.pingolin.track.domain.pending.PendingChanges,
+    /** The once-only sheet after a minor's own join. Null only in tests that don't join. */
+    private val joinChoiceAsks: dagger.Lazy<JoinChoiceAsks>? = null,
 ) : ViewModel() {
 
     val circles: StateFlow<List<CircleEntity>> = circleRepository.observeCircles()
@@ -71,11 +75,11 @@ class CirclesViewModel @Inject constructor(
      * Circle id -> the line its row shows: how many changes are waiting to go out from this
      * phone, else the latest line one of them left when it was dropped.
      */
-    val pendingLines: StateFlow<Map<String, String>> = pending.items.map { items ->
+    val pendingLines: StateFlow<Map<String, PendingLine>> = pending.items.map { items ->
         items.groupBy { it.circleId }.mapValues { (_, list) ->
             val waiting = list.count { it is com.pingolin.track.ui.pending.PendingItem.Waiting }
-            if (waiting > 0) com.pingolin.track.domain.pending.PendingLines.count(waiting)
-            else (list.last() as com.pingolin.track.ui.pending.PendingItem.Notice).line
+            if (waiting > 0) PendingLine.Waiting(waiting)
+            else PendingLine.Said((list.last() as com.pingolin.track.ui.pending.PendingItem.Notice).line)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -213,7 +217,7 @@ class CirclesViewModel @Inject constructor(
             // While this phone is behind, the answer waits and goes out by itself.
             circleRepository.renewInvitation(question, keepIfBehind = true).onFailure { e ->
                 _uiState.value = if (e is com.pingolin.track.domain.pending.QueuedForSync) CirclesUiState.Kept(e.line)
-                else CirclesUiState.Error(e.plainText("Couldn't renew the invitation just now."))
+                else CirclesUiState.Error(e.plainTextOrNull(), fallback = R.string.circles_renew_failed)
             }
         }
     }
@@ -222,7 +226,7 @@ class CirclesViewModel @Inject constructor(
     fun declineRenewal(question: com.pingolin.track.domain.repository.InviteRenewalQuestion) {
         viewModelScope.launch {
             circleRepository.declineRenewal(question).onFailure { e ->
-                _uiState.value = CirclesUiState.Error(e.plainText("Couldn't withdraw the invitation just now."))
+                _uiState.value = CirclesUiState.Error(e.plainTextOrNull(), fallback = R.string.circles_withdraw_invitation_failed)
             }
         }
     }
@@ -268,7 +272,8 @@ class CirclesViewModel @Inject constructor(
                 else CirclesUiState.Error(
                     e.plainText(
                         com.pingolin.track.domain.pending.PendingLines.notDone(
-                            com.pingolin.track.domain.pending.PendingInputs.letInSubject(request.displayName)
+                            pendingChanges.words,
+                            com.pingolin.track.domain.pending.PendingInputs.letInSubject(pendingChanges.words, request.displayName),
                         )
                     )
                 )
@@ -306,7 +311,7 @@ class CirclesViewModel @Inject constructor(
                 as? com.pingolin.track.domain.pending.PendingInputs.RenewInvitation
             if (!accept && withdrawInvitation && renewal != null) {
                 circleRepository.withdrawInvitation(change.circleId, renewal.inviteId, renewal.statementId).onFailure { e ->
-                    _uiState.value = CirclesUiState.Error(e.plainText("Couldn't withdraw the invitation just now."))
+                    _uiState.value = CirclesUiState.Error(e.plainTextOrNull(), fallback = R.string.circles_withdraw_invitation_failed)
                 }
             }
         }
@@ -340,7 +345,7 @@ class CirclesViewModel @Inject constructor(
             val result = circleRepository.loadInitialCircles(force)
             _uiState.value = result.fold(
                 onSuccess = { CirclesUiState.Idle },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to load circles")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_load_failed) }
             )
             // Always check for pending invites when circles are refreshed
             fetchReceivedInvites()
@@ -383,7 +388,7 @@ class CirclesViewModel @Inject constructor(
      */
     fun createCircle(name: String, noticeVersion: String) {
         if (name.isBlank()) {
-            _uiState.value = CirclesUiState.Error("Circle name cannot be empty")
+            _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_name_required)
             return
         }
 
@@ -400,7 +405,7 @@ class CirclesViewModel @Inject constructor(
                     if (it is com.pingolin.track.data.remote.dto.ParentApprovalNeededException) {
                         CirclesUiState.ParentApprovalNeeded
                     } else {
-                        CirclesUiState.Error(it.plainText("Failed to create circle"), it.quotaError, it.premiumErrorCode)
+                        CirclesUiState.Error(it.plainTextOrNull(), it.quotaError, it.premiumErrorCode, R.string.circles_create_failed)
                     }
                 }
             )
@@ -419,7 +424,7 @@ class CirclesViewModel @Inject constructor(
                     _selectedCircle.value = null
                     CirclesUiState.CircleLeft
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to leave circle")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_leave_failed) }
             )
         }
     }
@@ -441,7 +446,7 @@ class CirclesViewModel @Inject constructor(
                     _selectedCircle.value = null
                     CirclesUiState.CircleDeleted
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to delete circle")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_delete_failed) }
             )
         }
     }
@@ -464,14 +469,14 @@ class CirclesViewModel @Inject constructor(
         }
     }
 
-    private fun inviteOutcome(result: Result<*>, failed: String = "Failed to invite member"): CirclesUiState = result.fold(
+    private fun inviteOutcome(result: Result<*>, @StringRes failed: Int = R.string.circles_invite_failed): CirclesUiState = result.fold(
         onSuccess = { CirclesUiState.MemberInvited },
         onFailure = {
             when (it) {
                 is com.pingolin.track.domain.repository.InviteeChangedException -> CirclesUiState.InviteeNeedsConfirmation(it)
                 // Kept while this phone is behind: it goes out by itself.
                 is com.pingolin.track.domain.pending.QueuedForSync -> CirclesUiState.Kept(it.line)
-                else -> CirclesUiState.Error(it.plainText(failed))
+                else -> CirclesUiState.Error(it.plainTextOrNull(), fallback = failed)
             }
         },
     )
@@ -494,7 +499,7 @@ class CirclesViewModel @Inject constructor(
                     android.util.Log.e("CirclesViewModel", "Invite failed: ${it.message}", it)
                 }
             }
-            _uiState.value = inviteOutcome(result, failed = "Failed to create invite")
+            _uiState.value = inviteOutcome(result, failed = R.string.circles_invite_create_failed)
         }
     }
 
@@ -503,14 +508,14 @@ class CirclesViewModel @Inject constructor(
             _uiState.value = CirclesUiState.Loading
             // Named before they go: the list row goes with them.
             val name = runCatching { circleRepository.observeMembers(circleId).first() }.getOrNull()
-                ?.firstOrNull { it.userId == userId }?.displayName?.takeIf { it.isNotBlank() } ?: "They"
+                ?.firstOrNull { it.userId == userId }?.displayName?.takeIf { it.isNotBlank() }
             val circleName = runCatching { circleRepository.getCircle(circleId)?.name }.getOrNull().orEmpty()
             val result = circleRepository.removeMember(circleId, userId)
             _uiState.value = result.fold(
                 onSuccess = { rekeyed ->
                     // Behind, it went through at once without a new key.
                     if (rekeyed) CirclesUiState.MemberRemoved
-                    else CirclesUiState.MemberRemovedWithoutRotation(null, com.pingolin.track.domain.pending.PendingLines.removed(name, circleName))
+                    else CirclesUiState.MemberRemovedWithoutRotation(null, removedFrom = circleName, removedName = name)
                 },
                 // A distinct state, not a plain Error: this is the one failure
                 // the user can still do something about, and the something is
@@ -519,7 +524,7 @@ class CirclesViewModel @Inject constructor(
                     CirclesUiState.MemberRemovalNeedsFallback(
                         circleId = circleId,
                         userId = userId,
-                        reason = it.plainText("Could not remove them."),
+                        reason = it.plainTextOrNull(),
                     )
                 }
             )
@@ -537,7 +542,7 @@ class CirclesViewModel @Inject constructor(
             val result = circleRepository.revokeMemberAccess(circleId, userId)
             _uiState.value = result.fold(
                 onSuccess = { CirclesUiState.MemberRemovedWithoutRotation(it) },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to remove member")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_remove_member_failed) }
             )
         }
     }
@@ -552,7 +557,7 @@ class CirclesViewModel @Inject constructor(
                     _selectedCircle.value = null
                     CirclesUiState.OwnershipTransferred
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to transfer ownership")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_transfer_failed) }
             )
         }
     }
@@ -611,11 +616,9 @@ class CirclesViewModel @Inject constructor(
                     // about something that did happen, just not by them.
                     if (e is OwnershipClaimExistsException) {
                         loadOwnershipClaim(circleId)
-                        CirclesUiState.OwnershipClaimAlreadyExists(
-                            e.plainText("Somebody has already asked to take over this circle")
-                        )
+                        CirclesUiState.OwnershipClaimAlreadyExists(e.plainTextOrNull())
                     } else {
-                        CirclesUiState.Error(e.plainText("Couldn't ask to take over this circle"))
+                        CirclesUiState.Error(e.plainTextOrNull(), fallback = R.string.circles_claim_ask_failed)
                     }
                 }
             )
@@ -638,7 +641,7 @@ class CirclesViewModel @Inject constructor(
                     _ownershipClaim.value = OwnershipClaimState(circleId, null)
                     CirclesUiState.OwnershipClaimRefused
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Couldn't refuse the claim")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_claim_refuse_failed) }
             )
         }
     }
@@ -652,7 +655,7 @@ class CirclesViewModel @Inject constructor(
                     _ownershipClaim.value = OwnershipClaimState(circleId, null)
                     CirclesUiState.OwnershipClaimWithdrawn
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Couldn't withdraw the claim")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_claim_withdraw_failed) }
             )
         }
     }
@@ -685,7 +688,7 @@ class CirclesViewModel @Inject constructor(
                 onSuccess = { CirclesUiState.MemberRoleUpdated },
                 onFailure = {
                     if (it is com.pingolin.track.domain.pending.QueuedForSync) CirclesUiState.Kept(it.line)
-                    else CirclesUiState.Error(it.plainText("Failed to update member role"))
+                    else CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_role_update_failed)
                 }
             )
         }
@@ -706,7 +709,7 @@ class CirclesViewModel @Inject constructor(
             val result = circleRepository.revokeInvite(circleId, inviteId)
             _uiState.value = result.fold(
                 onSuccess = { CirclesUiState.InviteRevoked },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to revoke invite")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_revoke_failed) }
             )
         }
     }
@@ -764,14 +767,21 @@ class CirclesViewModel @Inject constructor(
                 // Being renewed: the yes is kept and this phone joins by itself.
                 _waitingToJoin.value = circleRepository.waitingToJoin()
                 _uiState.value = CirclesUiState.Error(
-                    result.exceptionOrNull()?.plainTextOrNull() ?: "Failed to accept invite"
+                    result.exceptionOrNull()?.plainTextOrNull(), fallback = R.string.circles_accept_failed
                 )
                 return@launch
             }
             fetchReceivedInvites()
+            // A minor's own join: who in the circle sees their location, asked once, as soon as the members can be
+            // named. MainActivity shows it.
+            if (sessionManager.isMinor()) joinChoiceAsks?.get()?.joined(circleId, circleName, sessionManager.getUserId())
             _uiState.value = CirclesUiState.InviteAccepted(circleId, circleName)
         }
     }
+
+    /** This account, a minor, decides whether [userId] sees its location in [circleId]. */
+    suspend fun setLocationChoice(circleId: String, userId: String, shared: Boolean): Result<Boolean> =
+        circleRepository.setLocationChoice(circleId, userId, shared)
 
     /**
      * Current consent state for a circle, for the privacy dialog to render.
@@ -804,7 +814,7 @@ class CirclesViewModel @Inject constructor(
                     fetchReceivedInvites()
                     CirclesUiState.InviteDeclined(circleId)
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to decline invite")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_decline_failed) }
             )
         }
     }
@@ -969,7 +979,7 @@ class CirclesViewModel @Inject constructor(
      */
     private fun loadedPrivacy(circleId: String): PrivacySettingsResponse? =
         _privacySettings.value?.takeIf { it.circleId == circleId } ?: run {
-            _uiState.value = CirclesUiState.Error(PRIVACY_NOT_LOADED)
+            _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_privacy_not_loaded)
             null
         }
 
@@ -1008,11 +1018,11 @@ class CirclesViewModel @Inject constructor(
                     if (!current.shareRealtime && shareRealtime == true) circleRepository.resumedHere(circleId)
                     readPrivacy(circleId)
                 } else {
-                    _uiState.value = CirclesUiState.Error("Failed to update privacy settings")
+                    _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_privacy_update_failed)
                     privacyWriteUnsure(circleId)
                 }
             } catch (e: Exception) {
-                _uiState.value = CirclesUiState.Error("Failed to update privacy settings")
+                _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_privacy_update_failed)
                 privacyWriteUnsure(circleId)
             }
         }
@@ -1069,11 +1079,11 @@ class CirclesViewModel @Inject constructor(
                 if (response.isSuccessful) {
                     readPrivacy(circleId)
                 } else {
-                    _uiState.value = CirclesUiState.Error("Failed to enable bubble mode")
+                    _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_bubble_enable_failed)
                     privacyWriteUnsure(circleId)
                 }
             } catch (e: Exception) {
-                _uiState.value = CirclesUiState.Error("Failed to enable bubble mode")
+                _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_bubble_enable_failed)
                 privacyWriteUnsure(circleId)
             }
         }
@@ -1105,11 +1115,11 @@ class CirclesViewModel @Inject constructor(
                 if (response.isSuccessful) {
                     readPrivacy(circleId)
                 } else {
-                    _uiState.value = CirclesUiState.Error("Failed to disable bubble mode")
+                    _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_bubble_disable_failed)
                     privacyWriteUnsure(circleId)
                 }
             } catch (e: Exception) {
-                _uiState.value = CirclesUiState.Error("Failed to disable bubble mode")
+                _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_bubble_disable_failed)
                 privacyWriteUnsure(circleId)
             }
         }
@@ -1145,11 +1155,11 @@ class CirclesViewModel @Inject constructor(
                 if (response.isSuccessful) {
                     readPrivacy(circleId)
                 } else {
-                    _uiState.value = CirclesUiState.Error("Failed to update device visibility")
+                    _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_devices_update_failed)
                     privacyWriteUnsure(circleId)
                 }
             } catch (e: Exception) {
-                _uiState.value = CirclesUiState.Error("Failed to update device visibility")
+                _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_devices_update_failed)
                 privacyWriteUnsure(circleId)
             }
         }
@@ -1167,11 +1177,11 @@ class CirclesViewModel @Inject constructor(
                 if (response.isSuccessful && response.body()?.success == true) {
                     readPrivacy(circleId)
                 } else {
-                    _uiState.value = CirclesUiState.Error("Failed to pause sharing")
+                    _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_pause_failed)
                     privacyWriteUnsure(circleId)
                 }
             } catch (e: Exception) {
-                _uiState.value = CirclesUiState.Error("Failed to pause sharing")
+                _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_pause_failed)
                 privacyWriteUnsure(circleId)
             }
         }
@@ -1206,11 +1216,11 @@ class CirclesViewModel @Inject constructor(
                         readPrivacy(circleId)
                     }
                 } else {
-                    _uiState.value = CirclesUiState.Error("Failed to resume sharing")
+                    _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_resume_failed)
                     privacyWriteUnsure(circleId)
                 }
             } catch (e: Exception) {
-                _uiState.value = CirclesUiState.Error("Failed to resume sharing")
+                _uiState.value = CirclesUiState.Error(null, fallback = R.string.circles_resume_failed)
                 privacyWriteUnsure(circleId)
             }
         }
@@ -1226,12 +1236,12 @@ class CirclesViewModel @Inject constructor(
             _uiState.value = result.fold(
                 onSuccess = { count ->
                     if (count == 0) {
-                        CirclesUiState.Error("No places to share")
+                        CirclesUiState.Error(null, fallback = R.string.circles_no_places_to_share)
                     } else {
                         CirclesUiState.PlacesShared(count)
                     }
                 },
-                onFailure = { CirclesUiState.Error(it.plainText("Failed to share places")) }
+                onFailure = { CirclesUiState.Error(it.plainTextOrNull(), fallback = R.string.circles_share_places_failed) }
             )
         }
     }
@@ -1248,11 +1258,14 @@ sealed class CirclesUiState {
     object ParentApprovalNeeded : CirclesUiState()
     /** [quota]/[errorCode] are non-null when the failure was a subscription
      *  gate (402), e.g. the free circle-count limit, so the Fragment can
-     *  show the premium prompt. */
+     *  show the premium prompt.
+     *
+     *  [message]: words to show as they are (this app's own, or none); else the screen says [fallback]. */
     data class Error(
-        val message: String,
+        val message: String?,
         val quota: QuotaError? = null,
         val errorCode: String? = null,
+        @StringRes val fallback: Int = R.string.went_wrong_try_again,
     ) : CirclesUiState()
     data class CircleCreated(val circle: CircleEntity) : CirclesUiState()
     data class CircleJoined(val circle: CircleEntity) : CirclesUiState()
@@ -1267,19 +1280,22 @@ sealed class CirclesUiState {
     object MemberRemoved : CirclesUiState()
     /** eject-and-rotate was refused. Carries what is needed to offer the
      * no-rotation removal, plus the real reason, never a generic "please
-     * update your app" whatever actually went wrong. */
+     * update your app" whatever actually went wrong. A null [reason] isn't one
+     * to show: the screen says its own line. */
     data class MemberRemovalNeedsFallback(
         val circleId: String,
         val userId: String,
-        val reason: String,
+        val reason: String?,
     ) : CirclesUiState()
     /** [warning] is the server's sentence about what a removal without a
      *  rotation leaves behind. Null only if an older server omits it, in which
      *  case we say nothing rather than inventing reassurance. */
     data class MemberRemovedWithoutRotation(
         val warning: String?,
-        /** Before the usual line, when it went through while this phone was behind. */
-        val lead: String? = null,
+        /** When it went through while this phone was behind: the circle, said before the usual line. */
+        val removedFrom: String? = null,
+        /** ...and who was removed, when their name is known here. */
+        val removedName: String? = null,
     ) : CirclesUiState()
     object MemberRoleUpdated : CirclesUiState()
     /** Kept to go out once this phone catches up: [line] is its waiting line. */
@@ -1305,9 +1321,10 @@ sealed class CirclesUiState {
     /**
      * The server refused to open one because a claim is already live (409). Carries the
      * server's own sentence: it says who the situation belongs to better than a generic
-     * failure would, and this is not an error the user caused.
+     * failure would, and this is not an error the user caused. Null when there is none to
+     * show: the screen says its own.
      */
-    data class OwnershipClaimAlreadyExists(val message: String) : CirclesUiState()
+    data class OwnershipClaimAlreadyExists(val message: String?) : CirclesUiState()
 
     /** The owner said no. Permanent: the claimant must open a new claim to try again. */
     object OwnershipClaimRefused : CirclesUiState()
@@ -1346,8 +1363,14 @@ internal fun rekeyWarningFor(cause: String?): Int? = when (cause) {
     else -> null
 }
 
-/** What a write says when the circle's settings never loaded here, so nothing was sent. */
-internal const val PRIVACY_NOT_LOADED = "Your settings for this circle haven't loaded, so nothing was changed. Try again."
+/**
+ * The line a circle's row shows about its changes waiting to sync: how many wait to go out from
+ * this phone, else what a dropped one said.
+ */
+sealed interface PendingLine {
+    data class Waiting(val count: Int) : PendingLine
+    data class Said(val line: String) : PendingLine
+}
 
 /**
  * The battery switch's row: the level goes to the circle only while "Allow alerts on me" is on too,

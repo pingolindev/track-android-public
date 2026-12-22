@@ -110,10 +110,11 @@ class MainSourceSetIsGoogleFreeTest {
 
         assertEquals(
             "Expected the Firebase service and its manifest entry, the fused location " +
-                "provider, the keep-alive geofence, the Play Integrity manager and the FCM " +
-                "token provider to be the Google surface of this app. Found: $referencing",
+                "provider, the keep-alive geofence, the Play Integrity manager, the FCM " +
+                "token provider and Play Age Signals to be the Google surface of this app. Found: $referencing",
             listOf(
                 "AndroidManifest.xml",
+                "java/com/pingolin/track/domain/storeage/PlayStoreAgeSignals.kt",
                 "java/com/pingolin/track/location/FusedLocationProvider.kt",
                 "java/com/pingolin/track/service/KeepAliveGeofence.kt",
                 "java/com/pingolin/track/service/TrackFirebaseMessagingService.kt",

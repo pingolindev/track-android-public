@@ -130,47 +130,6 @@ class DateTimeFormatter @Inject constructor(
     }
 
     /**
-     * Format a timestamp as a relative time string (e.g., "2 minutes ago").
-     */
-    fun formatRelativeTime(timestamp: Long): String {
-        val now = System.currentTimeMillis()
-        val diff = now - timestamp
-
-        return when {
-            diff < 60_000 -> "just now"
-            diff < 3600_000 -> {
-                val minutes = diff / 60_000
-                if (minutes == 1L) "1 minute ago" else "$minutes minutes ago"
-            }
-            diff < 86400_000 -> {
-                val hours = diff / 3600_000
-                if (hours == 1L) "1 hour ago" else "$hours hours ago"
-            }
-            diff < 604800_000 -> {
-                val days = diff / 86400_000
-                if (days == 1L) "yesterday" else "$days days ago"
-            }
-            else -> formatDate(timestamp)
-        }
-    }
-
-    /**
-     * Format a timestamp for display with relative time if recent, otherwise date/time.
-     */
-    fun formatSmartDateTime(timestamp: Long): String {
-        val now = System.currentTimeMillis()
-        val diff = now - timestamp
-
-        return if (diff < 86400_000) {
-            // Less than 24 hours: show relative time
-            formatRelativeTime(timestamp)
-        } else {
-            // More than 24 hours: show date and time
-            formatDateTime(timestamp)
-        }
-    }
-
-    /**
      * Get the locale based on user's language preference.
      */
     fun getLocale(): Locale {

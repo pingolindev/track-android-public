@@ -18,10 +18,12 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.*
 import com.pingolin.track.domain.avatars.ReceivedPicture
 import com.pingolin.track.util.AccountIds
+import com.pingolin.track.util.Words
 import uniffi.pingolin_mobile.CryptoManager
 import uniffi.pingolin_mobile.EncryptedData
 import javax.inject.Inject
@@ -65,7 +67,9 @@ data class DecryptedCircleMembership(
     val keyVersion: Int,
     val joinedDayBucket: Int?,
     /** Only the export file's own key opened it: the server's word (see [ExportRepository.decryptExport]). */
-    val keyUnverified: Boolean = false
+    val keyUnverified: Boolean = false,
+    /** Pingolin hid the circle's name (format 1.13): [name] is empty, as the file carries none. */
+    val nameWithheld: Boolean = false,
 )
 
 data class DecryptedPlace(
@@ -139,7 +143,9 @@ class ExportRepository @Inject constructor(
     // This account's sharing key, which the export file's own key store needs.
     private val keyStorage: com.pingolin.track.util.KeyStorageCallbackImpl,
     // Whose photo the export's is: a picture is bound to its owner.
-    private val sessionManager: com.pingolin.track.util.SessionManager
+    private val sessionManager: com.pingolin.track.util.SessionManager,
+    // What an export that didn't finish says, in the phone's language.
+    private val words: Words,
 ) {
     /**
      * A new, empty key store: the export file's own ([decryptExport]). A seam for the tests,
@@ -405,7 +411,7 @@ class ExportRepository @Inject constructor(
 
                 if (!response.isSuccessful || response.body()?.success != true || response.body()?.data == null) {
                     // In this app's words, never the server's.
-                    return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't export your data just now.")))
+                    return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(R.string.export_failed_now))))
                 }
                 val page = response.body()!!.data!!
                 merged = mergePage(merged, page, outstanding)
@@ -433,13 +439,11 @@ class ExportRepository @Inject constructor(
             }
 
             if (truncated) {
-                return Result.failure(Exception(
-                    "The export couldn't be completed. Try a shorter date range."
-                ))
+                return Result.failure(Exception(words.get(R.string.export_try_shorter_range)))
             }
             onPages(pages)
             merged?.let { Result.success(it) }
-                ?: Result.failure(Exception("Export returned no data"))
+                ?: Result.failure(Exception(words.get(R.string.export_no_data)))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -805,6 +809,18 @@ class ExportRepository @Inject constructor(
 
     /** [membership] names its circle by the canonical id ([circleRowsOf]). */
     private fun decryptCircleMembership(membership: CircleMembershipExport, keys: ExportKeys): DecryptedCircleMembership? {
+        // A name Pingolin hid is not in the file (format 1.13): the membership stays, with no
+        // name and the mark that says why. Opening the empty name would drop the whole row.
+        if (membership.nameWithheld) {
+            return DecryptedCircleMembership(
+                circleId = membership.circleId,
+                name = "",
+                role = membership.role,
+                keyVersion = membership.keyVersion,
+                joinedDayBucket = membership.joinedDayBucket,
+                nameWithheld = true,
+            )
+        }
         return try {
             val (store, fromFile) = keys.storeFor(membership.circleId) ?: return null
 

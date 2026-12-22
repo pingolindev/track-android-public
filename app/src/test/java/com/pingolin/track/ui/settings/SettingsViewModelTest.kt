@@ -19,6 +19,7 @@
 package com.pingolin.track.ui.settings
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.ProfileResponse
@@ -182,8 +183,9 @@ class SettingsViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is SettingsUiState.Error)
-        // A runtime's own words never show: this app's line instead.
-        assertEquals("Failed to delete account", (state as SettingsUiState.Error).message)
+        // A runtime's own words never show: this app's line instead ("Failed to delete account").
+        assertNull((state as SettingsUiState.Error).message)
+        assertEquals(R.string.settings_delete_account_failed, state.fallback)
     }
 
     @Test
@@ -235,8 +237,9 @@ class SettingsViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is SettingsUiState.Error)
-        // Never the server's text.
-        assertEquals("Couldn't change your name just now.", (state as SettingsUiState.Error).message)
+        // Never the server's text: the screen's own, "Couldn't change your name just now."
+        assertNull((state as SettingsUiState.Error).message)
+        assertEquals(R.string.settings_name_change_failed, state.fallback)
     }
 
     @Test

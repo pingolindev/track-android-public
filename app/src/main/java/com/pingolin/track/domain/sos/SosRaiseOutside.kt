@@ -86,7 +86,14 @@ class SosRaiseOutside @Inject constructor(
      */
     fun noticeWaitingOnTheStore() = post(storeWaitingWords(context), waiting = true)
 
+    /**
+     * The notice about this person's own waiting request: silent, on the general alerts channel. Never the Circle
+     * notifications channel, which may ring through Do Not Disturb once the person allows it (DoNotDisturbQuestion):
+     * nothing about one's own request may light up a phone its owner silenced.
+     */
     private fun post(words: Pair<String, String>, waiting: Boolean) {
+        // Held for a minor's phone in Vermont, as every notice of the app's own is.
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.SOS)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val (title, text) = words
         val open = PendingIntent.getActivity(
@@ -97,7 +104,7 @@ class SosRaiseOutside @Inject constructor(
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, TrackApplication.SOS_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, TrackApplication.ALERTS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
@@ -115,11 +122,12 @@ class SosRaiseOutside @Inject constructor(
      * Once, and not silent: nobody may be coming, and that changes what the person does next. The
      * words are the iPhone's. It opens the Safety tab.
      *
-     * On the general alerts channel, with its sound, and never the SOS channel, which is for
-     * others' emergencies and rings through Do Not Disturb: the one person a sound can endanger is
-     * a raiser who silenced their phone. iOS's has the default sound and respects Focus too.
+     * On the general alerts channel, with its sound, and never the Circle notifications channel, which is for
+     * others' requests and rings through Do Not Disturb once the person allows it: the one person a sound can
+     * endanger is a raiser who silenced their phone. iOS's has the default sound and respects Focus too.
      */
     override fun deliveryNotice(verdict: SosDeliveryWatcher.Verdict) {
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.SOS)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val (title, text) = deliveryWords(verdict).let { (t, b) -> context.getString(t) to context.getString(b) }
         val open = PendingIntent.getActivity(

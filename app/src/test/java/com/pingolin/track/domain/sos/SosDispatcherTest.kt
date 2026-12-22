@@ -592,6 +592,63 @@ class SosDispatcherTest {
     private fun record(state: PendingRaise.State, raisedAt: Long = PRESS + 5 * SEC, told: Boolean = false) =
         PendingRaise(CIRCLE, PRESS, raisedAt, state, told)
 
+    // ---- a minor's raise names its recipients ----
+
+    private val named = listOf("b0b00000-0000-4000-8000-00000000b0b0", "da500000-0000-4000-8000-0000000000da")
+
+    @Test
+    fun `a minor's press sends the members its screen named, and keeps them while it waits`() = runTest {
+        val dispatcher = dispatcher()
+        coEvery { location.getCurrentLocation() } returns null
+        coEvery { positions.forRaise(CIRCLE, any(), any()) } returns SosSeal.PENDING
+        coEvery { sos.triggerSos(CIRCLE, any(), any(), any(), any(), named) } returnsMany listOf(
+            Result.failure(java.net.ConnectException("offline")),
+            Result.success(alert),
+        )
+
+        dispatcher.startCountdown(CIRCLE, named)
+        advanceTimeBy(5 * SEC)
+        runCurrent()
+        coVerify(exactly = 1) { sos.triggerSos(CIRCLE, SosSeal.PENDING, PRESS, any(), null, named) }
+        // Waiting for a connection: the record names them too, for a try after a restart.
+        assertEquals(named, kept.get()!!.shownTo)
+        advanceTimeBy(2 * MIN)
+        runCurrent()
+        coVerify(exactly = 2) { sos.triggerSos(CIRCLE, SosSeal.PENDING, PRESS, any(), null, named) }
+        coVerify(exactly = 0) { sos.triggerSos(CIRCLE, any(), any(), any(), any(), null) }
+    }
+
+    @Test
+    fun `after a restart a minor's waiting raise names the same members`() = runTest {
+        kept.put(record(PendingRaise.State.WAITING).copy(shownTo = named))
+        val dispatcher = dispatcher()
+        coEvery { location.getCurrentLocation() } returns null
+        coEvery { positions.forRaise(CIRCLE, PRESS, null) } returns SosSeal.UNAVAILABLE
+        coEvery { sos.triggerSos(CIRCLE, any(), any(), any(), any(), named) } returns Result.success(alert)
+
+        assertTrue(dispatcher.resumePending())
+        runCurrent()
+        coVerify(exactly = 1) { sos.triggerSos(CIRCLE, SosSeal.UNAVAILABLE, PRESS, PRESS + 5 * SEC, null, named) }
+    }
+
+    @Test
+    fun `Try again after a minor's refused raise names the same members`() = runTest {
+        val dispatcher = dispatcher()
+        coEvery { location.getCurrentLocation() } returns null
+        coEvery { positions.forRaise(CIRCLE, any(), any()) } returns SosSeal.PENDING
+        coEvery { sos.triggerSos(CIRCLE, any(), any(), any(), any(), named) } returnsMany listOf(
+            Result.failure(Exception("Could not notify your circle")),
+            Result.success(alert),
+        )
+        dispatcher.sendNow(CIRCLE, named)
+        runCurrent()
+        assertEquals(unsent(SosDispatcher.NotSent.Why.NOT_SENT), dispatcher.notSent.value)
+        dispatcher.tryAgain()
+        runCurrent()
+        coVerify(exactly = 2) { sos.triggerSos(CIRCLE, any(), any(), any(), null, named) }
+        assertEquals(SosDispatcher.Outcome.Sent(alert), dispatcher.outcome.value)
+    }
+
     @Test
     fun `a raise that waited seals when the countdown completed, never when it got through`() = runTest {
         val back = kotlinx.coroutines.CompletableDeferred<Unit>()

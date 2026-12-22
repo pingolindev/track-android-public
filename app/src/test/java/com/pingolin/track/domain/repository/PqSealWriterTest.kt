@@ -66,6 +66,8 @@ class PqSealWriterTest {
         roster: List<MemberResponse>,
         kemOf: (String) -> Boolean = { true },
         readsAlone: (String) -> Boolean = { false },
+        saidPqOnly: (String) -> Boolean = { false },
+        noClassical: (String) -> Boolean = { false },
     ) = roster.map {
         MemberPublicKeyResponse(
             it.userId, it.sharingPublicKey!!, it.signingPublicKey, it.keyVersion,
@@ -73,6 +75,8 @@ class PqSealWriterTest {
             kemKeySignature = if (kemOf(it.userId)) "kem-sig-${it.userId}" else null,
             // Track readiness: 13 = 1 | 4 | 8 for a member every session of whom reads a seal alone.
             pqReads = if (readsAlone(it.userId)) 13 else 5,
+            pqOnly = true.takeIf { _ -> saidPqOnly(it.userId) },
+            noClassicalCopy = true.takeIf { _ -> noClassical(it.userId) },
         )
     }
 
@@ -307,5 +311,227 @@ class PqSealWriterTest {
         assertEquals("seal-$me", byMember.getValue(me).pqWrap)
         assertTrue("our own copy keeps its wrap: we don't read alone here", byMember.getValue(me).encryptedCircleKey != null)
     }
-}
 
+    // ---- the writers' rule for key copies -----------------
+
+    @Test
+    fun `a member held to seals gets the seal alone, whatever readiness says - by what is kept here, or by the list's word`() = runTest {
+        for (how in listOf("kept", "listed")) {
+            val h = member(writers = true)
+            val roster = h.newcomer()
+            if (how == "kept") h.kept.membersHeld += "dan"
+            h.serverLists(roster, listed(roster, saidPqOnly = { how == "listed" && it == "dan" }))
+            val delivered = h.deliveriesAccepted()
+
+            assertEquals(how, 1, h.repository.deliverOwedAccess("c-1"))
+
+            val dan = delivered.getValue("dan")
+            assertEquals(how, "seal-dan", dan.pqWrap)
+            assertEquals(how, "seal-mldsa-dan", dan.pqWrapSignatureMldsa)
+            assertNull(how, dan.encryptedCircleKey)
+            assertNull(how, dan.ephemeralPublicKey)
+            assertNull(how, dan.wrapSignature)
+            clearAllMocks()
+        }
+    }
+
+    @Test
+    fun `a member held to seals whose seal cannot be made gets no copy - never the classical wrap`() = runTest {
+        val h = member(writers = true)
+        val roster = h.newcomer()
+        h.kept.membersHeld += "dan"
+        // No X-Wing key listed: the SDK seals nothing for Dan.
+        h.serverLists(roster, listed(roster, kemOf = { it != "dan" }))
+        val delivered = h.deliveriesAccepted()
+
+        assertEquals(0, h.repository.deliverOwedAccess("c-1"))
+        assertTrue(delivered.isEmpty())
+    }
+
+    @Test
+    fun `a rotation leaves a member held to seals pending when no seal can be made, and gives the others their copies`() = runTest {
+        val h = owner()
+        val roster = listOf(h.rosterMember(me, role = "owner"), h.rosterMember(ann), h.rosterMember(eve))
+        h.kept.membersHeld += ann
+        h.serverLists(roster, listed(roster, kemOf = { it != ann }))
+        val sent = slot<RotateKeysRequest>()
+        coEvery { h.tracksApi.rotateCircleKeys(fam, capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = RotateKeysResponse(newKeyVersion = 4), error = null))
+
+        h.repository.autoRotateIfNeeded(fam)
+
+        val byMember = sent.captured.memberKeys.associateBy { it.userId }
+        assertTrue("no copy for the member held to seals", ann !in byMember)
+        assertEquals(listOf(ann), sent.captured.pendingMembers)
+        assertTrue("the others keep the wrap with the seal beside it", byMember.getValue(eve).encryptedCircleKey != null)
+        assertEquals("seal-$eve", byMember.getValue(eve).pqWrap)
+        assertTrue(byMember.getValue(me).encryptedCircleKey != null)
+    }
+
+    // The servers' switch holds both ends and tells a writer per recipient.
+    // A member the list says `no_classical_copy` for is
+    // read as one it says `pq_only` for, whether the statement is theirs or this account's own.
+
+    @Test
+    fun `a member the list says takes no classical copy from this account gets the seal alone, or nothing without an X-Wing key`() = runTest {
+        // With a seal to send: the seal alone, though readiness does not say "reads alone".
+        var h = member(writers = true)
+        var roster = h.newcomer()
+        h.serverLists(roster, listed(roster, noClassical = { it == "dan" }))
+        var delivered = h.deliveriesAccepted()
+        assertEquals(1, h.repository.deliverOwedAccess("c-1"))
+        val dan = delivered.getValue("dan")
+        assertEquals("seal-dan", dan.pqWrap)
+        assertEquals("seal-mldsa-dan", dan.pqWrapSignatureMldsa)
+        assertNull(dan.encryptedCircleKey)
+        assertNull(dan.ephemeralPublicKey)
+        assertNull(dan.wrapSignature)
+        clearAllMocks()
+
+        // No X-Wing key listed for them: the list's word still reaches the writer, and there is
+        // no copy at all, never the wrap the server would refuse.
+        h = member(writers = true)
+        roster = h.newcomer()
+        h.serverLists(roster, listed(roster, kemOf = { it != "dan" }, noClassical = { it == "dan" }))
+        delivered = h.deliveriesAccepted()
+        assertEquals(0, h.repository.deliverOwedAccess("c-1"))
+        assertTrue(delivered.isEmpty())
+    }
+
+    @Test
+    fun `a rotation by an account the server takes no classical copies from seals alone, and leaves a member with no X-Wing key pending`() = runTest {
+        val h = owner()
+        val roster = listOf(h.rosterMember(me, role = "owner"), h.rosterMember(ann), h.rosterMember(eve))
+        // The server says it for every row, this account's own included: the caller has made its statement.
+        h.serverLists(roster, listed(roster, kemOf = { it != ann }, noClassical = { true }))
+        val sent = slot<RotateKeysRequest>()
+        coEvery { h.tracksApi.rotateCircleKeys(fam, capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = RotateKeysResponse(newKeyVersion = 4), error = null))
+
+        h.repository.autoRotateIfNeeded(fam)
+
+        val byMember = sent.captured.memberKeys.associateBy { it.userId }
+        assertTrue("no copy for the member with no X-Wing key", ann !in byMember)
+        assertEquals(listOf(ann), sent.captured.pendingMembers)
+        for (member in listOf(eve, me)) {
+            val copy = byMember.getValue(member)
+            assertEquals(member, "seal-$member", copy.pqWrap)
+            assertNull("$member: no classical wrap", copy.encryptedCircleKey)
+            assertNull(member, copy.ephemeralPublicKey)
+        }
+    }
+
+    @Test
+    fun `an invitation the lookup says no classical copy is taken for carries the seal alone, or no copy at all`() = runTest {
+        fun TrustHarness.lookupSays(kemListed: Boolean) {
+            coEvery { tracksApi.lookupPublicKey("dan@x.test") } returns Response.success(
+                ApiResponse(
+                    success = true,
+                    data = UserPublicKeyResponse(
+                        "dan@x.test", sharing(invitee), invitee, signing(invitee),
+                        kemPublicKey = "kem-$invitee".takeIf { kemListed }, kemKeySignature = "kem-sig-$invitee".takeIf { kemListed },
+                        pqReads = 5, noClassicalCopy = true,
+                    ),
+                    error = null,
+                ),
+            )
+        }
+        var h = inviter(writers = true)
+        h.lookupSays(kemListed = true)
+        var sent = h.invitationsTaken()
+        assertTrue(h.repository.inviteToCircle("c-1", "dan@x.test").isSuccess)
+        assertEquals("seal-$invitee", sent.captured.pqWrap)
+        assertNull(sent.captured.encryptedCircleKey)
+        assertNull(sent.captured.wrapSignature)
+        clearAllMocks()
+
+        h = inviter(writers = true)
+        h.lookupSays(kemListed = false)
+        sent = h.invitationsTaken()
+        assertTrue(h.repository.inviteToCircle("c-1", "dan@x.test").isSuccess)
+        assertNull(sent.captured.encryptedCircleKey)
+        assertNull(sent.captured.wrapSignature)
+        assertNull(sent.captured.pqWrap)
+    }
+
+    @Test
+    fun `once this account is held to pairs its own copy is the seal alone, and the others still get their wrap`() = runTest {
+        val h = owner()
+        val roster = listOf(h.rosterMember(me, role = "owner"), h.rosterMember(ann))
+        h.kept.selfHeld = true
+        h.serverLists(roster, listed(roster))
+        val sent = slot<RotateKeysRequest>()
+        coEvery { h.tracksApi.rotateCircleKeys(fam, capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = RotateKeysResponse(newKeyVersion = 4), error = null))
+
+        h.repository.autoRotateIfNeeded(fam)
+
+        val byMember = sent.captured.memberKeys.associateBy { it.userId }
+        assertEquals("seal-$me", byMember.getValue(me).pqWrap)
+        assertEquals("seal-mldsa-$me", byMember.getValue(me).pqWrapSignatureMldsa)
+        assertNull("its own copy is a seal alone", byMember.getValue(me).encryptedCircleKey)
+        // A member who is not held to seals: the wrap for their older apps, the paired seal beside it.
+        assertTrue(byMember.getValue(ann).encryptedCircleKey != null)
+        assertEquals("seal-mldsa-$ann", byMember.getValue(ann).pqWrapSignatureMldsa)
+    }
+
+    @Test
+    fun `an account held to pairs sends no seal with one half - the wrap goes alone, and its own copy stops the change`() = runTest {
+        val h = owner()
+        val roster = listOf(h.rosterMember(me, role = "owner"), h.rosterMember(ann))
+        h.kept.selfHeld = true
+        h.serverLists(roster, listed(roster))
+        // The SDK could not make the ML-DSA half (no root, or the key store away).
+        every { h.cryptoManager.sealCircleKeyForMember(any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            uniffi.pingolin_mobile.CircleKeySeal("seal-${arg<String>(3)}", "seal-sig-${arg<String>(3)}", null)
+        }
+        val sent = slot<RotateKeysRequest>()
+        coEvery { h.tracksApi.rotateCircleKeys(fam, capture(sent)) } returns
+            Response.success(ApiResponse(success = true, data = RotateKeysResponse(newKeyVersion = 4), error = null))
+
+        h.repository.autoRotateIfNeeded(fam)
+
+        // Its own copy could only be a paired seal: nothing was sent, and the key it made is dropped.
+        assertTrue(!sent.isCaptured)
+        verify { h.cryptoManager.discardUnconfirmedRotation(fam) }
+    }
+
+    @Test
+    fun `an invitation for an account the lookup says is post-quantum only carries the seal alone, or no copy at all`() = runTest {
+        fun TrustHarness.lookupSays(kemListed: Boolean) {
+            coEvery { tracksApi.lookupPublicKey("dan@x.test") } returns Response.success(
+                ApiResponse(
+                    success = true,
+                    data = UserPublicKeyResponse(
+                        "dan@x.test", sharing(invitee), invitee, signing(invitee),
+                        kemPublicKey = "kem-$invitee".takeIf { kemListed }, kemKeySignature = "kem-sig-$invitee".takeIf { kemListed },
+                        pqReads = 5, pqOnly = true,
+                    ),
+                    error = null,
+                ),
+            )
+        }
+        // With a seal: the seal alone, though readiness (5) does not say "reads alone".
+        var h = inviter(writers = true)
+        h.lookupSays(kemListed = true)
+        var sent = h.invitationsTaken()
+        assertTrue(h.repository.inviteToCircle("c-1", "dan@x.test").isSuccess)
+        assertEquals("seal-$invitee", sent.captured.pqWrap)
+        assertEquals("seal-mldsa-$invitee", sent.captured.pqWrapSignatureMldsa)
+        assertNull(sent.captured.encryptedCircleKey)
+        assertNull(sent.captured.ephemeralPublicKey)
+        assertNull(sent.captured.wrapSignature)
+        clearAllMocks()
+
+        // No seal can be made: the invitation goes out without a copy, never with the wrap.
+        h = inviter(writers = true)
+        h.lookupSays(kemListed = false)
+        sent = h.invitationsTaken()
+        assertTrue(h.repository.inviteToCircle("c-1", "dan@x.test").isSuccess)
+        assertNull(sent.captured.encryptedCircleKey)
+        assertNull(sent.captured.ephemeralPublicKey)
+        assertNull(sent.captured.wrapSignature)
+        assertNull(sent.captured.pqWrap)
+        assertNull(sent.captured.pqWrapSignature)
+    }
+}

@@ -97,6 +97,7 @@ class NotificationTickleFetcherTest {
         cryptoManager = cryptoManager,
         notificationNames = notificationNames,
         myAlertResponders = myAlertResponders,
+        words = com.pingolin.track.testutil.EnglishWords,
     )
 
     /**

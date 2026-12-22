@@ -27,6 +27,7 @@ import com.pingolin.track.domain.repository.LocationRepository
 import com.pingolin.track.domain.repository.NotificationRepository
 import com.pingolin.track.domain.repository.PlaceRepository
 import com.pingolin.track.domain.repository.SosRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.ui.map.MapViewModel
 import com.pingolin.track.ui.places.PlacesViewModel
 import com.pingolin.track.ui.sos.SosViewModel
@@ -154,6 +155,7 @@ class ColdStartUnopenableDatabaseTest {
             boundaryRepository = dagger.Lazy { mockk(relaxed = true) }, placeAlertEvaluator = mockk(relaxed = true),
             currentKeyGate = mockk(relaxed = true), queuedCircleLocationDao = dao(), approximateMembers = mockk(relaxed = true),
             newestOwnFix = mockk(relaxed = true), pauseIntervals = mockk(relaxed = true), approximateIntervals = mockk(relaxed = true),
+            words = EnglishWords,
         )
         circles = CircleRepository(
             previousIdentityLoader = mockk(relaxed = true), context = mockk(relaxed = true), tracksApi = api,
@@ -164,31 +166,36 @@ class ColdStartUnopenableDatabaseTest {
             pendingChanges = mockk(relaxed = true), sosRepository = dagger.Lazy { sos },
             pauseIntervals = mockk(relaxed = true), approximateIntervals = mockk(relaxed = true),
             avatars = dagger.Lazy { mockk(relaxed = true) },
+            words = EnglishWords,
         )
         sos = SosRepository(
             tracksApi = api, sosAlertDao = dao(), sessionManager = session, cryptoManager = crypto,
             circleRepository = dagger.Lazy { circles }, currentKeyGate = mockk(relaxed = true), owedWipe = mockk(relaxed = true),
             alertHandler = dagger.Lazy { mockk(relaxed = true) }, circleDao = dao(), circleMemberDao = dao(),
             positions = mockk(relaxed = true),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         places = PlaceRepository(
             tracksApi = api, placeDao = dao(), placeAlertDao = dao(), cryptoManager = crypto, locationRepository = locations,
             sessionManager = session, circleRepository = dagger.Lazy { circles }, pendingChanges = mockk(relaxed = true),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         notifications = NotificationRepository(
             tracksApi = api, notificationDao = dao(), placeDao = dao(), destinationRepository = mockk(relaxed = true),
-            notificationNames = mockk(relaxed = true), sessionManager = session,
+            notificationNames = mockk(relaxed = true), sessionManager = session, words = com.pingolin.track.testutil.EnglishWords,
         )
         pending = com.pingolin.track.domain.pending.PendingChanges(
             dao = dao(), sessionManager = session, scheduler = mockk(relaxed = true), circleDao = dao(), circleMemberDao = dao(),
+            words = EnglishWords,
         )
         alertRules = com.pingolin.track.domain.repository.AlertRuleRepository(
             tracksApi = api, alertRuleDao = dao(), sessionManager = session, cryptoManager = crypto,
-            currentKeyGate = mockk(relaxed = true), pendingChanges = pending,
+            currentKeyGate = mockk(relaxed = true), pendingChanges = pending, words = EnglishWords,
         )
         inactivity = com.pingolin.track.domain.repository.InactivityAlertRepository(
             tracksApi = api, inactivityAlertDao = dao(), localInactivityEventDao = dao(), circleMemberDao = dao(),
             sessionManager = session, cryptoManager = crypto, currentKeyGate = mockk(relaxed = true), pendingChanges = pending,
+            words = EnglishWords,
         )
     }
 
@@ -223,6 +230,7 @@ class ColdStartUnopenableDatabaseTest {
             // Nothing pressed: its outcome, as the real one's, never ends.
             sosDispatcher = mockk(relaxed = true) { every { outcome } returns MutableStateFlow(null) },
             notificationNames = mockk(relaxed = true),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         // Their scopes end with the test, a failed check too: a look again that never ends would
         // otherwise keep the test scheduler busy for good.
@@ -287,9 +295,11 @@ class ColdStartUnopenableDatabaseTest {
         val bell = com.pingolin.track.ui.notifications.NotificationsViewModel(notifications)
         val rules = com.pingolin.track.ui.alerts.rules.AlertRulesViewModel(
             alertRuleRepository = alertRules, circleRepository = circles, pendingChanges = pending,
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         val inactive = com.pingolin.track.ui.alerts.inactivity.InactivityAlertsViewModel(
             inactivityAlertRepository = inactivity, circleRepository = circles, checkInRepository = mockk(relaxed = true),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         val history = com.pingolin.track.ui.alerts.history.AlertEventsViewModel(
             alertRuleRepository = alertRules, inactivityAlertRepository = inactivity, circleRepository = circles,

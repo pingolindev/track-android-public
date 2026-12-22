@@ -94,6 +94,17 @@ data class AuthConfigResponse(
     @SerializedName("turnstileSiteKey") val turnstileSiteKey: String?,
     /** The Terms in force, which "I'm 18 now" sends back (any other version is refused). */
     @SerializedName("termsVersion") val termsVersion: String? = null,
+    /**
+     * The app's declared significant changes, each with when it takes effect.
+     * Absent from an older server: none.
+     */
+    @SerializedName("significantChanges") val significantChanges: List<SignificantChangeResponse>? = null,
+)
+
+/** One of `/api/config`'s `significantChanges`: `effectiveAt` is RFC 3339. The description is for parents. */
+data class SignificantChangeResponse(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("effectiveAt") val effectiveAt: String? = null,
 )
 
 // ===== Auth DTOs =====
@@ -253,13 +264,12 @@ data class UserResponse(
     @SerializedName("minor") val minor: MinorResponse? = null,
     /** What every active session of the account reads (post-quantum): Track bit 8 = seals alone. */
     @SerializedName("pq_reads") val pqReads: AccountPqReads? = null,
+    /** The account's own post-quantum-only statements, per product; absent when it has made none. */
+    @SerializedName("pq_only") val pqOnly: AccountPqOnly? = null,
 ) {
     /** True if user has any active or trialing subscription */
     val isPremium: Boolean
         get() = subscriptions?.any { it.status == "active" || it.status == "trialing" } == true
-
-    val tierLabel: String
-        get() = if (isPremium) "Premium" else "Free"
 }
 
 /** Effective premium entitlement from the Track server: own subscription OR
@@ -553,7 +563,9 @@ data class CreateDeviceRequest(
     @SerializedName("encrypted_device_type") val encryptedDeviceType: EncryptedBlobRequest,
     @SerializedName("push_token") val pushToken: String?,
     @SerializedName("push_type") val pushType: String?,
-    @SerializedName("push_endpoint") val pushEndpoint: String? = null
+    @SerializedName("push_endpoint") val pushEndpoint: String? = null,
+    /** A minor's phone in Vermont; null for an adult's: left out. */
+    @SerializedName("vermont") val vermont: Boolean? = null,
 )
 
 /** Device name and type come back encrypted; only this user can read them. */
@@ -581,15 +593,21 @@ data class DeviceResponse(
 data class UpdatePushTokenRequest(
     @SerializedName("push_token") val pushToken: String?,
     @SerializedName("push_type") val pushType: String,
-    @SerializedName("push_endpoint") val pushEndpoint: String? = null
+    @SerializedName("push_endpoint") val pushEndpoint: String? = null,
+    /** A minor's phone in Vermont, as [CreateDeviceRequest.vermont]. */
+    @SerializedName("vermont") val vermont: Boolean? = null,
 )
+
+/** `PATCH /api/v1/devices/by-session/{session_id}`: only `vermont` here. */
+data class PatchDeviceBySessionRequest(@SerializedName("vermont") val vermont: Boolean)
 
 // ===== Circle DTOs =====
 
 data class CreateCircleRequest(
     @SerializedName("encrypted_name") val encryptedName: EncryptedPayload,
-    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload,
-    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String,
+    /** The creator's own classical copy; null (not sent) when the copy is the seal alone. */
+    @SerializedName("encrypted_circle_key") val encryptedCircleKey: EncryptedPayload?,
+    @SerializedName("ephemeral_public_key") val ephemeralPublicKey: String?,
     /** The creator's agreement to the location notice, recorded with the creation. */
     @SerializedName("location_consent") val locationConsent: GrantLocationConsentRequest? = null,
     /** The id reserve-id gave this account, and the genesis record that binds it. Together or neither. */
@@ -673,6 +691,12 @@ data class CircleResponse(
      * then nothing is checked.
      */
     @SerializedName("name_key_version") val nameKeyVersion: Int? = null,
+    /**
+     * Pingolin hid this circle's name after a report: the app shows a neutral name
+     * ([CircleRepository.shownName]) and never seals the hidden one again ([CircleRepository.sealableName]).
+     * The sealed name still comes, and still checks a first copy. Absent (false) from older servers.
+     */
+    @SerializedName("name_withheld") val nameWithheld: Boolean = false,
     /**
      * Some other member is owed the circle's current copy: they hold none, an older one,
      * or asked for a fresh one. Which of them, and whether this device
@@ -856,6 +880,17 @@ data class UserPublicKeyResponse(
     @SerializedName("kem_key_signature") val kemKeySignature: String? = null,
     /** The account's Track readiness, listed with its X-Wing key (bit 8: reads a seal alone). */
     @SerializedName("pq_reads") val pqReads: Int? = null,
+    /**
+     * The lookup says the account has made its post-quantum-only
+     * statement. Unverified, and enough to be stricter: its copy
+     * is then a seal alone or none (the writers' rule).
+     */
+    @SerializedName("pq_only") val pqOnly: Boolean? = null,
+    /**
+     * The lookup says a classical copy for them would be refused from this account (the
+     * switch holds both ends: their statement, or this account's own). Read as [pqOnly].
+     */
+    @SerializedName("no_classical_copy") val noClassicalCopy: Boolean? = null,
 )
 
 /**
@@ -1149,6 +1184,21 @@ data class MemberPublicKeyResponse(
     @SerializedName("mldsa_public_key") val mldsaPublicKey: String? = null,
     @SerializedName("pq_keys_signature") val pqKeysSignature: String? = null,
     @SerializedName("pq_keys_mldsa_signature") val pqKeysMldsaSignature: String? = null,
+    /**
+     * The member's post-quantum-only statement for Track: [pqOnly] true or
+     * absent on every answer, its two signatures (hex) with include_mldsa=1
+     * (MlDsaPinPass verifies them under the member's pins and keeps the statement). Last, as above.
+     */
+    @SerializedName("pq_only") val pqOnly: Boolean? = null,
+    @SerializedName("pq_only_signature") val pqOnlySignature: String? = null,
+    @SerializedName("pq_only_mldsa_signature") val pqOnlyMldsaSignature: String? = null,
+    /**
+     * A classical copy of a key for this member would be refused from this
+     * account (the switch holds both ends): the member has made their
+     * statement, or this account has, and the server's switch is on. True or absent. A writer
+     * reads it as [pqOnly]: the seal alone, or no copy. Last, as above.
+     */
+    @SerializedName("no_classical_copy") val noClassicalCopy: Boolean? = null,
 )
 
 /**
@@ -1268,6 +1318,12 @@ data class MemberResponse(
     /** Hex-encoded Ed25519 signing public key. May be null for legacy
      * members. */
     @SerializedName("signing_public_key") val signingPublicKey: String? = null,
+    /**
+     * The member has made their post-quantum-only statement for
+     * Track: true, or absent. Only a reason to ask for the statement
+     * itself (MlDsaPinPass): absent says nothing about a statement this device has kept.
+     */
+    @SerializedName("pq_only") val pqOnly: Boolean? = null,
     /** Hex-encoded Ed25519 signature on the wrapped circle key bound to this
      * member. May be null for legacy wraps. */
     @SerializedName("wrap_signature") val wrapSignature: String? = null,
@@ -1311,7 +1367,25 @@ data class MemberResponse(
     @SerializedName("history_sharing") val historySharing: String? = null,
     /** The picture this member shares with the circle ([CircleAvatarResponse]); null for none. Never stored. */
     @SerializedName("avatar_id") val avatarId: String? = null,
+    /**
+     * This member is a minor who hasn't shared their location with you: nothing of
+     * where they are reaches you. Absent (an older server): false.
+     */
+    @SerializedName("location_hidden_from_you") val locationHiddenFromYou: Boolean = false,
+    /** You (a minor) haven't shared your location with this member. Absent: false. */
+    @SerializedName("your_location_hidden") val yourLocationHidden: Boolean = false,
+    /**
+     * Where this member's location history starts for the circle when it starts at a moment of their own: the
+     * latest moment they turned it on as a minor, `YYYY-MM-DDTHH:MM:SS.sssZ`. Read by
+     * [com.pingolin.track.domain.history.HistoryShownFrom]. Absent: no such moment.
+     */
+    @SerializedName("history_shown_from") val historyShownFrom: String? = null,
 )
+
+/** `PUT /api/v1/circles/{id}/members/{user_id}/location-choice`, and its answer. */
+data class LocationChoiceRequest(@SerializedName("shared") val shared: Boolean)
+
+data class LocationChoiceResponse(@SerializedName("shared") val shared: Boolean = false)
 
 /** `POST /circles/{id}/members/{user_id}/update-request`. */
 data class MemberUpdateRequestResponse(
@@ -1895,7 +1969,12 @@ data class TriggerSosRequest(
     /** E2EE: Day bucket for coarse timing (days since Unix epoch) */
     @SerializedName("day_bucket") val dayBucket: Int,
     /** E2EE: Encrypted precise timestamp (encrypted with circle key) */
-    @SerializedName("encrypted_timestamp") val encryptedTimestamp: EncryptedPayload
+    @SerializedName("encrypted_timestamp") val encryptedTimestamp: EncryptedPayload,
+    /**
+     * A minor's SOS: the members its screen named before the button, who get it and
+     * the location while it is active. Null for anyone else: left out of the request.
+     */
+    @SerializedName("shown_to") val shownTo: List<String>? = null,
 )
 
 /**
@@ -2393,8 +2472,10 @@ data class DeviceExport(
  */
 data class CircleMembershipExport(
     @SerializedName("circle_id") val circleId: String,
-    /** Encrypted circle name */
+    /** Encrypted circle name. Empty when [nameWithheld]. */
     @SerializedName("encrypted_name") val encryptedName: EncryptedPayload,
+    /** Format 1.13: Pingolin hid the circle's name after a report; the file carries none. */
+    @SerializedName("name_withheld") val nameWithheld: Boolean = false,
     /** User's role in the circle */
     val role: String,
     /** Encrypted circle key for this user */
@@ -3288,6 +3369,11 @@ data class MinorResponse(
     @SerializedName("approved_by") val approvedBy: String? = null,
     @SerializedName("approved_at") val approvedAt: String? = null,
     @SerializedName("pending_request") val pendingRequest: Boolean = false,
+    /**
+     * A parent's approval in force covers keeping this install's store install id:
+     * the app sends it once, and again with each store check while this stays true. Absent: false.
+     */
+    @SerializedName("store_install_wanted") val storeInstallWanted: Boolean = false,
 )
 
 data class AskParentRequest(@SerializedName("parent_email") val parentEmail: String)
@@ -3299,6 +3385,33 @@ data class GrownUpRequest(@SerializedName("terms_version") val termsVersion: Str
 /** A redeem's or "I'm 18 now"'s answer: the account's `minor` now (null: an adult). */
 data class MinorAnswer(@SerializedName("minor") val minor: MinorResponse? = null)
 
+/**
+ * `POST /api/v1/family/lower-age-group`: the account moved to the younger group the
+ * store gave, behind the password check ([reauthToken], re-auth step 2's).
+ */
+data class LowerAgeGroupRequest(
+    @SerializedName("age_group") val ageGroup: String,
+    @SerializedName("reauth_token") val reauthToken: String,
+)
+
+/**
+ * `PUT /api/v1/family/store-install`: a minor's Google Play install id, kept by auth
+ * only to act on a parent's withdrawal through the store.
+ */
+data class StoreInstallRequest(
+    @SerializedName("platform") val platform: String,
+    @SerializedName("install_id") val installId: String,
+)
+
 /** `/auth/me`'s `pq_reads`: what every active session of the account reads, per product. */
 data class AccountPqReads(val track: Int = 0, val note: Int = 0)
+
+/** `/auth/me`'s `pq_only`: the account's own post-quantum-only statements, per product. */
+data class AccountPqOnly(val track: PqOnlySignatures? = null, val note: PqOnlySignatures? = null)
+
+/** One post-quantum-only statement's two signatures, base64: Ed25519 (64 bytes) and ML-DSA-65 (3309). */
+data class PqOnlySignatures(
+    val signature: String? = null,
+    @SerializedName("mldsa_signature") val mldsaSignature: String? = null,
+)
 

@@ -39,8 +39,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** The sign's state and the circles behind it, as the pill and the sheet show them. */
-data class Sign(val state: SignState, val circles: List<SignCircle>)
+/**
+ * The sign's state and the circles behind it, as the pill and the sheet show them. [notificationsOff]: a known
+ * minor whose notifications are off, said under the state without asking anything.
+ */
+data class Sign(val state: SignState, val circles: List<SignCircle>, val notificationsOff: Boolean = false)
 
 /**
  * The map's sign (who can see you): the circles, their members and this account's privacy settings as kept
@@ -50,6 +53,7 @@ data class Sign(val state: SignState, val circles: List<SignCircle>)
  */
 @HiltViewModel
 class WhoCanSeeYouViewModel @Inject constructor(
+    @param:dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     circleDao: CircleDao,
     circleMemberDao: CircleMemberDao,
     privacySettingDao: PrivacySettingDao,
@@ -78,6 +82,13 @@ class WhoCanSeeYouViewModel @Inject constructor(
         canSend.value = value
     }
 
+    private val canRestart = MutableStateFlow(true)
+
+    /** Whether Track can start again by itself once Android stops it: "Allow all the time" (always before Android 10). */
+    fun setCanRestart(value: Boolean) {
+        canRestart.value = value
+    }
+
     private val tick = flow {
         while (true) {
             emit(System.currentTimeMillis())
@@ -94,9 +105,21 @@ class WhoCanSeeYouViewModel @Inject constructor(
         WhoCanSeeYou.circles(sessionManager.getUserId(), circles, members, settings, now)
     }
 
+    /** Read again with each read of the circles and on [recheckNotifications]: Android's settings change out of sight. */
+    private val notificationsLook = MutableStateFlow(0)
+
+    /** The map came back to the front: notifications may have been turned on or off meanwhile. */
+    fun recheckNotifications() {
+        notificationsLook.value++
+    }
+
+    /** A known minor whose notifications are off: the sign says so. */
+    private fun notificationsOff(): Boolean =
+        sessionManager.isMinor() && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+
     /** Null until the first read: the pill stays hidden rather than say "Only you" before it knows. */
-    val sign: StateFlow<Sign?> = combine(circles, canSend, privacyZones.liveZone) { circles, canSend, zone ->
-        Sign(WhoCanSeeYou.state(circles, canSend, zone), circles)
+    val sign: StateFlow<Sign?> = combine(circles, canSend, canRestart, privacyZones.liveZone, notificationsLook) { circles, canSend, canRestart, zone, _ ->
+        Sign(WhoCanSeeYou.state(circles, canSend, canRestart, zone), circles, notificationsOff())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private companion object {

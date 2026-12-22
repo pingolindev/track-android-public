@@ -118,11 +118,11 @@ class OneShotFixTest {
      */
     @Test
     fun `a pending trip start sends the newest fix, never an older cached one`() {
-        assertTrue(handle.indexOf("if (alreadySent) return") < handle.indexOf("val tripStartSend = forceSendNextFix"))
+        assertTrue(handle.indexOf("if (alreadySent) return") < handle.indexOf("tripStartSend = forceSendNextFix"))
         val liveness = body("private fun maybeSendLivenessCheckIn(")
         assertTrue(liveness.indexOf("adoptNewerOwnFix()") < liveness.indexOf("val cached = lastKnownFix ?: return"))
         assertEquals(1, Regex("""handleLocationUpdate\(""").findAll(liveness).count())
-        assertTrue(liveness.contains("handleLocationUpdate(cached, isLivenessCheckIn = true)"))
+        assertTrue(liveness.contains("handleLocationUpdate(cached, isLivenessCheckIn = true, forcedCheckIn = force)"))
 
         val oldPlace = fix(at = 1_000)
         val sendNow = fix(at = 2_000)

@@ -73,6 +73,8 @@ class LocationHeartbeatWorker @AssistedInject constructor(
     private val newestOwnFix: com.pingolin.track.location.NewestOwnFix,
     /** This phone's battery level, for the sends made here. */
     private val battery: com.pingolin.track.util.BatteryLevel,
+    /** Whether the phone moved since a fix, for the re-send rule ([StillResend]). */
+    private val motionDetectionManager: com.pingolin.track.util.MotionDetectionManager,
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
@@ -92,7 +94,7 @@ class LocationHeartbeatWorker @AssistedInject constructor(
          * 45 minutes, because a healthy foreground service advances the
          * shared clock on its liveness check-in cadence rather than on the
          * user's send interval. In battery saver that cadence is the batch
-         * interval, up to an hour, so the threshold used there is
+         * interval, up to 30 minutes, so the threshold used there is
          * [heartbeatStaleThresholdMsFor]; this is its real-time value and
          * its floor.
          *
@@ -219,11 +221,11 @@ class LocationHeartbeatWorker @AssistedInject constructor(
          * this worker covers for it.
          *
          * 45 minutes in real-time mode. In battery saver the service's own cadence
-         * IS the batch interval (5/15/30/60 minutes), so at the 30- and 60-minute
-         * chips a fixed 45 minutes would call a healthy saver service "stale"
-         * between every pair of its own sends and add a redundant heartbeat fix +
-         * upload on top. Two batch intervals plus [SAVER_STALE_SLACK_MS] keeps
-         * "missed one send and its retry" as the definition of stuck.
+         * IS the batch interval (5/15/30 minutes), so at the 30-minute chip a
+         * fixed 45 minutes would call a healthy saver service "stale" after one
+         * late send and add a redundant heartbeat fix + upload on top. Two batch
+         * intervals plus [SAVER_STALE_SLACK_MS] keeps "missed one send and its
+         * retry" as the definition of stuck.
          */
         internal fun heartbeatStaleThresholdMsFor(batterySaver: Boolean, saverIntervalMinutes: Int): Long =
             if (!batterySaver) STALE_SEND_THRESHOLD_MS
@@ -482,6 +484,18 @@ class LocationHeartbeatWorker @AssistedInject constructor(
                 if (decision == LocationSendDecision.LIVENESS && newestOwnFix.goesBack(finalLocation)) {
                     Log.i(TAG, "Heartbeat check-in skipped: a newer position was already sent")
                     return@withTimeoutOrNull Result.success()
+                }
+                // A check-in claims "here now", so it follows the service's one rule (StillResend):
+                // a last known position older than it allows stays unsent rather than going out
+                // stamped now.
+                if (decision == LocationSendDecision.LIVENESS) {
+                    val fixElapsedMs = finalLocation.elapsedRealtimeNanos / 1_000_000L
+                    val ageMs = android.os.SystemClock.elapsedRealtime() - fixElapsedMs
+                    val movedSince = motionDetectionManager.movedSince(fixElapsedMs)
+                    if (!com.pingolin.track.service.StillResend.mayResend(ageMs, movedSince, LocationTrackingService.publishedPollIntervalMs)) {
+                        Log.i(TAG, "Heartbeat check-in skipped: the last position is ${ageMs / 60_000L} min old (moved since: $movedSince)")
+                        return@withTimeoutOrNull Result.success()
+                    }
                 }
                 Log.d(TAG, "Heartbeat $decision to ${targets.size} target(s): $targets (moved=${moved?.toInt()?.toString() ?: "no baseline"}m)")
                 // With this phone's battery level, as the service's sends carry it:

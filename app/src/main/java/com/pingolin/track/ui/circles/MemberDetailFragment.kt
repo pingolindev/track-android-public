@@ -78,6 +78,9 @@ class MemberDetailFragment : Fragment() {
     @Inject
     lateinit var reportSender: com.pingolin.track.ui.report.ReportSender
 
+    @Inject
+    lateinit var soundSettings: com.pingolin.track.domain.sounds.SoundSettingsStore
+
     private var _binding: FragmentMemberDetailBinding? = null
     private val binding get() = _binding!!
 
@@ -112,7 +115,7 @@ class MemberDetailFragment : Fragment() {
             val number = binding.tvSafetyNumber.text?.toString() ?: return@setOnClickListener
             val clipboard = requireContext()
                 .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("security code", number).apply {
+            val clip = ClipData.newPlainText(getString(R.string.member_detail_safety_number), number).apply {
                 // SECURITY: flag the clip sensitive so Android 13+ omits the cleartext
                 // preview in the clipboard UI and keeps the safety number out of clipboard
                 // history. EXTRA_IS_SENSITIVE is a compile-time String constant (inlined),
@@ -122,7 +125,7 @@ class MemberDetailFragment : Fragment() {
                 }
             }
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(requireContext(), "Copied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.member_detail_copied, Toast.LENGTH_SHORT).show()
         }
 
         binding.btnTechnicalDetails.setOnClickListener {
@@ -163,7 +166,7 @@ class MemberDetailFragment : Fragment() {
                 } else {
                     null
                 }
-                binding.tvSafetyNumber.text = sas ?: "Their security code isn't available yet."
+                binding.tvSafetyNumber.text = sas ?: getString(R.string.member_detail_code_unavailable)
                 // The line under the heading speaks of a code: only while one is shown.
                 binding.tvSafetyNumberHint.visibility = if (sas != null) View.VISIBLE else View.GONE
             }
@@ -171,7 +174,7 @@ class MemberDetailFragment : Fragment() {
     }
 
     private fun renderHeader(displayName: String) {
-        val name = displayName.ifBlank { "Unknown" }
+        val name = displayName.ifBlank { getString(R.string.member_unknown) }
         binding.tvDisplayName.text = name
         // One line under the code, and nothing about comparing: those who check a code
         // know what to do with it.
@@ -213,6 +216,14 @@ class MemberDetailFragment : Fragment() {
     private fun bindReport() {
         val another = !com.pingolin.track.util.AccountIds.same(userId, sessionManager.getUserId())
         binding.layoutReport.visibility = if (another) View.VISIBLE else View.GONE
+        // Their sound on this phone: another member only, as alerts about oneself take none.
+        binding.rowPersonSound.root.visibility = if (another) View.VISIBLE else View.GONE
+        if (another) {
+            com.pingolin.track.ui.settings.SoundPicker.bindPersonRow(
+                binding.rowPersonSound, userId, soundSettings,
+                generic = sessionManager.getNotificationDetailLevel() == com.pingolin.track.util.SessionManager.NOTIF_DETAIL_GENERIC,
+            )
+        }
         if (!another) return
         binding.btnReportMember.setOnClickListener {
             com.pingolin.track.ui.report.ReportDialog.show(
@@ -291,10 +302,13 @@ class MemberDetailFragment : Fragment() {
 
     private fun renderVerifiedSubtitle(verifiedAt: Long) {
         binding.tvVerifiedSubtitle.text = if (verifiedAt > 0L) {
-            val formatter = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-            "Verified ${formatter.format(Date(verifiedAt))}"
+            val formatter = SimpleDateFormat(
+                android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdyyyy"),
+                Locale.getDefault(),
+            )
+            getString(R.string.member_detail_verified_on, formatter.format(Date(verifiedAt)))
         } else {
-            "Not verified"
+            getString(R.string.member_detail_not_verified)
         }
     }
 

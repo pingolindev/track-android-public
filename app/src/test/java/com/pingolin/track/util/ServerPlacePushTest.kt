@@ -27,11 +27,13 @@ import com.pingolin.track.TrackApplication
 import com.pingolin.track.domain.placealerts.PlaceAlertEvaluator
 import com.pingolin.track.domain.placealerts.PlaceAlertRules
 import com.pingolin.track.domain.repository.LocationRepository
+import com.pingolin.track.testutil.BACKGROUND_WAIT_MS
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -52,7 +54,7 @@ import org.robolectric.annotation.Config
 class ServerPlacePushTest {
 
     private companion object {
-        const val WAIT_MS = 2_000L
+        const val WAIT_MS = BACKGROUND_WAIT_MS
 
         /** Nothing follows a wake that stopped: the time a wrongly continuing one gets to show itself. */
         const val SETTLE_MS = 500L
@@ -117,6 +119,7 @@ class ServerPlacePushTest {
             mockk(relaxed = true),
             dagger.Lazy { evaluator },
             dagger.Lazy { mockk(relaxed = true) },
+            ContextWords(context),
         ).also { it.placeWakeBackoffMs = longArrayOf(0L) }
     }
 
@@ -129,7 +132,7 @@ class ServerPlacePushTest {
     )
 
     @Test
-    fun `every backend place type posts at once, on the server's channel, in this app's own words when nothing here can name it`() {
+    fun `every backend place type posts at once, on the place alerts' channel, in this app's own words when nothing here can name it`() {
         // Titled by its event type, never the server's row title ("Member arrived at a place", in pushData),
         // though a plain place_alert takes its direction from that title.
         val expected = mapOf(
@@ -150,7 +153,10 @@ class ServerPlacePushTest {
         for ((id, words) in expected) {
             val posted = shadowOf(notificationManager).getNotification(stableId(id))
             assertNotNull(id, posted)
-            assertEquals(TrackApplication.ALERTS_CHANNEL_ID, posted.channelId)
+            // The place alerts' channel, so the sound picked for place alerts is the one heard first; not marked as
+            // found on this device.
+            assertEquals(TrackApplication.PLACE_ALERTS_LOCAL_CHANNEL_ID, posted.channelId)
+            assertFalse(posted.extras.getBoolean(AlertHandler.EXTRA_LOCAL_EVALUATED))
             assertEquals(id, words.first, posted.title())
             assertTrue(posted.text(), posted.text().startsWith(words.second))
             assertEquals("the first one sounds", 0, posted.flags and Notification.FLAG_ONLY_ALERT_ONCE)
@@ -189,7 +195,7 @@ class ServerPlacePushTest {
         handler.handleAlert(AlertHandler.TYPE_PLACE_ALERT, pushData + ("title" to "Place alert"))
 
         val posted = awaitShade(1).single()
-        assertEquals("Place Alert", posted.title())
+        assertEquals("Place alert", posted.title())
         assertTrue(posted.text(), posted.text().startsWith("A member · a place · "))
     }
 
@@ -230,7 +236,7 @@ class ServerPlacePushTest {
         assertTrue(await { bundle() != null })
 
         val summary = bundle()!!
-        assertEquals(AlertHandler.GENERIC_MESSAGE, summary.text())
+        assertEquals("Tap to view", summary.text())
         assertTrue(summary.lines().toString(), summary.lines().none { "Amber" in it || "Church" in it })
     }
 
@@ -254,7 +260,7 @@ class ServerPlacePushTest {
         val cases = listOf(
             Triple(SessionManager.NOTIF_DETAIL_FULL, "Alice arrived at Home · ", "A member arrived at a place · "),
             Triple(SessionManager.NOTIF_DETAIL_NAMES, "Alice arrived at a place · ", "A member arrived at a place · "),
-            Triple(SessionManager.NOTIF_DETAIL_GENERIC, AlertHandler.GENERIC_MESSAGE, AlertHandler.GENERIC_MESSAGE),
+            Triple(SessionManager.NOTIF_DETAIL_GENERIC, "Tap to view", "Tap to view"),
         )
         for ((level, named, unnamed) in cases) {
             every { sessionManager.getNotificationDetailLevel() } returns level
@@ -264,7 +270,7 @@ class ServerPlacePushTest {
             for ((id, words) in listOf("n-$level" to named, "u-$level" to unnamed)) {
                 val posted = shadowOf(notificationManager).getNotification(stableId(id))
                 assertEquals("$level $id", "Arrival", posted.title())
-                assertTrue("$level $id: ${posted.text()}", if (words == AlertHandler.GENERIC_MESSAGE) posted.text() == words else posted.text().startsWith(words))
+                assertTrue("$level $id: ${posted.text()}", if (words == "Tap to view") posted.text() == words else posted.text().startsWith(words))
             }
         }
     }
@@ -302,7 +308,7 @@ class ServerPlacePushTest {
     }
 
     @Test
-    fun `the named local copy replaces it in place, on its own channel, without sounding again`() {
+    fun `the named local copy replaces it in place, on the same channel, marked as found here, without sounding again`() {
         handler.handleAlert(AlertHandler.TYPE_PLACE_ALERT, pushData)
         // The wake starts once the push, its bundle and the summary pruning are all done.
         coVerify(timeout = WAIT_MS) { locationRepository.refreshLatestLocations("circle-1") }
@@ -324,6 +330,8 @@ class ServerPlacePushTest {
         assertEquals("one notification: replaced, not stacked", 1, shade().size)
         assertTrue(posted.text(), posted.text().startsWith("Alice arrived at Home · "))
         assertEquals(TrackApplication.PLACE_ALERTS_LOCAL_CHANNEL_ID, posted.channelId)
+        assertEquals("the push's channel: replacing it changes no sound", push.channelId, posted.channelId)
+        assertTrue("marked as found on this device", posted.extras.getBoolean(AlertHandler.EXTRA_LOCAL_EVALUATED))
         assertTrue("quietly", posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         // In the push's own bundle: a move to another one leaves the first header to be
         // pruned, and on a device the prune cancels the push with it, so the copy posts as

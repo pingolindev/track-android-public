@@ -30,7 +30,11 @@ import com.pingolin.track.domain.pending.PendingInputs
 import com.pingolin.track.domain.pending.PendingRun
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.orWhenUnopenable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.flowOf
@@ -58,6 +62,8 @@ class DestinationRepository @Inject constructor(
     /** An arrival in a privacy zone carries the zone's centre; none while the zones aren't known here. */
     private val zonePoint: com.pingolin.track.domain.privacyzones.PrivacyZonePoint =
         com.pingolin.track.domain.privacyzones.PrivacyZonePoint.NONE,
+    /** The refusals' words, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) {
     companion object {
         /** GET /api/v1/destinations returns at most this many rows. */
@@ -279,9 +285,76 @@ class DestinationRepository @Inject constructor(
     }
 
     /**
+     * Where a share the person asked for runs: here, not on the screen that asked. On the
+     * map's or the list's own scope a share would be cancelled with the screen, before it
+     * went out, and nothing would be kept, so a destination shared from
+     * the map could never leave the phone. Tests swap in a stand-in.
+     */
+    internal var shareScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Share a destination the person just asked for ([createDestination] with [keepIfBehind]),
+     * in [shareScope] and off the main thread, under a `client_request_id` of its own. A screen
+     * awaits the result for its line; a screen that has gone only misses the line.
+     *
+     * A share that can't go out now (no network, a time limit, a server that is busy or
+     * failing) is kept as a change waiting to sync under that same request id, so the resend
+     * can't make a second destination, and marked as maybe sent when it may have reached the
+     * server. The failure is then [com.pingolin.track.domain.pending.QueuedForSync], with its
+     * waiting line. A refusal (the plan's limit, not a member) is the failure itself, as before.
+     * A process that dies during the send still loses it: the send takes seconds at most.
+     */
+    fun shareDestination(
+        circleId: String,
+        destName: String?,
+        destLatitude: Double,
+        destLongitude: Double,
+        estimatedArrivalAtMs: Long? = null,
+        notifyArrival: Boolean = true,
+    ): Deferred<Result<DestinationEntity>> = shareScope.async {
+        val requestId = java.util.UUID.randomUUID().toString()
+        val sent = createDestination(
+            circleId, destName, destLatitude, destLongitude, estimatedArrivalAtMs, notifyArrival,
+            keepIfBehind = true, requestId = requestId,
+        )
+        val error = sent.exceptionOrNull() ?: return@async sent
+        val maybeSent = goesOutLater(error) ?: return@async sent
+        Log.w(TAG, "Destination share didn't go out now (${error.javaClass.simpleName}): kept to send again")
+        pendingChanges.queue(
+            circleId,
+            PendingInputs.Destination(
+                pendingChanges.circleName(circleId), destName, destLatitude, destLongitude, estimatedArrivalAtMs, notifyArrival,
+            ),
+            expiresAt = estimatedArrivalAtMs,
+            id = requestId,
+            maybeSent = maybeSent,
+        )
+    }
+
+    /**
+     * Whether a share that failed now is kept to go out later, and if so whether it may have
+     * reached the server (null: not kept, the failure is shown). As the waiting changes'
+     * runner reads a failure ([com.pingolin.track.domain.pending.PendingChangeRunner.classify]),
+     * except that a 403 or 404 is shown now: there is no re-check to wait for on a new share.
+     */
+    private fun goesOutLater(e: Throwable): Boolean? = when (e) {
+        is com.pingolin.track.domain.pending.QueuedForSync, is KeyNotCurrentException -> null
+        is RefusedException -> when {
+            e.status == 429 -> false
+            e.status >= 500 -> true
+            else -> null
+        }
+        is java.net.ConnectException, is java.net.UnknownHostException, is java.net.NoRouteToHostException,
+        is com.pingolin.track.util.StoreRefusedIOException, is com.pingolin.track.util.CircuitBreakerOpenException -> false
+        is java.io.IOException, is uniffi.pingolin_mobile.MobileException.NetworkException -> true
+        else -> if (com.pingolin.track.util.DatabaseUnavailable.isUnavailable(e)) true else null
+    }
+
+    /**
      * Create a new destination. With [keepIfBehind] (the person's tap), one this phone can't
      * share because it is behind on [circleId] is kept and shared by itself once it catches up:
-     * the failure is then [com.pingolin.track.domain.pending.QueuedForSync].
+     * the failure is then [com.pingolin.track.domain.pending.QueuedForSync]. A tap goes through
+     * [shareDestination], which gives it its [requestId].
      */
     suspend fun createDestination(
         circleId: String,
@@ -292,9 +365,11 @@ class DestinationRepository @Inject constructor(
         notifyArrival: Boolean = true,
         keepIfBehind: Boolean = false,
         pendingRun: PendingRun? = null,
+        /** The `client_request_id` of a share's first send ([shareDestination]); a run's own wins. */
+        requestId: String? = null,
     ): Result<DestinationEntity> {
         return try {
-            val userId = sessionManager.getUserId() ?: return Result.failure(Exception("No user"))
+            val userId = sessionManager.getUserId() ?: return Result.failure(IllegalStateException("No user"))
             // Nothing is sealed under a key a removed member may hold.
             try {
                 circleRepository.requireCurrentKey(circleId)
@@ -359,7 +434,7 @@ class DestinationRepository @Inject constructor(
                     etaDayBucket = etaDayBucket,
                     notifyArrival = notifyArrival,
                     encryptedUserId = encryptedUserId,
-                    clientRequestId = pendingRun?.requestId,
+                    clientRequestId = pendingRun?.requestId ?: requestId,
                 )
             )
 
@@ -375,7 +450,7 @@ class DestinationRepository @Inject constructor(
                 // with "Failed to create destination", a dead end for a user one tap
                 // from the thing that would fix it. Same idiom as PlaceRepository.
                 Result.failure(
-                    ApiErrors.toException(response, "Failed to create destination")
+                    ApiErrors.toException(response, words.get(com.pingolin.track.R.string.destination_repo_create_failed))
                 )
             }
         } catch (e: Exception) {
@@ -428,7 +503,7 @@ class DestinationRepository @Inject constructor(
             } else {
                 val errorBody = response.errorBody()?.string()
                 Log.w(TAG, "updateDestination refused: HTTP ${response.code()} ${response.body()?.error ?: errorBody}")
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response.code(), com.pingolin.track.data.remote.dto.ApiErrors.parse(errorBody)?.errorCode, "Couldn't update the destination just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response.code(), com.pingolin.track.data.remote.dto.ApiErrors.parse(errorBody)?.errorCode, words.get(com.pingolin.track.R.string.destination_repo_update_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -551,7 +626,7 @@ class DestinationRepository @Inject constructor(
             Log.d(TAG, "reportArrival: dest=$destinationId circle=$circleId hasLoc=${latitude != null}")
             val userId = sessionManager.getUserId() ?: run {
                 Log.w(TAG, "reportArrival: no userId in session")
-                return Result.failure(Exception("No user"))
+                return Result.failure(IllegalStateException("No user"))
             }
             requireMine(destinationId)
             // Nothing is sealed under a key a removed member may hold. The person's "I've
@@ -663,7 +738,7 @@ class DestinationRepository @Inject constructor(
                 // synthetic local mutation here would race the source
                 // of truth.
                 refreshDestinations()
-                Result.failure(RefusedException("This destination is no longer active.", 404, null))
+                Result.failure(RefusedException(words.get(com.pingolin.track.R.string.destination_repo_not_active), 404, null))
             } else {
                 val errorBody = response.errorBody()?.string()?.take(500) ?: ""
                 val apiError = response.body()?.error
@@ -671,7 +746,7 @@ class DestinationRepository @Inject constructor(
                 Log.w(TAG, "reportArrival: HTTP ${response.code()} — $detail")
                 val code = com.pingolin.track.data.remote.dto.ApiErrors.parse(errorBody)?.errorCode
                 Result.failure(
-                    RefusedException(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response.code(), code, "Couldn't send your arrival just now."), response.code(), code)
+                    RefusedException(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response.code(), code, words.get(com.pingolin.track.R.string.destination_repo_arrival_failed)), response.code(), code)
                 )
             }
         } catch (e: Exception) {
@@ -691,7 +766,7 @@ class DestinationRepository @Inject constructor(
                 destinationDao.deleteById(destinationId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to delete destination"))
+                Result.failure(IllegalStateException("Failed to delete destination"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -791,7 +866,7 @@ class DestinationRepository @Inject constructor(
                 }
                 Result.success(destinations)
             } else {
-                Result.failure(Exception("Failed to fetch destinations"))
+                Result.failure(IllegalStateException("Failed to fetch destinations"))
             }
         } catch (e: Exception) {
             Result.failure(e)

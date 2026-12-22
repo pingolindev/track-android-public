@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.TrackDatabase
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.UserDao
@@ -40,6 +41,7 @@ import com.pingolin.track.util.RateLimitResult
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.SigningKeyCheck
 import com.pingolin.track.util.SrpClient
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.plainText
 import org.maplibre.android.offline.OfflineManager
 import com.pingolin.track.worker.LocationSyncWorker
@@ -56,6 +58,8 @@ import com.pingolin.track.BuildConfig
 import uniffi.pingolin_mobile.CryptoManager
 import uniffi.pingolin_mobile.EncryptedData
 import uniffi.pingolin_mobile.KdfParams
+import uniffi.pingolin_mobile.PqOnlyKeep
+import uniffi.pingolin_mobile.PqOnlyKept
 import java.security.SecureRandom
 import android.util.Base64
 import javax.inject.Inject
@@ -141,7 +145,7 @@ data class AccountDeletionOutcome(
      * with the billing clean, still needs a notice, because the erasure is the
      * thing the user asked for. */
     val needsPostDeletionNotice: Boolean
-        get() = needsAttention || erasureNotice(dataErasure) != null
+        get() = needsAttention || erasureNoticeId(dataErasure) != null
 }
 
 /**
@@ -159,40 +163,30 @@ data class AccountDeletionOutcome(
  *
  * Lives here rather than in the Fragment so it can be tested without one.
  */
-fun AccountDeletionOutcome.deletionNotice(): String {
+fun AccountDeletionOutcome.deletionNotice(words: Words): String {
     val parts = mutableListOf<String>()
 
-    if (appStoreSubscriptionsRemaining == 1) {
-        parts += "Your App Store subscription is still running. Apple will keep charging " +
-            "you until you cancel it yourself, in Settings > your name > Subscriptions " +
-            "on your iPhone or iPad."
-    } else if (appStoreSubscriptionsRemaining > 1) {
-        parts += "Your $appStoreSubscriptionsRemaining App Store subscriptions are still " +
-            "running. Apple will keep charging you until you cancel them yourself, in " +
-            "Settings > your name > Subscriptions on your iPhone or iPad."
+    if (appStoreSubscriptionsRemaining > 0) {
+        parts += words.plural(R.plurals.auth_app_store_still_running, appStoreSubscriptionsRemaining, appStoreSubscriptionsRemaining)
     }
 
     if (cancellationsFailed > 0) {
         parts += if (appStoreSubscriptionsRemaining > 0) {
             // Say plainly that this is a different subscription, or it reads as a
             // restatement of the Apple one and gets ignored.
-            "Separately, we could not cancel a subscription that is not billed through " +
-                "the App Store, so you may still be charged for that one too. Write to " +
-                "help@support.pingolin.com and we will stop it."
+            words.get(R.string.auth_other_subscription_not_cancelled)
         } else {
-            "We could not cancel your subscription, so you may still be charged. " +
-                "Write to help@support.pingolin.com and we will stop it."
+            words.get(R.string.auth_subscription_not_cancelled)
         }
     }
 
-    erasureNotice(dataErasure)?.let { parts += it }
+    erasureNotice(dataErasure, words)?.let { parts += it }
 
     // Unreachable while needsAttention is (remaining > 0 || failed > 0), but if
     // the server ever widens that flag, say something rather than raising an
     // empty dialog.
     if (parts.isEmpty()) {
-        return "Your subscription may need attention. Write to help@support.pingolin.com " +
-            "and we will check it."
+        return words.get(R.string.auth_subscription_needs_attention)
     }
     return parts.joinToString("\n\n")
 }
@@ -205,13 +199,13 @@ fun AccountDeletionOutcome.deletionNotice(): String {
  * but somebody who asked to be erased is entitled to know it has not finished
  * yet.
  */
-internal fun erasureNotice(dataErasure: String): String? = when (dataErasure) {
-    "queued" ->
-        "Your locations and notes couldn't be erased just now. It will be retried until it goes " +
-            "through. To check that it has, write to privacy@mail.pingolin.com."
-    "failed" ->
-        "We could not record the erasure of your locations and notes, so it may not have " +
-            "happened. Write to privacy@mail.pingolin.com and we will complete it."
+internal fun erasureNotice(dataErasure: String, words: Words): String? = erasureNoticeId(dataErasure)?.let { words.get(it) }
+
+/** The words for [erasureNotice], or null when nothing is outstanding. */
+@androidx.annotation.StringRes
+private fun erasureNoticeId(dataErasure: String): Int? = when (dataErasure) {
+    "queued" -> R.string.auth_erasure_queued
+    "failed" -> R.string.auth_erasure_failed
     // "completed" and "not_applicable", nothing outstanding.
     else -> null
 }
@@ -256,6 +250,8 @@ class AuthRepository @Inject constructor(
     private val alertRulesReload: dagger.Lazy<AlertRulesReload>,
     // Lazy (see above): only touched at logout, to drop the opened profile pictures.
     private val avatarRepository: dagger.Lazy<AvatarRepository>,
+    /** What sign-in and the account's refusals say, in the phone's language. */
+    private val words: Words,
     /** This account's privacy zones on this phone, wiped at sign-out. Null only in tests that don't sign out. */
     private val privacyZones: dagger.Lazy<com.pingolin.track.domain.privacyzones.PrivacyZoneRepository>? = null,
     private val geocoding: dagger.Lazy<GeocodingRepository>? = null,
@@ -269,7 +265,7 @@ class AuthRepository @Inject constructor(
 
         /**
          * The readiness this session reports: with the account root, 1 | 4 | 8, and 32 where this
-         * build writes seals (DEV builds), since every seal, statement, record and head it sends then
+         * build writes seals (every build), since every seal, statement, record and head it sends then
          * carries the SDK's ML-DSA half (a circle's genesis record and own
          * seal, an invitation's statement and seal, a rotation's copy, record and head); without the
          * root, nothing.
@@ -290,40 +286,11 @@ class AuthRepository @Inject constructor(
          */
         internal const val TWO_FACTOR_CODE_METHOD = "totp"
 
-        /** A sign-in refused because the address was never verified (auth's 403 `email_not_verified`). */
-        internal const val EMAIL_NOT_VERIFIED =
-            "Verify your email address first. Open the link we sent you, then sign in again."
-
-        /**
-         * SRP step 1's 429 with no code: the auth server's per-network or per-(address, network)
-         * budget of failed sign-ins is spent, for a window of minutes, not a moment. No number: this
-         * app can't know how much of the window is left.
-         */
-        internal const val SIGN_IN_TOO_MANY = "Too many attempts. Try again in a few minutes."
-
-        /**
-         * SRP step 1's 429 `captcha_required`: the address's budget across networks is spent, and the
-         * check the auth server then asks for isn't one this app can show. "Email address", never
-         * "account": the auth server counts addresses with no account behind them the same. Not a
-         * bare "address", which on a sign-in screen can read as the network's.
-         */
-        internal const val SIGN_IN_TOO_MANY_FOR_ADDRESS = "Too many attempts for this email address. Try again later."
-
         /**
          * This phone's secure storage failed at sign-in: not the password, and never
          * counted against the address. The wording doesn't mention keys.
          */
-        internal const val SECURE_STORAGE_TROUBLE = com.pingolin.track.util.SECURE_STORAGE_TEXT
-
-        // The code step's refusals, in this app's words.
-        internal const val TWO_STEP_WRONG_CODE = "That code isn't right. Please try again."
-        internal const val TWO_STEP_CODE_JUST_USED = "That code was just used. Wait for the next one and try again."
-        internal const val TWO_STEP_TOO_MANY = "Too many wrong codes. Please wait a while, then sign in again."
-        internal const val TWO_STEP_ENDED = "That sign-in has ended. Please sign in again."
-
-        /** The unspent-credit question (this app's words; the same as on iPhone). */
-        internal const val UNSPENT_CREDIT_TEXT = "Deleting your account destroys the credit on it, and it can't be " +
-            "returned afterwards. Write to help@support.pingolin.com to have it refunded first, or delete anyway."
+        internal val SECURE_STORAGE_TROUBLE: String get() = com.pingolin.track.util.SECURE_STORAGE_TEXT
 
         /** How long a sign-out waits for the server to end the session. */
         internal const val LOGOUT_CAP_MS = 4_000L
@@ -343,7 +310,7 @@ class AuthRepository @Inject constructor(
         when (val rateLimitCheck = rateLimiter.checkAttempt(email)) {
             is RateLimitResult.RateLimited -> {
                 return LoginResult.Error(
-                    "Too many login attempts. Please wait ${rateLimitCheck.waitSeconds} seconds before trying again."
+                    words.plural(R.plurals.auth_sign_in_wait, rateLimitCheck.waitSeconds, rateLimitCheck.waitSeconds)
                 )
             }
             is RateLimitResult.Allowed -> { /* Continue */ }
@@ -398,16 +365,24 @@ class AuthRepository @Inject constructor(
                         when {
                             // auth's 503: its rate limiter is down, so it refuses every sign-in.
                             status >= 500 -> com.pingolin.track.data.remote.dto.ApiErrors.TROUBLE
-                            refusal == "captcha_required" -> SIGN_IN_TOO_MANY_FOR_ADDRESS
-                            else -> SIGN_IN_TOO_MANY
+                            // `captcha_required`: the address's budget across networks is spent, and the
+                            // check the auth server then asks for isn't one this app can show. "Email
+                            // address", never "account": the auth server counts addresses with no account
+                            // behind them the same. Not a bare "address", which on a sign-in screen can
+                            // read as the network's.
+                            refusal == "captcha_required" -> words.get(R.string.auth_sign_in_too_many_for_address)
+                            // No code: the per-network or per-(address, network) budget is spent, for a
+                            // window of minutes, not a moment. No number: this app can't know how much of
+                            // the window is left.
+                            else -> words.get(R.string.auth_sign_in_too_many)
                         }
                     )
                 }
                 // A success with nothing in it is the server's fault, not the password's.
-                if (step1Response.isSuccessful) return LoginResult.Error("Couldn't sign in. Please try again.")
+                if (step1Response.isSuccessful) return LoginResult.Error(words.get(R.string.auth_sign_in_failed))
                 rateLimiter.recordFailedAttempt(email)
                 // Show generic error to prevent user enumeration
-                return LoginResult.Error("Invalid email or password")
+                return LoginResult.Error(words.get(R.string.auth_sign_in_invalid))
             }
             val step1 = step1ApiResponse.data!!
 
@@ -443,16 +418,17 @@ class AuthRepository @Inject constructor(
                 )?.errorCode
                 // The password was right, but the address was never verified (the auth server's
                 // 403 `email_not_verified`): say so, and it isn't a wrong password.
-                if (refusal == "email_not_verified") return LoginResult.Error(EMAIL_NOT_VERIFIED)
+                if (refusal == "email_not_verified") return LoginResult.Error(words.get(R.string.auth_email_not_verified))
                 // SRP step 2 failures typically mean invalid credentials. Said in this app's
                 // words, never the server's: too many tries or a server in trouble say so,
                 // anything else is the credentials.
+                val invalid = words.get(R.string.auth_sign_in_invalid)
                 val errorMsg = when (step2Response.code()) {
-                    401, 403 -> "Invalid email or password"
-                    else -> com.pingolin.track.data.remote.dto.ApiErrors.plainLine(step2Response.code(), refusal, "Invalid email or password")
+                    401, 403 -> invalid
+                    else -> com.pingolin.track.data.remote.dto.ApiErrors.plainLine(step2Response.code(), refusal, invalid)
                 }
                 // Only the credentials count against the address: too many tries or trouble don't.
-                if (errorMsg == "Invalid email or password") rateLimiter.recordFailedAttempt(email)
+                if (errorMsg == invalid) rateLimiter.recordFailedAttempt(email)
                 return LoginResult.Error(errorMsg)
             }
             val step2 = step2ApiResponse.data!!
@@ -469,7 +445,7 @@ class AuthRepository @Inject constructor(
             }
             if (!serverVerified) {
                 rateLimiter.recordFailedAttempt(email)
-                return LoginResult.Error("Couldn't sign in. Please try again.")
+                return LoginResult.Error(words.get(R.string.auth_sign_in_failed))
             }
 
             if (step2.requires2fa == true && step2.twoFactorToken != null) {
@@ -498,7 +474,7 @@ class AuthRepository @Inject constructor(
             } else {
                 rateLimiter.recordFailedAttempt(email)
                 Log.w(TAG, "Sign-in: step 2 answered with neither a session nor a two-step challenge")
-                LoginResult.Error("Couldn't sign in. Please try again.")
+                LoginResult.Error(words.get(R.string.auth_sign_in_failed))
             }
         } catch (e: Exception) {
             // The SDK's or the socket's words go to the log only.
@@ -509,7 +485,7 @@ class AuthRepository @Inject constructor(
             if (e.isSecureStorageFailure()) return LoginResult.Error(SECURE_STORAGE_TROUBLE, e)
             // A network that failed on the way says nothing about the password.
             if (!e.isTransportFailure()) rateLimiter.recordFailedAttempt(email)
-            LoginResult.Error(e.plainText("Couldn't sign in. Please try again."), e)
+            LoginResult.Error(e.plainText(words.get(R.string.auth_sign_in_failed)), e)
         } finally {
             // Clear sensitive password data from memory
             SrpClient.clearCharArray(passwordForDecryption)
@@ -578,7 +554,7 @@ class AuthRepository @Inject constructor(
         // tidied or saved.
         val incomingUserId = com.pingolin.track.util.AccountIds.canonical(grant.user.id) ?: run {
             Log.w(TAG, "Login: the server named an account id that isn't a UUID; not signing in")
-            return LoginResult.Error("Couldn't sign in. Please try again.")
+            return LoginResult.Error(words.get(R.string.auth_sign_in_failed))
         }
         // All or nothing: this phone's database opens before anything of this sign-in is kept.
         // Opened only at the end, after the session and keys were saved, a failure would leave the
@@ -652,7 +628,7 @@ class AuthRepository @Inject constructor(
                 // read is never cleared: the sign-in stops.
                 if (keyStoreRecovery.beforeSignInImport() == com.pingolin.track.util.KeyStoreRecovery.BeforeImport.STOP) {
                     Log.w(TAG, "Login: the stored keys can't be read now; not signing in over them")
-                    return LoginResult.Error("Couldn't sign in. Please try again.")
+                    return LoginResult.Error(words.get(R.string.auth_sign_in_failed))
                 }
 
                 cryptoManager.importPrivateKey(decryptedPrivateKey)
@@ -748,11 +724,7 @@ class AuthRepository @Inject constructor(
                 if (priorUserId == incomingUserId) runCatching { retainedTrust.onSignOut(priorUserId) }
                 runCatching { keyStoreRecovery.clearKeys() }
                 rateLimiter.recordFailedAttempt(email)
-                return LoginResult.Error(
-                    "Couldn't open your data on this phone. If you changed your password " +
-                        "recently, sign in with the new one. Otherwise, use account recovery.",
-                    e
-                )
+                return LoginResult.Error(words.get(R.string.auth_data_not_opened), e)
             }
         } else {
             Log.w(TAG, "Login: No encryptedKeys in server response - E2EE keypair NOT imported!")
@@ -775,10 +747,13 @@ class AuthRepository @Inject constructor(
         val user = completeLogin(grant.accessToken, grant.refreshToken, grant.user.copy(id = incomingUserId), grant.sharingPublicKey)
         publishKemKey(incomingUserId)
         reportPqReads()
+        keepOwnPqOnlyStatement()
         rateLimiter.recordSuccess(email)
         // Signed in: the sign-in screen's sync error is cleared, and the banner is set
         // from the store's current state.
         runCatching { keyStoreRecovery.signedIn() }
+        // The store's age range is asked at each sign-in, once the app is in front.
+        com.pingolin.track.domain.storeage.StoreAgeCheck.noteSignIn()
         return LoginResult.Success(user)
     }
 
@@ -837,7 +812,7 @@ class AuthRepository @Inject constructor(
             // This phone's Keystore failing is said plainly here too: finishSignIn opens the
             // database first, and its exceptions' own words are never the person's to read.
             if (e.isSecureStorageFailure()) return LoginResult.Error(SECURE_STORAGE_TROUBLE, e)
-            LoginResult.Error(e.plainText(TWO_STEP_ENDED), e)
+            LoginResult.Error(e.plainText(words.get(R.string.auth_two_step_ended)), e)
         } finally {
             SrpClient.clearCharArray(password)
         }
@@ -854,11 +829,11 @@ class AuthRepository @Inject constructor(
         val code = com.pingolin.track.data.remote.dto.ApiErrors.parse(runCatching { response.errorBody()?.string() }.getOrNull())?.errorCode
         Log.w(TAG, "Code step refused: HTTP ${response.code()} ${code.orEmpty()}")
         return when {
-            response.code() == 401 -> LoginResult.Error(TWO_STEP_WRONG_CODE, attemptStillOpen = true)
-            code == "totp_replay" -> LoginResult.Error(TWO_STEP_CODE_JUST_USED, attemptStillOpen = true)
-            response.code() == 429 || code == "rate_limited" -> LoginResult.Error(TWO_STEP_TOO_MANY)
-            response.code() == 400 && code == null -> LoginResult.Error(TWO_STEP_ENDED)
-            else -> LoginResult.Error(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response.code(), code, TWO_STEP_ENDED))
+            response.code() == 401 -> LoginResult.Error(words.get(R.string.auth_two_step_wrong_code), attemptStillOpen = true)
+            code == "totp_replay" -> LoginResult.Error(words.get(R.string.auth_two_step_code_just_used), attemptStillOpen = true)
+            response.code() == 429 || code == "rate_limited" -> LoginResult.Error(words.get(R.string.auth_two_step_too_many))
+            response.code() == 400 && code == null -> LoginResult.Error(words.get(R.string.auth_two_step_ended))
+            else -> LoginResult.Error(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response.code(), code, words.get(R.string.auth_two_step_ended)))
         }
     }
 
@@ -953,7 +928,7 @@ class AuthRepository @Inject constructor(
                 Result.success(Unit)
             } else {
                 // Not critical, use defaults
-                Result.failure(Exception("Failed to fetch preferences"))
+                Result.failure(IllegalStateException("Failed to fetch preferences"))
             }
         } catch (e: Exception) {
             // Not critical, use defaults
@@ -988,7 +963,7 @@ class AuthRepository @Inject constructor(
             val refreshTokenPresent = !sessionManager.getRefreshToken().isNullOrEmpty()
             if (!accessTokenPresent && !refreshTokenPresent) {
                 Log.w(TAG, "refreshToken: no access or refresh token in SessionManager — nothing to refresh")
-                return Result.failure(Exception("No tokens"))
+                return Result.failure(IllegalStateException("No tokens"))
             }
 
             val response = authApi.refreshToken(
@@ -1005,7 +980,7 @@ class AuthRepository @Inject constructor(
                 if (!sessionManager.saveTokenPair(body.data.accessToken, body.data.refreshToken)) {
                     Log.e(TAG, "refreshToken: rotated tokens did NOT persist; treating as failure")
                     return Result.failure(
-                        Exception("Token refresh succeeded but the rotated tokens could not be stored")
+                        IllegalStateException("Token refresh succeeded but the rotated tokens could not be stored")
                     )
                 }
                 Log.d(TAG, "refreshToken: success")
@@ -1038,7 +1013,7 @@ class AuthRepository @Inject constructor(
                 if (response.code() == 401 && contentType?.contains("application/json", ignoreCase = true) == true) {
                     Result.failure(com.pingolin.track.util.SessionExpiredException("Token refresh rejected: HTTP 401"))
                 } else {
-                    Result.failure(Exception("Token refresh failed transiently: HTTP ${response.code()}"))
+                    Result.failure(IllegalStateException("Token refresh failed transiently: HTTP ${response.code()}"))
                 }
             }
         } catch (e: Exception) {
@@ -1214,6 +1189,11 @@ class AuthRepository @Inject constructor(
             )
         }
         sessionManager.clearSession()
+        // A store check's younger-age hold goes with the session: the next sign-in asks the store again. A
+        // significant change awaiting a parent stays: it is the Google account's consent, whoever signs in.
+        runCatching { com.pingolin.track.domain.storeage.StoreAgeMarks.of(context).releaseYounger() }
+        // Whether this phone is in Vermont, and the kinds turned on, go with the account.
+        runCatching { com.pingolin.track.domain.vermont.VermontStatus.forget(context) }
         // Hidden destinations are a per-account preference keyed by destination
         // id, so the next user must not inherit them, those ids mean nothing in
         // their circles, and a stale hide could silently blank a destination of
@@ -1221,6 +1201,11 @@ class AuthRepository @Inject constructor(
         runCatching { hiddenDestinations.clear() }
         // This account's privacy zones on this phone, and the zone the live stream was locked to.
         runCatching { privacyZones?.get()?.wipe() }
+        // The sound picked for circles and people: their ids go with the account.
+        runCatching {
+            (com.pingolin.track.domain.sounds.NotificationSounds.store(context)
+                ?: com.pingolin.track.domain.sounds.SecurePrefsSoundSettingsStore(context, { null })).wipe()
+        }
         // A delete the platform refuses leaves a wipe owed, paid before the next load (OwedWipe).
         keyStoreRecovery.clearKeys()
         keyStoreRecovery.signedOut()
@@ -1334,7 +1319,7 @@ class AuthRepository @Inject constructor(
                 userDao.insert(user)
                 Result.success(user)
             } else {
-                Result.failure(Exception("Failed to get user"))
+                Result.failure(IllegalStateException("Failed to get user"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1377,6 +1362,7 @@ class AuthRepository @Inject constructor(
             state = minor?.let { it.state ?: com.pingolin.track.util.ParentApproval.STATE_UNKNOWN },
             ageGroup = minor?.ageGroup,
             approvedBy = minor?.approvedBy,
+            storeInstallWanted = minor?.storeInstallWanted == true,
         )
     }
 
@@ -1459,6 +1445,116 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    /** What [lowerAgeGroup] did. */
+    enum class Lowered {
+        /** Moved down, or as young already (`age_group_not_lower`): /auth/me was read again. */
+        DONE,
+
+        /** The password typed isn't the account's. */
+        WRONG_PASSWORD,
+
+        /** The password check didn't hold (`reauth_required`, or a check that couldn't be made): ask it again. */
+        PASSWORD_NOT_CHECKED,
+
+        /** A guardian-held account (`guardian_held`): the person who set it up changes it. */
+        GUARDIAN_HELD,
+
+        /** Anything else. */
+        FAILED,
+    }
+
+    /**
+     * Moves this account to [ageGroup], the younger group the store gave,
+     * behind the same password check as account deletion: re-auth on this session, whose token goes with the move.
+     * Then reads /auth/me, so the app goes on as the account now is: waiting for a parent, or not. [password] is
+     * cleared whatever happens.
+     */
+    suspend fun lowerAgeGroup(ageGroup: String, password: CharArray): Lowered {
+        val token = try {
+            when (val checked = reauthToken(password, handshakeRestarts = 1)) {
+                is ReauthToken.Token -> checked.value
+                ReauthToken.WrongPassword -> return Lowered.WRONG_PASSWORD
+                ReauthToken.NotChecked -> return Lowered.PASSWORD_NOT_CHECKED
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "lowerAgeGroup: the password check failed: ${e.javaClass.simpleName}")
+            return Lowered.PASSWORD_NOT_CHECKED
+        } finally {
+            SrpClient.clearCharArray(password)
+        }
+        return try {
+            val response = authApi.lowerAgeGroup(com.pingolin.track.data.remote.dto.LowerAgeGroupRequest(ageGroup, token))
+            if (response.isSuccessful) {
+                keepMinor(response.body()?.data?.minor)
+                lookAtParent()
+                return Lowered.DONE
+            }
+            when (com.pingolin.track.data.remote.dto.ApiErrors.codeOf(response)) {
+                "age_group_not_lower" -> {
+                    lookAtParent()
+                    Lowered.DONE
+                }
+                "reauth_required" -> Lowered.PASSWORD_NOT_CHECKED
+                "guardian_held" -> Lowered.GUARDIAN_HELD
+                else -> Lowered.FAILED
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "lowerAgeGroup failed: ${e.javaClass.simpleName}")
+            Lowered.FAILED
+        }
+    }
+
+    /** What a password check on this session gave: its reauth token, or why not. */
+    private sealed interface ReauthToken {
+        class Token(val value: String) : ReauthToken
+        data object WrongPassword : ReauthToken
+        data object NotChecked : ReauthToken
+    }
+
+    /**
+     * Re-auth steps 1 and 2 on this session, as [unlockInPlace] makes them, and the server's proof (M2) checked
+     * before its token is used. Doesn't clear [password]: the caller does.
+     */
+    private suspend fun reauthToken(password: CharArray, handshakeRestarts: Int): ReauthToken {
+        val step1Response = authApi.reauthStep1()
+        val step1 = step1Response.body()?.data
+        if (!step1Response.isSuccessful || step1 == null) return ReauthToken.NotChecked
+        val email = step1.email?.takeIf { it.isNotBlank() } ?: sessionManager.getEmail() ?: return ReauthToken.NotChecked
+        val srp = srpSessions()
+        val proof = withContext(Dispatchers.Default) {
+            // step1 clears the array it is given: this one is a copy.
+            srp.step1(email, password.copyOf(), step1.bcryptSalt)
+            srp.step2(step1.salt, step1.serverPublic)
+        }
+        val step2Response = authApi.reauthStep2(
+            SrpStep2Request(
+                sessionId = step1.sessionId, clientPublic = proof.clientPublic, clientProof = proof.clientProof,
+                loginKey = proof.loginKey,
+            )
+        )
+        val step2 = step2Response.body()?.data
+        if (!step2Response.isSuccessful || step2 == null) {
+            val (code, message) = refusalOf(step2Response)
+            return when {
+                code == "invalid_credentials" || (code == null && message == "Invalid credentials") -> ReauthToken.WrongPassword
+                code == "reauth_session_expired" && handshakeRestarts > 0 -> reauthToken(password, handshakeRestarts - 1)
+                else -> ReauthToken.NotChecked
+            }
+        }
+        val serverProof = step2.serverProof
+        val proven = if (serverProof.isNullOrBlank()) proof.loginKey != null else srp.step3(serverProof)
+        if (!proven) {
+            Log.w(TAG, "lowerAgeGroup: the server's proof did not verify")
+            return ReauthToken.NotChecked
+        }
+        // Gson leaves a missing token null whatever the declared type.
+        return (step2.reauthToken as String?)?.takeIf { it.isNotBlank() }?.let { ReauthToken.Token(it) } ?: ReauthToken.NotChecked
+    }
+
     /**
      * Keeps this account's address as /auth/me has it now ([validateSession]), trimmed and lower-case (every
      * check compares it ignoring case: MemberConfirmation, CircleRepository.acceptInvite). The server reads it
@@ -1523,7 +1619,7 @@ class AuthRepository @Inject constructor(
             if (response.isSuccessful && apiResponse?.data != null) {
                 Result.success(apiResponse.data!!)
             } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't check your email just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.auth_repo_check_email_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1538,7 +1634,7 @@ class AuthRepository @Inject constructor(
             if (response.isSuccessful && apiResponse?.success == true) {
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't send the email just now.")))
+                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(R.string.auth_email_not_sent))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1567,14 +1663,16 @@ class AuthRepository @Inject constructor(
      */
     private suspend fun reauthenticate(password: CharArray): String {
         try {
+            // Not a sentence of its own: the password couldn't be checked, as the in-place
+            // password says it.
             val email = sessionManager.getEmail()
-                ?: throw Exception("Re-auth failed: no signed-in email")
+                ?: throw Exception(words.get(R.string.password_in_place_failed))
 
             // Step 1: bodyless POST; the JWT identifies the caller.
             val step1Response = authApi.reauthStep1()
             val step1 = step1Response.body()?.data
             if (!step1Response.isSuccessful || step1 == null) {
-                throw Exception("Re-auth failed")
+                throw Exception(words.get(R.string.password_in_place_failed))
             }
 
             // Step 2: bcrypt preprocessing + SRP modpow are CPU-bound,
@@ -1598,7 +1696,7 @@ class AuthRepository @Inject constructor(
             val step2 = step2Response.body()?.data
             if (!step2Response.isSuccessful || step2 == null) {
                 // Wrong password → server rejects the proof (401).
-                throw Exception("Invalid password")
+                throw Exception(words.get(R.string.auth_invalid_password))
             }
             // M2, as at sign-in: the server knew the verifier, or its token is not
             // used for anything. Said as the in-place password says it. No M2 only after
@@ -1606,7 +1704,7 @@ class AuthRepository @Inject constructor(
             val serverProof = step2.serverProof
             val proven = if (serverProof.isNullOrBlank()) proof.loginKey != null else srpSession.step3(serverProof)
             if (!proven) {
-                throw Exception("Couldn't check your password just now.")
+                throw Exception(words.get(R.string.password_in_place_failed))
             }
 
             return step2.reauthToken
@@ -1745,6 +1843,7 @@ class AuthRepository @Inject constructor(
         Log.i(TAG, "Signing key restored in place")
         sessionManager.getUserId()?.let { publishKemKey(it) }
         reportPqReads()
+        keepOwnPqOnlyStatement()
         return InPlaceUnlock.UNLOCKED
     }
 
@@ -1819,10 +1918,45 @@ class AuthRepository @Inject constructor(
     suspend fun reportPqReadsAtStart() {
         if (!cryptoManager.hasPqRoot()) return
         reportPqReads()
+        keepOwnPqOnlyStatement()
     }
 
+    /**
+     * This account's own post-quantum-only statement for Track, when /auth/me
+     * serves one, verified by the SDK under the keys this device holds
+     * itself (keepOwnPqOnly) and kept for good. Tried where readiness is reported: sign-in, unlock
+     * and app start. Without the root nothing can be verified, and once it is kept nothing is asked
+     * again. An answer without a statement takes nothing back from what is kept. The writers' rule
+     * (CopyRule) acts on a kept statement.
+     */
+    private suspend fun keepOwnPqOnlyStatement() {
+        if (!cryptoManager.hasPqRoot()) return
+        val userId = sessionManager.getUserId() ?: return
+        try {
+            if (cryptoManager.ownPqOnly(userId) != PqOnlyKept.NONE) return
+            val own = withTimeoutOrNull(3_000) { authApi.getCurrentUser().body()?.data?.pqOnly?.track } ?: return
+            val signature = own.signature ?: return
+            val mldsaSignature = own.mldsaSignature ?: return
+            when (val outcome = cryptoManager.keepOwnPqOnly(userId, signature, mldsaSignature)) {
+                PqOnlyKeep.KEPT, PqOnlyKeep.ALREADY, PqOnlyKeep.NOT_PINNED -> Unit
+                else -> Log.w(TAG, "This account's post-quantum-only statement was not kept (${outcome.name})")
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "This account's post-quantum-only statement was not kept (${e.javaClass.simpleName})")
+        }
+    }
+
+    /**
+     * Whether this build writes seals, which is what readiness bit 32 says of it: every build does
+     * (CircleRepository.pqSealWritersEnabled, LocationRepository.pqSealWritersEnabled). Tests swap
+     * in a stand-in.
+     */
+    internal var pqSealWritersEnabled: () -> Boolean = { true }
+
     private suspend fun reportPqReads() {
-        val reads = pqReadsToReport(cryptoManager.hasPqRoot(), com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV")
+        val reads = pqReadsToReport(cryptoManager.hasPqRoot(), pqSealWritersEnabled())
         val code = try {
             withTimeoutOrNull(3_000) {
                 authApi.reportPqReads(
@@ -1872,7 +2006,7 @@ class AuthRepository @Inject constructor(
     ): Result<AccountDeletionOutcome> {
         return try {
             val userId = sessionManager.getUserId()
-                ?: return Result.failure(Exception("Not logged in"))
+                ?: return Result.failure(Exception(words.get(R.string.auth_not_signed_in)))
 
             val pseudonymEntries = try {
                 val circles = circleDao.getAll()
@@ -1897,7 +2031,7 @@ class AuthRepository @Inject constructor(
             // Zero-knowledge re-auth: prove the password via a fresh SRP
             // handshake and obtain a short-lived reauth token. The raw
             // password never leaves the device. A wrong password throws
-            // ("Invalid password") from reauthenticate(), which the outer
+            // (auth_invalid_password) from reauthenticate(), which the outer
             // catch surfaces to the ViewModel. reauthenticate() clears the
             // password CharArray.
             val reauthToken = reauthenticate(password)
@@ -1942,12 +2076,12 @@ class AuthRepository @Inject constructor(
                 // error body, since body() is never filled for a refusal; and the
                 // question is asked in this app's words (the same as on iPhone),
                 // not the server's sentence.
-                Result.failure(UnspentCreditException(UNSPENT_CREDIT_TEXT))
+                Result.failure(UnspentCreditException(words.get(R.string.auth_unspent_credit)))
             } else {
                 Result.failure(
                     Exception(
                         com.pingolin.track.data.remote.dto.ApiErrors.plainLine(
-                            response.code(), refusal?.errorCode, "Couldn't delete your account just now.",
+                            response.code(), refusal?.errorCode, words.get(R.string.auth_delete_failed),
                         )
                     )
                 )

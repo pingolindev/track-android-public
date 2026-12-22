@@ -22,6 +22,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.pingolin.track.data.remote.api.CanonicalIdsTrackApi
 import com.pingolin.track.data.remote.api.TrackApi
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.startOnIpv4Loopback
 import com.pingolin.track.util.SessionManager
 import io.mockk.every
@@ -95,7 +96,7 @@ class ExportOwnPhotoTest {
             .build()
             .create(TrackApi::class.java),
     ) { }
-    private val repo = ExportRepository(api, crypto, mockk(), session)
+    private val repo = ExportRepository(api, crypto, mockk(), session, words = EnglishWords)
 
     @After
     fun tearDown() = server.shutdown()

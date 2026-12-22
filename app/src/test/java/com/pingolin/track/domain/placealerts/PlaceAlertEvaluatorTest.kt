@@ -229,6 +229,7 @@ class PlaceAlertEvaluatorTest {
         alertHandler = dagger.Lazy { alertHandler },
         uxEventBus = uxEventBus,
         circleRepository = dagger.Lazy { circleRepository },
+        words = com.pingolin.track.testutil.EnglishWords,
     )
 
     private fun alert(
@@ -1104,6 +1105,7 @@ class PlaceAlertEvaluatorTest {
             alertHandler = dagger.Lazy { alertHandler },
         uxEventBus = uxEventBus,
             circleRepository = dagger.Lazy { circleRepository },
+            words = com.pingolin.track.testutil.EnglishWords,
         )
         val now = NOW
 

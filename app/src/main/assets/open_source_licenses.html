@@ -23,7 +23,7 @@ li{margin:0 0 10px}
 <p>Pingolin Track for Android bundles the open-source components listed below. Their copyright notices and licence terms are reproduced here in satisfaction of those licences, including section 4(d) of the Apache License, Version 2.0.</p>
 <p>This inventory is generated — do not edit it by hand. Regenerate it with `./gradlew :app:generateThirdPartyLicenses` after any dependency change and commit the result. It is derived from the POM metadata of the resolved `prodGmsRelease` dependency graph, supplemented by `app/licenses/manual-licenses.json` for the artifacts whose POMs are incomplete, and by `app/licenses/native-rust-licenses.json` for the native library (refresh that one with `tools/generate-native-licenses.py`).</p>
 <p>Pingolin Track itself is free software, licensed under the GNU General Public License, version 3 or later. The source code of every release is at https://github.com/pingolindev/track-android-public.</p>
-<p class="muted">160 components, under 7 distinct licences.</p>
+<p class="muted">162 components, under 7 distinct licences.</p>
 <h2>Licence elections</h2>
 <div class="election">
 <h3>Java Native Access (JNA)</h3>
@@ -643,6 +643,12 @@ li{margin:0 0 10px}
 <br><a href="https://github.com/java-native-access/jna">https://github.com/java-native-access/jna</a>
 <br><span class="muted">Dual-licensed; Apache License 2.0 elected by Pingolin — see &quot;Licence elections&quot; above.</span>
 </li>
+<li><strong>org.conscrypt:conscrypt-android</strong>
+<br><span class="coord">org.conscrypt:conscrypt-android:2.10.0</span>
+<br><span class="muted">Copyright Conscrypt Contributors</span>
+<br><a href="https://conscrypt.org/">https://conscrypt.org/</a>
+<br><span class="muted">The artifact carries native code: libconscrypt_jni.so is built from BoringSSL, Google's fork of OpenSSL, which is under the Apache License 2.0 as well (https://boringssl.googlesource.com/boringssl/+/refs/heads/main/LICENSE). Consumed unmodified as a published binary artifact.</span>
+</li>
 <li><strong>Kotlin Libraries bill-of-materials</strong>
 <br><span class="coord">org.jetbrains.kotlin:kotlin-bom:1.8.22</span>
 <br><span class="muted">Copyright JetBrains Team</span>
@@ -739,6 +745,9 @@ li{margin:0 0 10px}
 </li>
 <li><strong>play-services-tasks</strong>
 <br><span class="coord">com.google.android.gms:play-services-tasks:18.4.0</span>
+</li>
+<li><strong>age-signals</strong>
+<br><span class="coord">com.google.android.play:age-signals:0.0.6</span>
 </li>
 <li><strong>firebase-iid-interop</strong>
 <br><span class="coord">com.google.firebase:firebase-iid-interop:17.1.0</span>
@@ -1916,6 +1925,13 @@ even WASM!
 <li><strong>tinyvec</strong> <span class="coord">1.11.0</span>
 <br>`tinyvec` provides 100% safe vec-like data structures.
 <br><a href="https://github.com/Lokathor/tinyvec">https://github.com/Lokathor/tinyvec</a>
+</li>
+</ul>
+<h2>Bundled sounds</h2>
+<ul>
+<li><strong>Track notification sounds</strong> <span class="coord">res/raw/track_sound_chime.wav, track_sound_bell.wav, track_sound_pulse.wav, track_sound_drop.wav, track_sound_knock.wav, track_sound_rise.wav, track_sound_circle.wav</span>
+<br>CC0 1.0 Universal: <a href="https://creativecommons.org/publicdomain/zero/1.0/">https://creativecommons.org/publicdomain/zero/1.0/</a>
+<br><span class="muted">Made for Pingolin by a script, from arithmetic alone: no recordings or samples. The script and the files are dedicated to the public domain.</span>
 </li>
 </ul>
 </body></html>

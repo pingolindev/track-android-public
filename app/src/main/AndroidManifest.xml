@@ -36,6 +36,10 @@
     <!-- Notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Do Not Disturb access, which the person may give so that "Notify my circle" rings through Do Not Disturb:
+         Android applies a channel's setBypassDnd only for an app the person has given it. Track never changes Do Not
+         Disturb itself (NeverChangesDoNotDisturbTest). Asked once (DoNotDisturbQuestion). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- Wake lock for reliable background updates -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -111,6 +115,13 @@
         <!-- In place of the app for a child's account no parent has approved yet -->
         <activity
             android:name=".ui.start.AwaitingParentActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Track" />
+
+        <!-- In place of the app while a store age check holds the account -->
+        <activity
+            android:name=".ui.start.StoreAgeActivity"
             android:exported="false"
             android:label="@string/app_name"
             android:theme="@style/Theme.Track" />

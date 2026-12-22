@@ -151,17 +151,19 @@ class DestinationsViewModel @Inject constructor(
         estimatedArrivalAtMs: Long? = null,
         notifyArrival: Boolean = true
     ) {
+        // The share runs in the repository, not in this screen's scope: leaving the list
+        // cancels only the wait for its result, never the share.
+        val share = destinationRepository.shareDestination(
+            circleId = circleId,
+            destName = destName,
+            destLatitude = destLatitude,
+            destLongitude = destLongitude,
+            estimatedArrivalAtMs = estimatedArrivalAtMs,
+            notifyArrival = notifyArrival,
+        )
         viewModelScope.launch {
             _uiState.value = DestinationsUiState.Loading
-            val result = destinationRepository.createDestination(
-                circleId = circleId,
-                destName = destName,
-                destLatitude = destLatitude,
-                destLongitude = destLongitude,
-                estimatedArrivalAtMs = estimatedArrivalAtMs,
-                notifyArrival = notifyArrival,
-                keepIfBehind = true,
-            )
+            val result = share.await()
             _uiState.value = result.fold(
                 onSuccess = { DestinationsUiState.DestinationCreated(it) },
                 // Carry the 402's quota detail through, the way PlacesViewModel does, so

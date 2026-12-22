@@ -90,9 +90,14 @@ class NewestOwnFixFeedersTest {
             "src/main/java/com/pingolin/track/service/TrackUnifiedPushReceiver.kt",
         )) {
             val wake = member(source(path), "private fun handleWakeLocation(")
-            assertTrue(path, wake.contains("LocationTrackingService"))
+            assertTrue(path, wake.contains("PushSignals.wake("))
             assertFalse(path, wake.contains("locationRepository.") || wake.contains("locationProvider."))
         }
+        // Both answer through the one wake, which asks the service and starts it, and sends nothing.
+        val shared = member(source("src/main/java/com/pingolin/track/service/PushSignals.kt"), "fun wake(")
+        assertTrue(shared.contains("LocationTrackingService.requestCheckIn("))
+        assertTrue(shared.contains("LocationTrackingService.ACTION_START"))
+        assertFalse(shared.contains("locationRepository.") || shared.contains("locationProvider."))
     }
 
     @Test

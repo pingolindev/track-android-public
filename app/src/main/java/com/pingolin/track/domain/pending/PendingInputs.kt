@@ -22,7 +22,9 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
+import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.PendingChangeEntity
+import com.pingolin.track.util.Words
 
 /**
  * What each kind of waiting change keeps: what the person chose, as plain values, plus the
@@ -309,46 +311,74 @@ sealed interface PendingInputs {
         /** The let-in subject: "Letting {name} in", also for a tap that
          * kept nothing.
          */
-        fun letInSubject(name: String) = PendingLines.Subject("Letting $name in", "letting $name in", name)
+        fun letInSubject(words: Words, name: String) =
+            if (name.isBlank()) {
+                PendingLines.Subject(
+                    words.get(R.string.pending_what_let_in_unnamed), words.get(R.string.pending_what_let_in_mid_unnamed), PendingLines.Thing.Someone,
+                )
+            } else {
+                PendingLines.Subject(
+                    words.get(R.string.pending_what_let_in, name), words.get(R.string.pending_what_let_in_mid, name), PendingLines.Thing.Named(name),
+                )
+            }
 
         /**
          * How the lines name it ({what}): the same phrase for each kind on iOS, Android and the
-         * web. [PendingLines.cancelledMaybeSent] takes it with a lower-case first letter. Place
+         * web. [PendingLines.cancelledMaybeSent] takes the form that goes inside a sentence. Place
          * edits and alert changes are singular here ("{what} wasn't done" needs a singular
          * subject); their waiting lines keep the plural, "Your changes to …".
          */
-        fun subject(inputs: PendingInputs): PendingLines.Subject = when (inputs) {
-            is Invite -> PendingLines.Subject("${inputs.email}'s invitation", "${inputs.email}'s invitation", "the invitation")
-            is MakeAdmin -> PendingLines.Subject("Making ${inputs.memberName} an admin", "making ${inputs.memberName} an admin", inputs.memberName)
-            is LetIn -> letInSubject(inputs.memberName)
-            is RenewInvitation -> PendingLines.Subject("Renewing ${inputs.email}'s invitation", "renewing ${inputs.email}'s invitation", "the invitation")
-            is CheckIn -> PendingLines.Subject("Your check-in", "your check-in", "the place")
-            is Destination -> PendingLines.Subject("Your destination", "your destination", "the destination")
-            is Arrived -> PendingLines.Subject("Your arrival", "your arrival", "the destination")
-            is SharePlace -> PendingLines.Subject("Sharing ${inputs.placeName}", "sharing ${inputs.placeName}", inputs.placeName)
-            is CopyPlaces -> {
-                val what = inputs.placeName ?: PendingLines.places(inputs.count)
-                PendingLines.Subject("Copying $what", "copying $what", inputs.placeName ?: "the place")
+        fun subject(words: Words, inputs: PendingInputs): PendingLines.Subject {
+            fun named(what: Int, inside: Int, thing: PendingLines.Thing, vararg args: Any) =
+                PendingLines.Subject(words.get(what, *args), words.get(inside, *args), thing)
+            return when (inputs) {
+                is Invite -> named(R.string.pending_what_invite, R.string.pending_what_invite_mid, PendingLines.Thing.Invitation, inputs.email)
+                is MakeAdmin -> if (inputs.memberName.isBlank()) {
+                    named(R.string.pending_what_make_admin_unnamed, R.string.pending_what_make_admin_mid_unnamed, PendingLines.Thing.Someone)
+                } else {
+                    named(
+                        R.string.pending_what_make_admin, R.string.pending_what_make_admin_mid, PendingLines.Thing.Named(inputs.memberName), inputs.memberName,
+                    )
+                }
+                is LetIn -> letInSubject(words, inputs.memberName)
+                is RenewInvitation -> named(R.string.pending_what_renew, R.string.pending_what_renew_mid, PendingLines.Thing.Invitation, inputs.email)
+                is CheckIn -> named(R.string.pending_what_check_in, R.string.pending_what_check_in_mid, PendingLines.Thing.Place)
+                is Destination -> named(R.string.pending_what_destination, R.string.pending_what_destination_mid, PendingLines.Thing.Destination)
+                is Arrived -> named(R.string.pending_what_arrived, R.string.pending_what_arrived_mid, PendingLines.Thing.Destination)
+                is SharePlace -> named(
+                    R.string.pending_what_share_place, R.string.pending_what_share_place_mid, PendingLines.Thing.Named(inputs.placeName), inputs.placeName,
+                )
+                is CopyPlaces -> inputs.placeName?.let { place ->
+                    named(R.string.pending_what_copy_place, R.string.pending_what_copy_place_mid, PendingLines.Thing.Named(place), place)
+                } ?: PendingLines.Subject(
+                    words.plural(R.plurals.pending_what_copy_places, inputs.count, inputs.count),
+                    words.plural(R.plurals.pending_what_copy_places_mid, inputs.count, inputs.count),
+                    PendingLines.Thing.Place,
+                )
+                is EditPlace -> named(
+                    R.string.pending_what_edit_place, R.string.pending_what_edit_place_mid, PendingLines.Thing.Named(inputs.placeName), inputs.placeName,
+                )
+                is PlaceAlert, is BatteryAlert, is InactivityAlert ->
+                    named(R.string.pending_what_alert, R.string.pending_what_alert_mid, PendingLines.Thing.Alert)
+                is AlertChange -> named(R.string.pending_what_alert_change, R.string.pending_what_alert_change_mid, PendingLines.Thing.Alert)
             }
-            is EditPlace -> PendingLines.Subject("Your change to ${inputs.placeName}", "your change to ${inputs.placeName}", inputs.placeName)
-            is PlaceAlert, is BatteryAlert, is InactivityAlert -> PendingLines.Subject("This alert", "this alert", "the alert")
-            is AlertChange -> PendingLines.Subject("Your change to this alert", "your change to this alert", "the alert")
         }
 
         /** The waiting line, with the circle's name as shown now. */
-        fun waitingLine(inputs: PendingInputs, circleName: String = inputs.circleName): String = when (inputs) {
-            is Invite -> if (inputs.addressCheck) PendingLines.inviteWhenChecked(inputs.email) else PendingLines.invite(inputs.email)
-            is MakeAdmin -> PendingLines.makeAdmin(inputs.memberName)
-            is LetIn -> PendingLines.letIn(inputs.memberName)
-            is RenewInvitation -> if (inputs.addressCheck) PendingLines.renewWhenChecked(inputs.email) else PendingLines.renew(inputs.email)
-            is CheckIn -> PendingLines.CHECK_IN
-            is Destination -> PendingLines.destination(inputs.name, circleName)
-            is Arrived -> PendingLines.ARRIVED
-            is SharePlace -> PendingLines.sharePlace(inputs.placeName, circleName)
-            is CopyPlaces -> PendingLines.copyPlaces(inputs.placeName ?: PendingLines.places(inputs.count), circleName)
-            is EditPlace -> PendingLines.editPlace(inputs.placeName)
-            is PlaceAlert, is BatteryAlert, is InactivityAlert -> PendingLines.NEW_ALERT
-            is AlertChange -> PendingLines.ALERT_CHANGE
+        fun waitingLine(words: Words, inputs: PendingInputs, circleName: String = inputs.circleName): String = when (inputs) {
+            is Invite -> if (inputs.addressCheck) PendingLines.inviteWhenChecked(words, inputs.email) else PendingLines.invite(words, inputs.email)
+            is MakeAdmin -> PendingLines.makeAdmin(words, inputs.memberName)
+            is LetIn -> PendingLines.letIn(words, inputs.memberName)
+            is RenewInvitation -> if (inputs.addressCheck) PendingLines.renewWhenChecked(words, inputs.email) else PendingLines.renew(words, inputs.email)
+            is CheckIn -> PendingLines.checkIn(words)
+            is Destination -> PendingLines.destination(words, inputs.name, circleName)
+            is Arrived -> PendingLines.arrived(words)
+            is SharePlace -> PendingLines.sharePlace(words, inputs.placeName, circleName)
+            is CopyPlaces -> inputs.placeName?.let { PendingLines.copyPlaces(words, it, circleName) }
+                ?: PendingLines.copyPlaces(words, inputs.count, circleName)
+            is EditPlace -> PendingLines.editPlace(words, inputs.placeName)
+            is PlaceAlert, is BatteryAlert, is InactivityAlert -> PendingLines.newAlert(words)
+            is AlertChange -> PendingLines.alertChange(words)
         }
     }
 }

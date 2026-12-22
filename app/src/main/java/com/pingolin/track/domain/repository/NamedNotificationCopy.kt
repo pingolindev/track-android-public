@@ -18,7 +18,9 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 
 /**
  * The words of a notification row once this device has put names to it.
@@ -32,22 +34,32 @@ import com.pingolin.track.util.SessionManager
  * person is "A member", an unknown place "a place". Never "SOS": the feature asks a circle to
  * check on someone.
  *
- * Pure, so every sentence is tested without a device.
+ * Pure, so every sentence is tested without a device: the words come in [Words], in the phone's
+ * language. The server's own words are read here too, never shown as they stand: they say which
+ * kind of row it is.
  */
 object NamedNotificationCopy {
 
-    /** The server's join notice for a newcomer shown the circle's past (track `JOIN_ROW_BODY_WITH_HISTORY`). */
-    const val JOINED_WITH_HISTORY = "They can see its location history."
-
-    /** ...and for one shown the circle from when they joined, the default since track migration 199. */
+    /**
+     * The server's join notice for a newcomer shown the circle from when they joined, the
+     * default (its notice for one shown the past says "They can see its location history.").
+     */
     const val JOINED_FROM_NOW = "They can see its locations from now on."
 
     /**
-     * The second sentence of the server's join notice, carried into a named one: what the newcomer
-     * is shown. A notice from before says the past, which they were shown then.
+     * A named join notice: who joined, which circle ([circle], null for "a circle you are in"), and what the
+     * newcomer is shown, as the server's notice ([body]) says it. A notice from before says the past, which
+     * they were shown then.
      */
-    fun joinedSecondSentence(body: String?): String =
-        if (body?.contains(JOINED_FROM_NOW) == true) JOINED_FROM_NOW else JOINED_WITH_HISTORY
+    fun joinedCopy(words: Words, who: String, circle: String?, body: String?): String {
+        val fromNow = body?.contains(JOINED_FROM_NOW) == true
+        return when {
+            circle != null && fromNow -> words.get(R.string.notif_joined_from_now, who, circle)
+            circle != null -> words.get(R.string.notif_joined_history, who, circle)
+            fromNow -> words.get(R.string.notif_joined_any_from_now, who)
+            else -> words.get(R.string.notif_joined_any_history, who)
+        }
+    }
 
     /** What the setting lets a row name. */
     enum class Detail { GENERIC, NAMES, FULL }
@@ -75,24 +87,22 @@ object NamedNotificationCopy {
         val closer: Boolean = false,
     )
 
-    private const val SOMEONE = "A member"
-    private const val A_PLACE = "a place"
-
-    /** Who answered or closed a request, when this device can't name them. */
-    private const val UNNAMED = "Someone"
-
     /**
      * Who is responding to a request to be checked on: "Ana is responding", "Ana and 1 other are
      * responding", "Ana and 3 others are responding".
      */
-    fun respondingCopy(who: String, others: Int): String = when {
-        others <= 0 -> "$who is responding"
-        others == 1 -> "$who and 1 other are responding"
-        else -> "$who and $others others are responding"
-    }
+    fun respondingCopy(words: Words, who: String, others: Int): String =
+        if (others <= 0) words.get(R.string.notif_responding, who)
+        else words.plural(R.plurals.notif_responding_with_others, others, who, others)
 
     /** Who closed a request to be checked on: "Ana closed the alert". */
-    fun closedCopy(who: String): String = "$who closed the alert"
+    fun closedCopy(words: Words, who: String): String = words.get(R.string.notif_sos_closed_by, who)
+
+    /** A place crossing in a direction: "Alice arrived at Home", "Alice left a place" with no [place]. */
+    fun crossingCopy(words: Words, arrival: Boolean, who: String, place: String?): String = when {
+        place != null -> words.get(if (arrival) R.string.notif_place_arrived else R.string.notif_place_left, who, place)
+        else -> words.get(if (arrival) R.string.notif_place_arrived_somewhere else R.string.notif_place_left_somewhere, who)
+    }
 
     /**
      * Whether a place_alert row's title says an arrival (true) or a departure (false), null when it
@@ -111,7 +121,7 @@ object NamedNotificationCopy {
      * The row's (title, body) after naming: the server's own words when the setting is
      * generic or nothing was resolved, and for any type or wording this does not know.
      */
-    fun rowCopy(type: String, title: String, body: String?, names: Names, detail: Detail): Pair<String, String?> {
+    fun rowCopy(words: Words, type: String, title: String, body: String?, names: Names, detail: Detail): Pair<String, String?> {
         if (detail == Detail.GENERIC) return title to body
         val place = names.place.takeIf { detail == Detail.FULL }
         val circle = names.circle.takeIf { detail == Detail.FULL }
@@ -119,40 +129,39 @@ object NamedNotificationCopy {
         // them ("Someone"): the server's words say neither how many answered nor that anyone closed it.
         if (type == "sos_acknowledged" && (names.person != null || names.others > 0)) {
             // Only a named responder changes the body; "Someone" keeps the server's (as on iOS).
-            return respondingCopy(names.person ?: UNNAMED, names.others) to
-                (names.person?.let { "$it acknowledged your request to check on you" } ?: body)
+            return respondingCopy(words, names.person ?: words.get(R.string.notif_someone), names.others) to
+                (names.person?.let { words.get(R.string.notif_sos_acknowledged_by, it) } ?: body)
         }
         if (type == "sos_resolved" && names.closer) {
-            return title to closedCopy(if (names.personIsMe) "You" else names.person ?: UNNAMED)
+            return title to if (names.personIsMe) words.get(R.string.notif_sos_closed_by_you)
+                else closedCopy(words, names.person ?: words.get(R.string.notif_someone))
         }
         if (names.person == null && !names.personIsMe && place == null) return title to body
-        val who = names.person ?: SOMEONE
+        val who = names.person ?: words.get(R.string.notif_unnamed_member)
         return when (type) {
-            "place_alert" -> when (placeRowIsArrival(title)) {
-                true -> "$who arrived at ${place ?: A_PLACE}" to body
-                false -> "$who left ${place ?: A_PLACE}" to body
+            "place_alert" -> when (val arrival = placeRowIsArrival(title)) {
                 null -> title to body
+                else -> crossingCopy(words, arrival, who, place) to body
             }
-            "check_in" -> title to checkInBody(body, who, place)
+            "check_in" -> title to checkInBody(words, body, who, place)
             "sos_alert" -> if (names.person == null) title to body
-                else "$who needs attention" to "$who asked their circle to check on them"
+                else words.get(R.string.notif_sos_title, who) to words.get(R.string.notif_sos_row_body, who)
             "sos_resolved" -> when {
-                names.personIsMe -> title to "Your request to be checked on was marked resolved"
-                names.person != null -> title to "$who's request to be checked on was marked resolved"
+                names.personIsMe -> title to words.get(R.string.notif_sos_your_request_resolved)
+                names.person != null -> title to words.get(R.string.notif_sos_their_request_resolved, who)
                 else -> title to body
             }
             "member_joined" -> if (names.person == null) title to body
-                else title to "$who joined ${circle ?: "a circle you are in"}. ${joinedSecondSentence(body)}"
+                else title to joinedCopy(words, who, circle, body)
             "circle_ownership_transferred" -> when {
-                names.personIsMe ->
-                    title to "You are now this circle's owner. The previous owner did not respond to a request to take it over."
+                names.personIsMe -> title to words.get(R.string.ownership_transferred_to_you)
                 names.person == null -> title to body
-                body?.startsWith("You did not respond") == true ->
-                    title to "You did not respond to the request, so this circle has been transferred to $who."
-                else -> title to "$who is now this circle's owner. The previous owner did not respond to a request to take it over."
+                // The server's words to the former owner.
+                body?.startsWith("You did not respond") == true -> title to words.get(R.string.ownership_transferred_from_you, who)
+                else -> title to words.get(R.string.ownership_transferred_to, who)
             }
             "circle_ownership_claim" -> if (names.person == null) title to body
-                else "$who asked to take over your circle" to body
+                else words.get(R.string.ownership_claim_row_title, who) to body
             else -> title to body
         }
     }
@@ -162,10 +171,12 @@ object NamedNotificationCopy {
      * "…checked in safely." / "…confirmed they are OK."): the same sentence with the name,
      * and where they checked in when the setting allows.
      */
-    private fun checkInBody(body: String?, who: String, place: String?): String? = when (checkInTypeOf(body)) {
-        "safe_arrival" -> "$who has checked in safely${place?.let { " at $it" } ?: ""}."
-        "emergency_ok" -> "$who has confirmed they are OK."
-        "general" -> "$who has checked in${place?.let { " at $it" } ?: ""}."
+    private fun checkInBody(words: Words, body: String?, who: String, place: String?): String? = when (checkInTypeOf(body)) {
+        "safe_arrival" -> place?.let { words.get(R.string.notif_row_checked_in_safely_at, who, it) }
+            ?: words.get(R.string.notif_row_checked_in_safely, who)
+        "emergency_ok" -> words.get(R.string.notif_row_confirmed_ok, who)
+        "general" -> place?.let { words.get(R.string.notif_row_checked_in_at, who, it) }
+            ?: words.get(R.string.notif_row_checked_in, who)
         else -> body
     }
 

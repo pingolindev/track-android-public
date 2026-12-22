@@ -7,12 +7,12 @@
     <fragment
         android:id="@+id/mapFragment"
         android:name="com.pingolin.track.ui.map.MapFragment"
-        android:label="Map" />
+        android:label="@string/nav_map" />
 
     <fragment
         android:id="@+id/circlesFragment"
         android:name="com.pingolin.track.ui.circles.CirclesFragment"
-        android:label="Circles" />
+        android:label="@string/nav_circles" />
 
     <fragment
         android:id="@+id/sosFragment"
@@ -22,12 +22,12 @@
     <fragment
         android:id="@+id/placesFragment"
         android:name="com.pingolin.track.ui.places.PlacesFragment"
-        android:label="Places" />
+        android:label="@string/nav_places" />
 
     <fragment
         android:id="@+id/settingsFragment"
         android:name="com.pingolin.track.ui.settings.SettingsFragment"
-        android:label="Settings">
+        android:label="@string/nav_settings">
         <action
             android:id="@+id/action_settings_to_support"
             app:destination="@id/supportTicketFragment" />
@@ -49,7 +49,15 @@
         <action
             android:id="@+id/action_settings_to_privacy_zones"
             app:destination="@id/privacyZonesFragment" />
+        <action
+            android:id="@+id/action_settings_to_sounds"
+            app:destination="@id/soundsFragment" />
     </fragment>
+
+    <fragment
+        android:id="@+id/soundsFragment"
+        android:name="com.pingolin.track.ui.settings.SoundsFragment"
+        android:label="@string/sounds_title" />
 
     <fragment
         android:id="@+id/privacyZonesFragment"
@@ -89,7 +97,7 @@
     <fragment
         android:id="@+id/devicesFragment"
         android:name="com.pingolin.track.ui.devices.DevicesFragment"
-        android:label="Devices" />
+        android:label="@string/devices_title" />
 
     <fragment
         android:id="@+id/notificationsFragment"
@@ -99,7 +107,7 @@
     <fragment
         android:id="@+id/destinationsFragment"
         android:name="com.pingolin.track.ui.destinations.DestinationsFragment"
-        android:label="Destinations" />
+        android:label="@string/map_destinations" />
 
     <fragment
         android:id="@+id/alertsContainerFragment"
@@ -109,7 +117,7 @@
     <fragment
         android:id="@+id/checkInFragment"
         android:name="com.pingolin.track.ui.checkin.CheckInFragment"
-        android:label="Check-Ins">
+        android:label="@string/check_in_title">
         <!-- The circle it is opened for (the map's check-in menu): the choice it opens on. -->
         <argument
             android:name="circle_id"

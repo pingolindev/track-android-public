@@ -19,6 +19,7 @@
 package com.pingolin.track.domain.repository
 
 import com.google.gson.Gson
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiErrors
 import com.pingolin.track.data.remote.dto.ApiResponse
@@ -28,6 +29,7 @@ import com.pingolin.track.data.remote.dto.UserPublicKeyResponse
 import com.pingolin.track.domain.repository.MembershipStatements.Kind
 import com.pingolin.track.domain.repository.TrustHarness.Companion.sharing
 import com.pingolin.track.domain.repository.TrustHarness.Companion.signing
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.startOnIpv4Loopback
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
@@ -186,7 +188,7 @@ class InviteReplyTest {
 
             val result = h.repository.inviteToCircle(fam, email)
 
-            assertEquals(circle, CircleRepository.INVITE_NOT_SENT, result.exceptionOrNull()?.message)
+            assertEquals(circle, EnglishWords.get(R.string.circle_repo_invite_not_sent), result.exceptionOrNull()?.message)
             assertEquals(circle, listOf("invitation: $why; not taken"), h.refusedIds)
             assertEquals(circle, emptyMap<String, String>(), h.approvals.pendingInvitees(fam))
             assertEquals(circle, setOf(dan), h.ownRemovals.of(fam))

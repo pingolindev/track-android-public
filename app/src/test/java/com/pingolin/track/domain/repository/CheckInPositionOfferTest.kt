@@ -22,6 +22,7 @@ import com.pingolin.track.data.local.dao.CheckInDao
 import com.pingolin.track.data.local.dao.PrivacySettingDao
 import com.pingolin.track.data.local.entity.PrivacySettingEntity
 import com.pingolin.track.data.remote.api.TrackApi
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.PauseIntervals
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -54,6 +55,7 @@ class CheckInPositionOfferTest {
         pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
         pauseIntervals = pauses,
         approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+        words = EnglishWords,
     )
 
     private val plain = PrivacySettingEntity(circleId = "c-1", updatedAt = 0L)

@@ -912,6 +912,7 @@ class MapFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val address = viewModel.geocodeLocation(
                 latitude, longitude,
+                join = { name, rest -> getString(R.string.map_address_join, name, rest) },
                 tileGeocodeFallback = {
                     queryPlaceNameFromTiles(map, screenPoint)
                 },
@@ -1387,10 +1388,10 @@ class MapFragment : Fragment() {
                 }
 
                 when {
-                    placeName != null && streetName != null -> "$placeName, $streetName"
-                    placeName != null && localityName != null -> "$placeName, $localityName"
+                    placeName != null && streetName != null -> getString(R.string.map_address_join, placeName, streetName)
+                    placeName != null && localityName != null -> getString(R.string.map_address_join, placeName, localityName)
                     placeName != null -> placeName
-                    streetName != null && localityName != null -> "$streetName, $localityName"
+                    streetName != null && localityName != null -> getString(R.string.map_address_join, streetName, localityName)
                     streetName != null -> streetName
                     localityName != null -> localityName
                     else -> null
@@ -2392,7 +2393,7 @@ class MapFragment : Fragment() {
         }.orEmpty()
         // Truncated so the baked label stays a reasonable width.
         val placeLabel = atPlace?.takeIf { it.isNotBlank() }?.let { n ->
-            "at " + (if (n.length > 16) n.take(15).trimEnd() + "…" else n)
+            getString(R.string.map_marker_at_place, if (n.length > 16) n.take(15).trimEnd() + "…" else n)
         }
         val sosPart = if (hasSos) "-sos" else ""
         val iconId = "member-icon-$color-$initials-$stalePart-$ageLabel-${placeLabel ?: ""}$sosPart$picturePart"
@@ -2669,6 +2670,8 @@ class MapFragment : Fragment() {
         val line = mapSharingLine(offLine, pushRouteSharing.isBlocked(), hasCircles)
         // The sign says "Not sending" exactly while this line has something to say.
         whoCanSeeYou.setCanSend(line == null)
+        // And sends only while Track runs without "Allow all the time" (read again on every return here).
+        whoCanSeeYou.setCanRestart(com.pingolin.track.service.LocationPolicy.hasBackgroundLocation(requireContext()))
         // Not while the controls' labels are open over its place: collapsing them binds it again.
         b.tvLocationOff.visibility = if (line != null && !isFabExpanded) View.VISIBLE else View.GONE
         if (line == null) return
@@ -2708,7 +2711,7 @@ class MapFragment : Fragment() {
                 whoCanSeeYou.sign.collect { sign ->
                     val b = _binding ?: return@collect
                     if (sign == null) return@collect
-                    WhoCanSeeYouPill.show(b.btnWhoCanSee, sign.state)
+                    WhoCanSeeYouPill.show(b.btnWhoCanSee, sign.state, sign.notificationsOff)
                     topLeftStack?.place()
                 }
             }
@@ -3335,6 +3338,13 @@ class MapFragment : Fragment() {
             mainViewModel.memberFocusRequests
                 .filterNotNull()
                 .collectLatest { req ->
+                    // A minor who hasn't shared their location with this account: nothing of where
+                    // they are comes here, so say so at once.
+                    if (viewModel.locationHiddenFromYou(req.circleId, req.userId)) {
+                        mainViewModel.consumeMemberFocusRequest(req.token)
+                        Toast.makeText(requireContext(), R.string.minor_location_not_shared, Toast.LENGTH_LONG).show()
+                        return@collectLatest
+                    }
                     // Sharing off or paused in this circle: there is no marker to
                     // show, so say why at once instead of waiting out a position
                     // that isn't coming. Real-time off with a frozen row to show
@@ -4249,7 +4259,7 @@ class MapFragment : Fragment() {
             .setView(dialogBinding.root)
             .setPositiveButton(R.string.coord_export_button) { _, _ ->
                 lifecycleScope.launch {
-                    val (json, _) = viewModel.getExportCoordinates(currentFilter)
+                    val (json, _) = viewModel.getExportCoordinates(currentFilter, getString(R.string.coord_export_you))
                     shareJsonExport(json)
                 }
             }
@@ -4259,7 +4269,7 @@ class MapFragment : Fragment() {
 
     private fun updateExportPreview(dialogBinding: DialogCoordinateExportBinding, memberFilter: String) {
         lifecycleScope.launch {
-            val (json, count) = viewModel.getExportCoordinates(memberFilter)
+            val (json, count) = viewModel.getExportCoordinates(memberFilter, getString(R.string.coord_export_you))
             dialogBinding.tvPointCount.text = getString(R.string.coord_export_points, count)
             if (count > 0) {
                 val previewLines = json.lines().take(100)
@@ -4397,7 +4407,7 @@ class MapFragment : Fragment() {
             val initials = computeMemberInitials(name)
             val ageMs = nowMs - loc.timestamp
             // Someone drawn where they were when they turned sharing off isn't live, however recent that is.
-            val isStale = viewModel.drawsFrozen(loc.userId) || ageMs > 15 * 60_000L
+            val isStale = viewModel.drawsFrozen(loc.userId) || !com.pingolin.track.domain.LiveWindow.isLive(ageMs)
             // "at <Place>" from the member's TRUE location (the fan marker is drawn
             // offset); never from an approximate member's snapped point.
             val atPlaceName = if (!spotOf(loc).showsPoint) null
@@ -4499,7 +4509,7 @@ class MapFragment : Fragment() {
             // labelled, never an age or "at <Place>", so it never reads as where they are
             // now.
             val frozen = viewModel.drawsFrozen(loc.userId)
-            val isStale = frozen || ageMs > 15 * 60_000L
+            val isStale = frozen || !com.pingolin.track.domain.LiveWindow.isLive(ageMs)
             val atPlaceName = if (!showsPoint || frozen) null else placeContaining(loc.latitude, loc.longitude, places)?.name
             val hasSos = loc.userId in sosIds
             val caption = if (frozen) getString(R.string.member_sharing_off) else formatRelativeAge(ageMs)
@@ -4584,7 +4594,7 @@ class MapFragment : Fragment() {
         // layers created next, so each avatar is drawn on top of its own area.
         updateApproximateAreas(style, locations.mapIndexedNotNull { i, loc ->
             val spot = spots[i] as? MemberSpot.Approximate ?: return@mapIndexedNotNull null
-            val stale = nowMs - loc.timestamp > 15 * 60_000L || viewModel.drawsFrozen(loc.userId)
+            val stale = !com.pingolin.track.domain.LiveWindow.isLive(nowMs - loc.timestamp) || viewModel.drawsFrozen(loc.userId)
             // The avatar's colour, or its grey once stale, so the two read as one.
             val color = if (stale) "#9E9E9E" else String.format(
                 java.util.Locale.US, "#%06X", 0xFFFFFF and viewModel.getMemberColor(loc.userId)
@@ -4696,7 +4706,7 @@ class MapFragment : Fragment() {
                 val name = if (viewModel.isCurrentUser(loc.userId)) getString(R.string.map_member_you_a11y)
                     else memberName(loc.userId)
                 if (spots[i] is MemberSpot.Approximate) getString(R.string.member_map_approximate_a11y, name) else name
-            }.joinToString("; "),
+            }.joinToString(getString(R.string.map_members_a11y_separator)),
         )
 
         // Free member-icon bitmaps no longer referenced by any visible marker. The
@@ -5617,16 +5627,19 @@ class MapFragment : Fragment() {
 
                 val notifyArrival = dialogBinding.checkboxNotifyArrival.isChecked
 
+                // The share runs in the repository, not on this screen: leaving the map
+                // cancels only the line below, never the share (in the map
+                // view's scope it would go with the view, unsent and not kept).
+                val share = destinationRepository.shareDestination(
+                    circleId = circle.id,
+                    destName = destName,
+                    destLatitude = lat,
+                    destLongitude = lng,
+                    notifyArrival = notifyArrival,
+                )
                 viewLifecycleOwner.lifecycleScope.launch {
                     showStatus(getString(R.string.map_sharing_destination))
-                    val result = destinationRepository.createDestination(
-                        circleId = circle.id,
-                        destName = destName,
-                        destLatitude = lat,
-                        destLongitude = lng,
-                        notifyArrival = notifyArrival,
-                        keepIfBehind = true,
-                    )
+                    val result = share.await()
                     result.fold(
                         onSuccess = {
                             // Confirm in place and stay on the map: the new destination's
@@ -6039,7 +6052,7 @@ class MapFragment : Fragment() {
             dialog.dismiss()
         }
 
-        // Report, for a place someone else made: its name is what a copy holds. The circle is the
+        // Report, for a place someone else made: its name and notes are what a copy holds. The circle is the
         // one it came through, or the circle it belongs to.
         val reportCircle = place.wrapViaCircle?.takeIf { it.isNotBlank() }
             ?: place.circleId.takeIf { com.pingolin.track.util.AccountIds.canonical(it) != null }
@@ -6057,7 +6070,7 @@ class MapFragment : Fragment() {
                         circleId = reportCircle,
                         reportedUserId = null,
                         subjectId = place.id,
-                        copyText = place.name,
+                        copyText = com.pingolin.track.ui.report.Reports.placeCopy(place.name, place.notes),
                     ),
                 )
             }
@@ -6285,6 +6298,8 @@ class MapFragment : Fragment() {
         super.onResume()
         // Re-read on resume: location changes in Android's settings, and after Android's own question.
         bindLocationOff()
+        // And notifications, which the sign says are off for a known minor.
+        whoCanSeeYou.recheckNotifications()
         binding.mapView.onResume()
         destinationPulseAnimator?.resume()
         sosPulseAnimator?.resume()

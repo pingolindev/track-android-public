@@ -63,7 +63,11 @@ class AwaitingParentActivity : AppCompatActivity() {
     internal interface Deps {
         fun authRepository(): AuthRepository
         fun sessionManager(): SessionManager
+        fun storeAgeCheck(): com.pingolin.track.domain.storeage.StoreAgeCheck
     }
+
+    /** The store's age range, asked here too when a trigger is due: a child's sign-in lands here. */
+    private var storeAgeCheck: com.pingolin.track.domain.storeage.StoreAgeCheck? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +79,7 @@ class AwaitingParentActivity : AppCompatActivity() {
             return
         }
         val authRepository = deps.authRepository()
+        storeAgeCheck = deps.storeAgeCheck()
         setContentView(R.layout.activity_awaiting_parent)
         // In code, not in the layout: the attribute is ignored before Android 9.
         androidx.core.view.ViewCompat.setAccessibilityHeading(findViewById(R.id.tvAwaitingParentTitle), true)
@@ -147,6 +152,15 @@ class AwaitingParentActivity : AppCompatActivity() {
                 withContext(NonCancellable) { authRepository.logout() }
                 openFresh(AuthActivity::class.java)
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val check = storeAgeCheck ?: return
+        lifecycleScope.launch {
+            // A store age younger than the account's: that screen in place of this one.
+            if (check.runDue(this@AwaitingParentActivity) != null) StoreAgeActivity.show(this@AwaitingParentActivity)
         }
     }
 

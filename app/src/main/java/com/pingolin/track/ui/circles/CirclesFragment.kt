@@ -54,6 +54,7 @@ import com.pingolin.track.util.OwnershipClaimFormat
 import androidx.recyclerview.widget.LinearLayoutManager as ShareLinearLayoutManager
 import androidx.navigation.fragment.findNavController
 import com.pingolin.track.util.showDestructive
+import com.pingolin.track.util.plainTextOrNull
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -64,6 +65,9 @@ import java.time.Instant
 
 @AndroidEntryPoint
 class CirclesFragment : Fragment() {
+
+    @javax.inject.Inject
+    lateinit var soundSettings: com.pingolin.track.domain.sounds.SoundSettingsStore
 
     @javax.inject.Inject
     lateinit var sessionManager: com.pingolin.track.util.SessionManager
@@ -180,6 +184,7 @@ class CirclesFragment : Fragment() {
             isLocked = { circle -> viewModel.isCircleLocked(circle) },
             onLockedInfoClick = { circle -> showLockedCircleExplanation(circle) },
             onPendingClick = { circle -> showPendingChanges(circle) },
+            onReportClick = { circle -> reportCircleName(circle) },
         )
 
         // Drag-to-reorder via long-press, mirroring the Places tab.
@@ -426,13 +431,13 @@ class CirclesFragment : Fragment() {
                                 parentFragmentManager, state.quota, state.errorCode,
                             )
                         } else {
-                            Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
+                            Toast.makeText(requireContext(), state.message ?: getString(state.fallback), Toast.LENGTH_LONG).show()
                         }
                         viewModel.resetState()
                     }
                     is CirclesUiState.CircleCreated -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Circle created", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_created, Toast.LENGTH_SHORT).show()
                         viewModel.refreshCircles()
                         viewModel.resetState()
                     }
@@ -443,7 +448,7 @@ class CirclesFragment : Fragment() {
                     }
                     is CirclesUiState.CircleLeft -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Left circle", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_left, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.LocationsErased -> {
@@ -458,27 +463,27 @@ class CirclesFragment : Fragment() {
                     }
                     is CirclesUiState.CircleDeleted -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Circle deleted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_deleted, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.PlacesShared -> {
                         binding.progressBar.visibility = View.GONE
                         Toast.makeText(
                             requireContext(),
-                            "${state.count} place${if (state.count > 1) "s" else ""} shared",
+                            resources.getQuantityString(R.plurals.circles_places_shared, state.count, state.count),
                             Toast.LENGTH_SHORT
                         ).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.OwnershipTransferred -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Ownership transferred", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_ownership_transferred, Toast.LENGTH_SHORT).show()
                         viewModel.refreshCircles()
                         viewModel.resetState()
                     }
                     is CirclesUiState.MemberRoleUpdated -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Member role updated", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_member_role_updated, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.Kept -> {
@@ -490,12 +495,12 @@ class CirclesFragment : Fragment() {
                     }
                     is CirclesUiState.InviteRevoked -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Invite revoked", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_invite_revoked, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.MemberInvited -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Invite sent", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_invite_sent, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.InviteeNeedsConfirmation -> {
@@ -515,7 +520,7 @@ class CirclesFragment : Fragment() {
                     }
                     is CirclesUiState.MemberRemoved -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Member removed", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_member_removed, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.MemberRemovalNeedsFallback -> {
@@ -529,23 +534,23 @@ class CirclesFragment : Fragment() {
                         // between "they are gone" and "they are gone from the
                         // circle but can still read what they took". Dialog,
                         // and the server's words.
+                        val lead = state.removedFrom?.let { circle ->
+                            state.removedName?.let { getString(R.string.circles_removed_lead, it, circle) }
+                                ?: getString(R.string.circles_removed_lead_unnamed, circle)
+                        }
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("Removed")
+                            .setTitle(R.string.circles_removed_title)
                             .setMessage(
-                                listOfNotNull(
-                                    state.lead,
-                                    "They're out of the circle now. Finishing the removal completes " +
-                                        "as soon as a member's app is online.",
-                                ).joinToString(" ")
+                                listOfNotNull(lead, getString(R.string.circles_removed_body)).joinToString(" ")
                             )
-                            .setPositiveButton("Got it", null)
+                            .setPositiveButton(R.string.circles_got_it, null)
                             .show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.InviteAccepted -> {
                         binding.progressBar.visibility = View.GONE
                         alertHandler.cancelInvite(state.circleId)
-                        Toast.makeText(requireContext(), "Invite accepted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_invite_accepted, Toast.LENGTH_SHORT).show()
                         viewModel.refreshCircles()
                         viewModel.resetState()
                         // No location notice here: it ran before
@@ -560,7 +565,7 @@ class CirclesFragment : Fragment() {
                     is CirclesUiState.InviteDeclined -> {
                         binding.progressBar.visibility = View.GONE
                         state.circleId?.let { alertHandler.cancelInvite(it) }
-                        Toast.makeText(requireContext(), "Invite declined", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_invite_declined, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.OwnershipClaimOpened -> {
@@ -571,23 +576,18 @@ class CirclesFragment : Fragment() {
                         // it.
                         val deadline = OwnershipClaimFormat.deadline(state.claim)
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("The owner has been asked")
+                            .setTitle(R.string.circles_claim_opened_title)
                             .setMessage(
-                                buildString {
-                                    append("They have been told and can refuse at any time.\n\n")
-                                    if (deadline != null) {
-                                        append("If they do nothing, the circle becomes yours on ")
-                                        append(OwnershipClaimFormat.deadlineText(deadline))
-                                        append(".")
-                                    } else {
-                                        // No invented duration. The window is the server's
-                                        // to decide and it is stored per claim, so a
-                                        // number this client guessed could be wrong.
-                                        append("If they do nothing, the circle becomes yours when the notice period ends.")
-                                    }
+                                if (deadline != null) {
+                                    getString(R.string.circles_claim_opened_body, OwnershipClaimFormat.deadlineText(deadline))
+                                } else {
+                                    // No invented duration. The window is the server's
+                                    // to decide and it is stored per claim, so a
+                                    // number this client guessed could be wrong.
+                                    getString(R.string.circles_claim_opened_body_no_date)
                                 }
                             )
-                            .setPositiveButton("OK", null)
+                            .setPositiveButton(R.string.ok, null)
                             .show()
                         viewModel.resetState()
                     }
@@ -597,9 +597,9 @@ class CirclesFragment : Fragment() {
                         // running. The banner behind this dialog has just been refreshed
                         // with it, so closing this shows them what exists.
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("Already asked")
-                            .setMessage(state.message)
-                            .setPositiveButton("OK", null)
+                            .setTitle(R.string.circles_claim_already_asked_title)
+                            .setMessage(state.message ?: getString(R.string.circles_claim_exists))
+                            .setPositiveButton(R.string.ok, null)
                             .show()
                         viewModel.resetState()
                     }
@@ -609,17 +609,15 @@ class CirclesFragment : Fragment() {
                         // An owner who taps Refuse and sees a toast vanish cannot tell
                         // whether it worked, and the cost of guessing wrong is the circle.
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("Refused. The circle stays yours")
-                            .setMessage(
-                                "The request has ended. An admin can ask again later, and you would be told if they do."
-                            )
-                            .setPositiveButton("OK", null)
+                            .setTitle(R.string.circles_claim_refused_title)
+                            .setMessage(R.string.circles_claim_refused_body)
+                            .setPositiveButton(R.string.ok, null)
                             .show()
                         viewModel.resetState()
                     }
                     is CirclesUiState.OwnershipClaimWithdrawn -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Request withdrawn", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.circles_claim_withdrawn, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                 }
@@ -665,6 +663,7 @@ class CirclesFragment : Fragment() {
                         Toast.LENGTH_LONG,
                     ).show()
                 },
+                minorChooses = sessionManager.isMinor(),
             )
         }
     }
@@ -713,13 +712,14 @@ class CirclesFragment : Fragment() {
             },
         )
 
+        adapter.setKnownMinor(sessionManager.isMinor())
         dialogBinding.rvReceivedInvites.layoutManager = LinearLayoutManager(requireContext())
         dialogBinding.rvReceivedInvites.adapter = adapter
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.received_invites_title)
             .setView(dialogBinding.root)
-            .setPositiveButton("Done", null)
+            .setPositiveButton(R.string.done, null)
             .create()
 
         // Paint what we already have, then keep it live for as long as the dialog
@@ -816,6 +816,7 @@ class CirclesFragment : Fragment() {
                     askForLocationAfterAgreeing()
                 },
                 onDecline = { answered(false) },
+                minorChooses = sessionManager.isMinor(),
             )
         }
     }
@@ -840,11 +841,30 @@ class CirclesFragment : Fragment() {
             }
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(com.pingolin.track.domain.pending.PendingLines.TAG)
+            .setTitle(R.string.circles_pending_title)
             .setView(list)
             .setPositiveButton(android.R.string.ok, null)
             .setOnDismissListener { watch.cancel() }
             .show()
+    }
+
+    /**
+     * Report the circle's name, with a copy of it as this row shows it if the reporter agrees. The report names
+     * nobody: any member may have sealed the name last.
+     */
+    private fun reportCircleName(circle: CircleEntity) {
+        com.pingolin.track.ui.report.ReportDialog.show(
+            requireContext(),
+            viewLifecycleOwner,
+            reportSender,
+            com.pingolin.track.ui.report.ReportSubject(
+                kind = com.pingolin.track.ui.report.ReportSubject.Kind.CIRCLE,
+                circleId = circle.id,
+                reportedUserId = null,
+                subjectId = null,
+                copyText = CirclesAdapter.sanitizeCircleName(requireContext(), circle.name),
+            ),
+        )
     }
 
     private fun showLeaveConfirmation(circle: CircleEntity) {
@@ -917,12 +937,12 @@ class CirclesFragment : Fragment() {
 
     private fun showDeleteConfirmation(circle: CircleEntity) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Delete Circle")
-            .setMessage("Are you sure you want to delete ${circle.name}? This will remove all members and cannot be undone.")
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle(R.string.circles_delete_title)
+            .setMessage(getString(R.string.circles_delete_confirm, circle.name))
+            .setPositiveButton(R.string.delete) { _, _ ->
                 viewModel.deleteCircle(circle.id)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 
@@ -933,13 +953,17 @@ class CirclesFragment : Fragment() {
         viewModel.loadLocationConsent(circle.id)
 
         val dialogBinding = DialogCirclePrivacyBinding.inflate(layoutInflater)
+        // This circle's sound on this phone: kept here, never sent.
+        com.pingolin.track.ui.settings.SoundPicker.bindCircleRow(dialogBinding.rowCircleSound, circle.id, soundSettings)
+        // A minor's history shows only from the moment they turn it on: the history switch says so.
+        if (sessionManager.isMinor()) dialogBinding.tvShareHistoryBody.setText(R.string.privacy_share_history_body_minor)
         val dialog = MaterialAlertDialogBuilder(requireContext())
             // Just the circle. The dialog's own headings say what each
             // section is, so repeating "Privacy" in the title would say it
             // twice and leave no room for the name on a narrow screen.
             .setTitle(circle.name)
             .setView(dialogBinding.root)
-            .setPositiveButton("Done", null)
+            .setPositiveButton(R.string.done, null)
             .create()
 
         // Every switch listener below is gated on this. Setting `isChecked`
@@ -975,7 +999,7 @@ class CirclesFragment : Fragment() {
             val sentence = if (pushRouteSharing.isBlocked()) {
                 getString(R.string.own_sharing_no_push)
             } else {
-                MemberSharing.ownSentence(requireContext(), status, settings.shareHistory, now)
+                MemberSharing.ownSentence(requireContext(), status, settings.shareHistory, now, minor = sessionManager.isMinor())
             }
             val consentShown = consentGranted
             if (consentShown) {
@@ -1048,9 +1072,11 @@ class CirclesFragment : Fragment() {
                         dialogBinding.sliderBubbleRadius.value = radiusMiles.coerceIn(1f, 25f)
                         dialogBinding.tvBubbleRadiusValue.text = com.pingolin.track.ui.places.formatMileRadius(settings.approximateRadiusMiles ?: 1, sessionManager.useMiles(), com.pingolin.track.util.uiLocale(requireContext()))
                         // Nothing is shared during a pause, so not "Sharing …" then.
-                        dialogBinding.tvBubbleStatus.text = if (bubbleEditable) "Sharing approximate location" else "Share approximate location"
+                        dialogBinding.tvBubbleStatus.setText(
+                            if (bubbleEditable) R.string.circles_bubble_sharing else R.string.circle_settings_bubble_off
+                        )
                     } else {
-                        dialogBinding.tvBubbleStatus.text = "Share approximate location"
+                        dialogBinding.tvBubbleStatus.setText(R.string.circle_settings_bubble_off)
                     }
 
                     dialogBinding.switchShowAllDevices.isChecked = settings.showAllDevices
@@ -1164,13 +1190,13 @@ class CirclesFragment : Fragment() {
             },
             onRemove = { member ->
                 MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Remove Member")
-                    .setMessage("Remove ${member.displayName} from ${circle.name}? They will lose access to this circle's data.")
-                    .setPositiveButton("Remove") { _, _ ->
+                    .setTitle(R.string.circles_remove_member_title)
+                    .setMessage(getString(R.string.circles_remove_member_confirm, member.displayName, circle.name))
+                    .setPositiveButton(R.string.remove) { _, _ ->
                         viewModel.removeMember(circle.id, member.userId)
                         dialog.dismiss()
                     }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(R.string.cancel, null)
                     .showDestructive()
             },
             onSecurityDetails = { member ->
@@ -1190,7 +1216,17 @@ class CirclesFragment : Fragment() {
                 dialog.dismiss()
                 mainViewModel.requestMemberFocus(circle.id, member.userId)
                 findNavController().navigate(R.id.mapFragment)
-            }
+            },
+            // A minor's "Sees your location" on a member's row: one PUT per turn.
+            onLocationChoice = { member, shared, done ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = viewModel.setLocationChoice(circle.id, member.userId, shared)
+                    result.exceptionOrNull()?.let { e ->
+                        Toast.makeText(requireContext(), e.plainTextOrNull() ?: getString(R.string.went_wrong_try_again), Toast.LENGTH_SHORT).show()
+                    }
+                    done(result.isSuccess)
+                }
+            },
         )
         dialogBinding.rvMembers.layoutManager = LinearLayoutManager(requireContext())
         dialogBinding.rvMembers.adapter = membersAdapter
@@ -1219,6 +1255,9 @@ class CirclesFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.selectedCircleMembers.collectLatest { members ->
+                // A minor's account has a "Sees your location" switch on each member; so does one with choices
+                // left from when it was a minor (a member it still hides from).
+                membersAdapter.setLocationChoices(sessionManager.isMinor() || members.any { it.yourLocationHidden })
                 membersAdapter.submitList(members.sortedWith(
                     compareBy<CircleMemberEntity> { it.role != "owner" }
                         .thenBy { it.role != "admin" }
@@ -1262,7 +1301,7 @@ class CirclesFragment : Fragment() {
                 } else {
                     Toast.makeText(
                         requireContext(),
-                        "No one else is in this circle yet. Invite someone first.",
+                        R.string.circles_transfer_no_one,
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1314,39 +1353,42 @@ class CirclesFragment : Fragment() {
                 .firstOrNull { it.userId == claim.claimantUserId }
                 ?.displayName
                 ?.takeIf { it.isNotBlank() }
-                ?: "An admin"
             val isClaimant = claim.claimantUserId != null && claim.claimantUserId == myId
 
-            dialogBinding.tvOwnershipClaimTitle.text = when {
-                isClaimant -> "You asked to take over this circle"
-                circle.isOwner -> "Someone has asked to take over this circle"
-                else -> "This circle may be changing hands"
-            }
+            dialogBinding.tvOwnershipClaimTitle.setText(
+                when {
+                    isClaimant -> R.string.circles_claim_title_mine
+                    circle.isOwner -> R.string.circle_ownership_claim_title
+                    else -> R.string.circles_claim_title_others
+                }
+            )
 
             dialogBinding.tvOwnershipClaimBody.text = when {
                 isClaimant ->
-                    "The owner has been told and can refuse at any time."
+                    getString(R.string.circles_claim_body_mine)
                 // What actually happens to them is decided by the server: the outgoing
                 // owner is set to role 'admin' with can_rotate_keys, not demoted to plain
                 // member. Saying "you would become an ordinary member" would be wrong on
                 // the one screen where they are deciding whether to act.
                 circle.isOwner ->
-                    "$claimantName has asked to become the owner of this circle. The owner can " +
-                        "delete the circle, hand it on, and choose its admins. If you do nothing, " +
-                        "they become the owner and you would stay an admin."
+                    claimantName?.let { getString(R.string.circles_claim_body_owner, it) }
+                        ?: getString(R.string.circles_claim_body_owner_unnamed)
                 else ->
-                    "$claimantName has asked to become the owner of this circle. Only the " +
-                        "current owner can refuse."
+                    claimantName?.let { getString(R.string.circles_claim_body_member, it) }
+                        ?: getString(R.string.circles_claim_body_member_unnamed)
             }
 
             val deadline = OwnershipClaimFormat.deadline(claim)
             dialogBinding.tvOwnershipClaimDeadline.text = if (deadline != null) {
-                "Transfers on ${OwnershipClaimFormat.deadlineText(deadline)} · " +
-                    OwnershipClaimFormat.daysRemainingText(deadline, Instant.now())
+                getString(
+                    R.string.circles_claim_deadline,
+                    OwnershipClaimFormat.deadlineText(deadline),
+                    OwnershipClaimFormat.daysRemainingText(com.pingolin.track.util.ContextWords(requireContext()), deadline, Instant.now()),
+                )
             } else {
                 // Say the date is missing rather than invent one. The refuse button below
                 // is unaffected, which is the half that has to survive.
-                "The date this transfers could not be read."
+                getString(R.string.circles_claim_deadline_unknown)
             }
 
             dialogBinding.btnRefuseOwnershipClaim.visibility =
@@ -1357,13 +1399,10 @@ class CirclesFragment : Fragment() {
 
         dialogBinding.btnRefuseOwnershipClaim.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Refuse this request?")
-                .setMessage(
-                    "You stay the owner of this circle. An admin can ask again later, and you " +
-                        "would be told if they do."
-                )
-                .setPositiveButton("Refuse") { _, _ -> viewModel.refuseOwnershipClaim(circle.id) }
-                .setNegativeButton("Cancel", null)
+                .setTitle(R.string.circles_claim_refuse_title)
+                .setMessage(R.string.circles_claim_refuse_body)
+                .setPositiveButton(R.string.circles_claim_refuse) { _, _ -> viewModel.refuseOwnershipClaim(circle.id) }
+                .setNegativeButton(R.string.cancel, null)
                 .show()
         }
 
@@ -1408,14 +1447,13 @@ class CirclesFragment : Fragment() {
      */
     private fun showClaimOwnershipConfirmation(circle: CircleEntity) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Ask to take over this circle?")
-            .setMessage(
-                "The owner of \"${circle.name}\" is told straight away and can refuse with one tap.\n\n" +
-                    "If they never respond, the circle becomes yours when the notice period ends. " +
-                    "Everyone in the circle can see that you asked."
-            )
-            .setPositiveButton("Ask") { _, _ -> viewModel.claimOwnership(circle.id) }
-            .setNegativeButton("Cancel", null)
+            .setTitle(R.string.circles_claim_ask_title)
+            .setMessage(getString(
+                R.string.circles_claim_ask_body,
+                circleNameIn(requireContext(), R.string.circles_claim_ask_body, 1, circle.name),
+            ))
+            .setPositiveButton(R.string.circles_claim_ask) { _, _ -> viewModel.claimOwnership(circle.id) }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1429,7 +1467,7 @@ class CirclesFragment : Fragment() {
         if (eligibleMembers.isEmpty()) {
             Toast.makeText(
                 requireContext(),
-                "No other members to transfer ownership to",
+                R.string.circles_transfer_no_members,
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -1438,23 +1476,27 @@ class CirclesFragment : Fragment() {
         val memberNames = eligibleMembers.map { it.displayName }.toTypedArray()
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Transfer Ownership")
+            .setTitle(R.string.circle_ownership_transfer)
             .setItems(memberNames) { _, which ->
                 val selectedMember = eligibleMembers[which]
                 showTransferOwnershipConfirmation(circle, selectedMember.userId, selectedMember.displayName)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun showTransferOwnershipConfirmation(circle: CircleEntity, newOwnerId: String, newOwnerName: String) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Confirm Transfer")
-            .setMessage("Are you sure you want to transfer ownership of \"${circle.name}\" to $newOwnerName?\n\nThis action cannot be undone. You will become a regular member of the circle.")
-            .setPositiveButton("Transfer") { _, _ ->
+            .setTitle(R.string.circles_transfer_confirm_title)
+            .setMessage(getString(
+                R.string.circles_transfer_confirm,
+                circleNameIn(requireContext(), R.string.circles_transfer_confirm, 1, circle.name),
+                newOwnerName,
+            ))
+            .setPositiveButton(R.string.circles_transfer) { _, _ ->
                 viewModel.transferOwnership(circle.id, newOwnerId)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1462,30 +1504,37 @@ class CirclesFragment : Fragment() {
         val otherCircles = viewModel.getOtherCircles(sourceCircle.id)
 
         if (otherCircles.isEmpty()) {
-            Toast.makeText(requireContext(), "No other circles available to share with", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.circles_share_places_no_circles, Toast.LENGTH_SHORT).show()
             return
         }
 
         val circleNames = otherCircles.map { it.name }.toTypedArray()
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Share All Places from \"${sourceCircle.name}\"")
+            .setTitle(getString(
+                R.string.circles_share_places_title,
+                circleNameIn(requireContext(), R.string.circles_share_places_title, 1, sourceCircle.name),
+            ))
             .setItems(circleNames) { _, which ->
                 val targetCircle = otherCircles[which]
                 showShareAllPlacesConfirmation(sourceCircle, targetCircle)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private fun showShareAllPlacesConfirmation(sourceCircle: CircleEntity, targetCircle: CircleEntity) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Confirm Share")
-            .setMessage("Share all places from \"${sourceCircle.name}\" to \"${targetCircle.name}\"?\n\nPlaces will be copied to the target circle.")
-            .setPositiveButton("Share") { _, _ ->
+            .setTitle(R.string.circles_share_places_confirm_title)
+            .setMessage(getString(
+                R.string.circles_share_places_confirm,
+                circleNameIn(requireContext(), R.string.circles_share_places_confirm, 1, sourceCircle.name),
+                circleNameIn(requireContext(), R.string.circles_share_places_confirm, 2, targetCircle.name),
+            ))
+            .setPositiveButton(R.string.share) { _, _ ->
                 viewModel.shareAllPlacesToCircle(sourceCircle.id, targetCircle.id)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1506,17 +1555,14 @@ class CirclesFragment : Fragment() {
         state: CirclesUiState.MemberRemovalNeedsFallback,
     ) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Could not remove them")
+            .setTitle(R.string.circles_remove_failed_title)
             .setMessage(
-                "${state.reason}\n\n" +
-                    "You can still remove them now. They're out of the circle straight away, " +
-                    "and the removal finishes as soon as a member's app is online. What they " +
-                    "already saw stays with them."
+                getString(R.string.circles_remove_fallback_body, state.reason ?: getString(R.string.circles_remove_failed))
             )
-            .setPositiveButton("Remove now") { _, _ ->
+            .setPositiveButton(R.string.circles_remove_now) { _, _ ->
                 viewModel.revokeMemberAccess(state.circleId, state.userId)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 
@@ -1525,7 +1571,7 @@ class CirclesFragment : Fragment() {
         if (member.role == "owner") {
             Toast.makeText(
                 requireContext(),
-                "Cannot change owner's role. Use Transfer Ownership instead.",
+                R.string.circles_owner_role_fixed,
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -1533,7 +1579,7 @@ class CirclesFragment : Fragment() {
 
         val dialogBinding = DialogManageMembersBinding.inflate(layoutInflater)
         dialogBinding.tvMemberName.text = member.displayName
-        dialogBinding.tvCurrentRole.text = "Current role: ${member.role.replaceFirstChar { it.uppercase() }}"
+        dialogBinding.tvCurrentRole.text = getString(R.string.circles_current_role, roleLabel(requireContext(), member.role))
 
         when (member.role) {
             "admin" -> dialogBinding.rbAdmin.isChecked = true
@@ -1541,9 +1587,9 @@ class CirclesFragment : Fragment() {
         }
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Change Role")
+            .setTitle(R.string.circles_change_role)
             .setView(dialogBinding.root)
-            .setPositiveButton("Update") { _, _ ->
+            .setPositiveButton(R.string.circles_change_role_confirm) { _, _ ->
                 val newRole = when {
                     dialogBinding.rbAdmin.isChecked -> "admin"
                     else -> "member"
@@ -1568,7 +1614,7 @@ class CirclesFragment : Fragment() {
                     }
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1586,9 +1632,9 @@ class CirclesFragment : Fragment() {
         dialogBinding.rvInvites.adapter = adapter
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Pending Invites")
+            .setTitle(R.string.circles_pending_invites_title)
             .setView(dialogBinding.root)
-            .setPositiveButton("Done", null)
+            .setPositiveButton(R.string.done, null)
             .create()
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -1608,19 +1654,19 @@ class CirclesFragment : Fragment() {
     }
 
     private fun showRevokeConfirmation(circleId: String, invite: PendingInviteEntity) {
-        val emailInfo = if (!invite.email.isNullOrBlank()) {
-            "\n\nThis invite was sent to: ${invite.email}"
+        val message = if (!invite.email.isNullOrBlank()) {
+            getString(R.string.circles_revoke_invite_confirm_email, invite.email)
         } else {
-            ""
+            getString(R.string.circles_revoke_invite_confirm)
         }
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Revoke Invite")
-            .setMessage("Are you sure you want to revoke this invite? The recipient will no longer be able to join.$emailInfo")
-            .setPositiveButton("Revoke") { _, _ ->
+            .setTitle(R.string.circles_revoke_invite_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.pending_invite_revoke) { _, _ ->
                 viewModel.revokeInvite(circleId, invite.id)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1632,11 +1678,12 @@ class CirclesFragment : Fragment() {
         // Reuses the join-circle layout, so the hint and helper text have to be
         // rewritten here to talk about inviting rather than joining.
         val dialogBinding = DialogJoinCircleBinding.inflate(layoutInflater)
-        (dialogBinding.etInviteCode.parent?.parent as? com.google.android.material.textfield.TextInputLayout)?.hint = "Recipient email"
+        (dialogBinding.etInviteCode.parent?.parent as? com.google.android.material.textfield.TextInputLayout)?.hint =
+            getString(R.string.circles_invite_recipient_hint)
         dialogBinding.etInviteCode.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         val helperText = (dialogBinding.root as? android.view.ViewGroup)?.getChildAt(1)
         if (helperText is android.widget.TextView) {
-            helperText.text = "Enter the email address of the person you want to invite."
+            helperText.setText(R.string.invite_email_explainer)
         }
         // Say what adding somebody actually hands them, before it is handed
         // over. Invite only: joining a circle discloses nothing about
@@ -1656,15 +1703,15 @@ class CirclesFragment : Fragment() {
             as? com.google.android.material.textfield.TextInputLayout
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Invite to ${circle.name}")
+            .setTitle(getString(R.string.circles_invite_title, circle.name))
             .setView(dialogBinding.root)
             // Listener set below, after show(), so an empty address does not
             // dismiss. A positive button dismisses the dialog before its
             // listener runs, which would toast "Please enter a valid email"
             // over a closed dialog and throw away whatever else the user had
             // typed.
-            .setPositiveButton("Send Invite", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(R.string.circles_invite_send, null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
 
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -1688,22 +1735,22 @@ class CirclesFragment : Fragment() {
 
     private fun showPauseDurationDialog(circle: CircleEntity) {
         val options = arrayOf(
-            "15 minutes",
-            "30 minutes",
-            "1 hour",
-            "2 hours",
-            "4 hours",
-            "8 hours",
-            "Until tomorrow"
+            resources.getQuantityString(R.plurals.circles_pause_minutes, 15, 15),
+            resources.getQuantityString(R.plurals.circles_pause_minutes, 30, 30),
+            resources.getQuantityString(R.plurals.circles_pause_hours, 1, 1),
+            resources.getQuantityString(R.plurals.circles_pause_hours, 2, 2),
+            resources.getQuantityString(R.plurals.circles_pause_hours, 4, 4),
+            resources.getQuantityString(R.plurals.circles_pause_hours, 8, 8),
+            getString(R.string.circles_pause_until_tomorrow),
         )
         val durations = arrayOf(15, 30, 60, 120, 240, 480, 1440)
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Pause Duration")
+            .setTitle(R.string.circles_pause_title)
             .setItems(options) { _, which ->
                 viewModel.pauseSharing(circle.id, durations[which])
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1747,10 +1794,16 @@ class CirclesFragment : Fragment() {
 
         // A routine question, in plain words, with their number to compare. The
         // answer counts on this phone only.
-        val body = getString(R.string.member_reset_body, alert.displayName, circleName) +
-            (alert.number?.let { "\n\n" + getString(R.string.member_reset_check, alert.displayName, it) } ?: "")
+        val name = alert.displayName
+        val unnamed = name.isBlank()
+        val body = (if (unnamed) getString(R.string.member_reset_body_unnamed, circleName) else getString(R.string.member_reset_body, name, circleName)) +
+            (
+                alert.number?.let {
+                    "\n\n" + if (unnamed) getString(R.string.member_reset_check_unnamed, it) else getString(R.string.member_reset_check, name, it)
+                } ?: ""
+                )
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(getString(R.string.member_reset_title, alert.displayName))
+            .setTitle(if (unnamed) getString(R.string.member_reset_title_unnamed) else getString(R.string.member_reset_title, name))
             .setMessage(body)
             .setPositiveButton(R.string.member_reset_confirm) { _, _ ->
                 viewModel.approveMemberKeyChange(alert)
@@ -1785,12 +1838,21 @@ class CirclesFragment : Fragment() {
             ) { getString(R.string.late_joiner_invited_by, it) }.joinToString("\n\n").ifEmpty { null }
         } else if (!request.email.isNullOrBlank()) {
         // Invited by someone this phone cannot confirm: their number, to check.
-            getString(R.string.unconfirmed_invite_body_with_email, request.displayName, request.email, request.number ?: "—")
+            if (request.displayName.isBlank()) getString(R.string.unconfirmed_invite_body, request.email, request.number ?: "—")
+            else getString(R.string.unconfirmed_invite_body_with_email, request.displayName, request.email, request.number ?: "—")
+        } else if (request.displayName.isBlank()) {
+            getString(R.string.unconfirmed_invite_body_unnamed, request.number ?: "—")
         } else {
             getString(R.string.unconfirmed_invite_body, request.displayName, request.number ?: "—")
         }
+        // A name this phone doesn't know is never a stand-in inside the sentence: the address, else
+        // the unnamed title.
+        val who = request.displayName.ifBlank { request.email.orEmpty() }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(getString(R.string.let_in_title, request.displayName, circleName))
+            .setTitle(
+                if (who.isBlank()) getString(R.string.let_in_title_unnamed, circleName)
+                else getString(R.string.let_in_title, who, circleName),
+            )
             .setMessage(body)
             .setPositiveButton(R.string.let_in_confirm) { _, _ ->
                 viewModel.grantKeyAccess(request)
@@ -1839,16 +1901,27 @@ class CirclesFragment : Fragment() {
             }
             questions.MEMBER -> {
                 val name = (inputs as? com.pingolin.track.domain.pending.PendingInputs.MakeAdmin)?.memberName ?: return
-                val body = getString(R.string.member_reset_body, name, circleName) +
-                    (ask.number?.let { "\n\n" + getString(R.string.member_reset_check, name, it) } ?: "")
-                builder.setTitle(getString(R.string.member_reset_title, name)).setMessage(body)
+                // A name this phone doesn't know: the unnamed sentences, never a blank in a name's place.
+                val unnamed = name.isBlank()
+                val body = (if (unnamed) getString(R.string.member_reset_body_unnamed, circleName) else getString(R.string.member_reset_body, name, circleName)) +
+                    (
+                        ask.number?.let {
+                            "\n\n" + if (unnamed) getString(R.string.member_reset_check_unnamed, it) else getString(R.string.member_reset_check, name, it)
+                        } ?: ""
+                        )
+                builder.setTitle(if (unnamed) getString(R.string.member_reset_title_unnamed) else getString(R.string.member_reset_title, name))
+                    .setMessage(body)
                     .setPositiveButton(R.string.member_reset_confirm) { _, _ -> viewModel.answerPending(change.id, accept = true) }
                     .setNegativeButton(R.string.member_reset_not_now) { _, _ -> viewModel.answerPending(change.id, accept = false) }
             }
             questions.LET_IN -> {
                 val name = (inputs as? com.pingolin.track.domain.pending.PendingInputs.LetIn)?.memberName ?: return
-                builder.setTitle(getString(R.string.let_in_title, name, circleName))
-                    .setMessage(getString(R.string.unconfirmed_invite_body, name, ask.number ?: "—"))
+                val unnamed = name.isBlank()
+                builder.setTitle(if (unnamed) getString(R.string.let_in_title_unnamed, circleName) else getString(R.string.let_in_title, name, circleName))
+                    .setMessage(
+                        if (unnamed) getString(R.string.unconfirmed_invite_body_unnamed, ask.number ?: "—")
+                        else getString(R.string.unconfirmed_invite_body, name, ask.number ?: "—"),
+                    )
                     .setPositiveButton(R.string.let_in_confirm) { _, _ -> viewModel.answerPending(change.id, accept = true) }
                     .setNegativeButton(R.string.let_in_not_now) { _, _ -> viewModel.answerPending(change.id, accept = false) }
             }

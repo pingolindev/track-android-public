@@ -188,7 +188,8 @@ class SosFragment : Fragment() {
                         viewModel.resetState()
                     }
                     is SosUiState.Acknowledged -> {
-                        Toast.makeText(requireContext(), R.string.sos_acknowledge, Toast.LENGTH_SHORT).show()
+                        // What happened, in the card's status words; the button's own word is an action.
+                        Toast.makeText(requireContext(), R.string.sos_status_acknowledged, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is SosUiState.Restored -> {
@@ -200,11 +201,11 @@ class SosFragment : Fragment() {
                         viewModel.resetState()
                     }
                     is SosUiState.Resolved -> {
-                        Toast.makeText(requireContext(), R.string.sos_resolve, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.sos_status_resolved, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is SosUiState.Cancelled -> {
-                        Toast.makeText(requireContext(), R.string.sos_false_alarm, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.sos_status_cancelled, Toast.LENGTH_SHORT).show()
                         viewModel.resetState()
                     }
                     is SosUiState.Error -> {
@@ -379,19 +380,40 @@ class SosFragment : Fragment() {
         }
 
         if (circles.size == 1) {
-            viewModel.requestSos(circles.first().id)
+            requestSos(circles.first().id)
             return
         }
 
         val circleNames = circles.map { it.name }.toTypedArray()
 
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Notify which circle?")
+            .setTitle(R.string.sos_which_circle)
             .setItems(circleNames) { _, which ->
-                viewModel.requestSos(circles[which].id)
+                requestSos(circles[which].id)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * A request in [circleId]. A known minor's names everyone it goes to before its button: "Sends
+     * your location to:", each name, and "Send SOS and my location"; the request says whom it named.
+     */
+    private fun requestSos(circleId: String) {
+        if (!viewModel.namesRecipients()) {
+            viewModel.requestSos(circleId)
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val recipients = viewModel.recipients(circleId)
+            if (_binding == null) return@launch
+            val names = recipients.map { it.displayName.ifBlank { getString(R.string.member_unknown) } }
+            MaterialAlertDialogBuilder(requireContext())
+                .setMessage(minorRecipientsText(requireContext(), names))
+                .setPositiveButton(R.string.sos_minor_send) { _, _ -> viewModel.requestSos(circleId, recipients.map { it.userId }) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
     }
 
     // While this tab is on screen, its delivery dialog says what a request reached; elsewhere,
@@ -401,6 +423,14 @@ class SosFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         viewModel.safetyTabShown(true)
+        // Back from the phone's settings too: what is true now.
+        showCircleNotificationsWarning()
+    }
+
+    /** Whether this phone would keep someone's request to be checked on quiet. */
+    private fun showCircleNotificationsWarning() {
+        val binding = _binding ?: return
+        com.pingolin.track.ui.settings.CircleNotificationsWarning.bind(binding.warning, this) { showCircleNotificationsWarning() }
     }
 
     override fun onStop() {
@@ -418,6 +448,20 @@ class SosFragment : Fragment() {
         privacyOverrideDialog = null
         _binding = null
     }
+}
+
+/**
+ * A known minor's words before the button: who the location goes to, each by name,
+ * never "everyone", and that they see it until the request ends.
+ */
+internal fun minorRecipientsText(context: android.content.Context, names: List<String>): String = buildString {
+    append(context.getString(R.string.sos_minor_sends_to))
+    for (name in names) {
+        append("\n")
+        append(name)
+    }
+    append("\n\n")
+    append(context.getString(R.string.sos_minor_until_end))
 }
 
 /**

@@ -343,6 +343,7 @@ class CompromisedKeyTrustTest {
         val trust = com.pingolin.track.testutil.plainTrust()
         val api = com.pingolin.track.di.AppModule.provideOkHttpClient(
             mockk(relaxed = true), mockk(relaxed = true), RateLimitInterceptor(), CircuitBreakerInterceptor(), okhttp3.ConnectionPool(), trust,
+            context = mockk(relaxed = true),
         )
         assertSame(trust, api.x509TrustManager)
         // Its copies (the auth client's, the crash

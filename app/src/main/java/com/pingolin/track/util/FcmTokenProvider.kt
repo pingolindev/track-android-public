@@ -57,4 +57,11 @@ interface FcmTokenProvider {
      * best-effort.
      */
     suspend fun deleteToken()
+
+    /**
+     * Keep Firebase refreshing the token of an install already registered for push. The gms manifest turns FCM
+     * auto-init off, so no token is made before the app asks; an install that registered before that came in turns
+     * it back on here. A no-op without FCM.
+     */
+    fun keepFresh() {}
 }

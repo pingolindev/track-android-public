@@ -71,7 +71,7 @@ class InactivityWordsTest {
     fun `a name not readable yet is "A member" - never a sentence that starts with a space`() {
         val at = todayAt(9, 30)
         assertEquals("A member hasn't shared their location since ${SosPositionText.time(context, at)}.", inactiveSince(context, " ", at))
-        assertEquals("A member hasn't shared their location for a while.", inactivityMessage(context, mapOf("user_name" to " ")))
+        assertEquals("A member hasn't shared their location for a while.", inactivityMessage(ContextWords(context), mapOf("user_name" to " ")))
     }
 
     @Test
@@ -88,8 +88,8 @@ class InactivityWordsTest {
         assertFalse(monitoring.contains("agoLabel"))
         val handler = File("src/main/java/com/pingolin/track/util/AlertHandler.kt").readText()
         val offline = handler.substringAfter("private fun handleOffline(").substringBefore("\n    }\n")
-        assertTrue(offline.contains("title = \"Inactivity\","))
-        assertTrue(offline.contains("message = inactivityMessage(context, data),"))
+        assertTrue(offline.contains("title = words.get(R.string.notif_inactivity_title),"))
+        assertTrue(offline.contains("message = inactivityMessage(words, data),"))
     }
 
     @Test
@@ -102,12 +102,12 @@ class InactivityWordsTest {
         )
         // As the server writes an inactivity row, and empty: both get this app's words.
         for (body in listOf("A circle member may need attention.", "", null)) {
-            assertEquals("A member hasn't shared their location for a while.", inactivityMessage(context, row(body)))
+            assertEquals("A member hasn't shared their location for a while.", inactivityMessage(ContextWords(context), row(body)))
         }
         // This phone's evaluator's words, as MonitoringManager hands them over.
         val at = todayAt(9, 30)
         val since = inactiveSince(context, "Bo", at)
-        assertEquals(since, inactivityMessage(context, mapOf("user_name" to "Bo", AlertHandler.KEY_INACTIVE_SINCE to since)))
+        assertEquals(since, inactivityMessage(ContextWords(context), mapOf("user_name" to "Bo", AlertHandler.KEY_INACTIVE_SINCE to since)))
         // And a row can't carry that key.
         assertFalse(AlertHandler.KEY_INACTIVE_SINCE in com.pingolin.track.service.NotificationTickleFetcher.SERVER_METADATA_KEYS)
     }

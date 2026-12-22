@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.hasKeyInUse
 import io.mockk.coEvery
@@ -81,12 +82,13 @@ class KeyInUseGatesTest {
             circleRepository = mockk(relaxed = true),
             boundaryRepository = mockk(relaxed = true),
             placeAlertEvaluator = mockk(relaxed = true),
-            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), crypto, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), crypto, mockk(relaxed = true), sessionManager, EnglishWords),
             queuedCircleLocationDao = mockk(relaxed = true),
             approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
             newestOwnFix = com.pingolin.track.location.NewestOwnFix(sessionManager),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
     }
 
@@ -127,6 +129,7 @@ class KeyInUseGatesTest {
             sessionManager = sessionManager,
             circleRepository = { mockk(relaxed = true) },
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
 
         places.refreshPlaces()

@@ -32,6 +32,7 @@ import com.pingolin.track.domain.pending.PendingChanges
 import com.pingolin.track.domain.pending.PendingInputs
 import com.pingolin.track.domain.pending.PendingKind
 import com.pingolin.track.domain.pending.PendingLines
+import com.pingolin.track.util.Words
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -57,10 +58,11 @@ sealed interface PendingItem {
     companion object {
         /**
          * The items [kinds] (all when null) make for the screens, oldest first: waiting
-         * changes with their tag and line, then the dropped lines not yet cleared. A change
-         * still settling shows nothing.
+         * changes with their tag and line in [words], then the dropped lines not yet cleared. A
+         * change still settling shows nothing.
          */
         fun of(
+            words: Words,
             changes: List<PendingChangeEntity>,
             notices: List<DroppedNoticeEntity>,
             circleNames: Map<String, String>,
@@ -75,8 +77,8 @@ sealed interface PendingItem {
                     Waiting(
                         id = change.id,
                         circleId = change.circleId,
-                        tag = tagOf(change),
-                        line = PendingInputs.waitingLine(inputs, circleNames[change.circleId] ?: inputs.circleName),
+                        tag = tagOf(words, change),
+                        line = PendingInputs.waitingLine(words, inputs, circleNames[change.circleId] ?: inputs.circleName),
                         cancellable = change.state == PendingChanges.WAITING || change.state == PendingChanges.NEEDS_PERSON,
                     )
                 }
@@ -90,11 +92,11 @@ sealed interface PendingItem {
          * sending, cancelling or waiting for the password;
          * otherwise the default tag.
          */
-        fun tagOf(change: PendingChangeEntity): String = when {
-            change.state == PendingChanges.RUNNING -> PendingLines.SENDING
-            change.state == PendingChanges.CANCELLING -> PendingLines.CANCELLING
-            change.state == PendingChanges.NEEDS_PERSON && change.question == PASSWORD -> PendingLines.WAITING_FOR_PASSWORD
-            else -> PendingLines.TAG
+        fun tagOf(words: Words, change: PendingChangeEntity): String = when {
+            change.state == PendingChanges.RUNNING -> PendingLines.sending(words)
+            change.state == PendingChanges.CANCELLING -> PendingLines.cancelling(words)
+            change.state == PendingChanges.NEEDS_PERSON && change.question == PASSWORD -> PendingLines.waitingForPassword(words)
+            else -> PendingLines.tag(words)
         }
 
         /** [PendingChangeEntity.question] when the password is what's needed. */
@@ -109,7 +111,7 @@ sealed interface PendingItem {
             pendingChanges.observe(),
             pendingChanges.observeNotices(),
             circleNames,
-        ) { changes, notices, names -> of(changes, notices, names, kinds) }
+        ) { changes, notices, names -> of(pendingChanges.words, changes, notices, names, kinds) }
     }
 }
 

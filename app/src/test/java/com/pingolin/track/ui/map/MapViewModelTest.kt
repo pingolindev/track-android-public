@@ -1294,6 +1294,31 @@ class MapViewModelTest {
     }
 
     @Test
+    fun `a minor's moment from the member list takes their points from before it off the history held`() = runTest {
+        val roster = kotlinx.coroutines.flow.MutableStateFlow(listOf(rosterMember("u-kid"), rosterMember("u-1")))
+        every { circleRepository.observeMembers("c-1") } returns roster
+        val now = System.currentTimeMillis()
+        val moment = now - 30 * 60_000L
+        historyReadBrings(point("u-kid", moment - 60_000L), point("u-kid", moment), point("u-1", moment - 60_000L))
+        viewModel.setSelectedCircle("c-1")
+        runCurrent()
+        viewModel.setTimeRangeMode(TimeRangeMode.HOURS_24)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.locationHistory.value["u-kid"]?.size)
+
+        // They turned it on again, and the member list says from when. This account's own moment is what
+        // others see of it: its trail stays.
+        roster.value = listOf(
+            rosterMember("u-kid").copy(historyShownFrom = java.time.Instant.ofEpochMilli(moment).toString()),
+            rosterMember("u-1").copy(historyShownFrom = java.time.Instant.ofEpochMilli(now).toString()),
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf(moment), viewModel.locationHistory.value["u-kid"]?.map { it.timestamp })
+        assertEquals(1, viewModel.locationHistory.value["u-1"]?.size)
+    }
+
+    @Test
     fun `a history read never holds the trail of someone hiding theirs`() = runTest {
         every { circleRepository.observeMembers("c-1") } returns
             kotlinx.coroutines.flow.MutableStateFlow(listOf(rosterMember("u-bo", history = "off"), rosterMember("u-1")))

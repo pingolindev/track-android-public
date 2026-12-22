@@ -564,4 +564,4 @@ class KeystoreEncryption @Inject constructor() {
  * re-authenticate, which rewrites the data under the current HKDF-based format. Callers
  * should treat this as "prompt for login", not as a decryption error.
  */
-class LegacyEncryptionException(message: String) : SecurityException(message)
+class LegacyEncryptionException(message: String) : SecurityException(message), ForLogsOnly

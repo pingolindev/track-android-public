@@ -32,6 +32,7 @@ import com.pingolin.track.domain.placealerts.PlaceAlertEvaluator
 import com.pingolin.track.location.LocationProvider
 import com.pingolin.track.location.OwnLastSent
 import com.pingolin.track.location.OwnLastSentStore
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.ApproximateMembersStore
 import com.pingolin.track.util.QueueMonitor
 import com.pingolin.track.util.SessionManager
@@ -128,13 +129,14 @@ class ForgottenCircleTakesItsPostureTest {
             cryptoManager = cryptoManager,
             locationRepository = dagger.Lazy { locations },
             uxEventBus = UxEventBus(),
-            currentKeyGate = CurrentKeyGate(db.circleDao(), cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(db.circleDao(), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
             avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
+            words = EnglishWords,
         ).also { it.ownLastSent = records }
     }
 
@@ -155,12 +157,13 @@ class ForgottenCircleTakesItsPostureTest {
         circleRepository = dagger.Lazy { circleRepository() },
         boundaryRepository = mockk<dagger.Lazy<BoundaryRepository>>(relaxed = true),
         placeAlertEvaluator = mockk<PlaceAlertEvaluator>(relaxed = true),
-        currentKeyGate = CurrentKeyGate(db.circleDao(), cryptoManager, mockk(relaxed = true), sessionManager),
+        currentKeyGate = CurrentKeyGate(db.circleDao(), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
         queuedCircleLocationDao = db.queuedCircleLocationDao(),
         approximateMembers = ApproximateMembersStore.inMemory(),
         newestOwnFix = com.pingolin.track.location.NewestOwnFix(sessionManager),
         pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
         approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+        words = EnglishWords,
     )
 
     @After

@@ -76,7 +76,7 @@ class DevicesViewModel @Inject constructor(
     }
 
     private fun failed() {
-        _state.update { it.copy(loading = false, error = "Can't load your devices right now. Trying again…") }
+        _state.update { it.copy(loading = false, error = com.pingolin.track.R.string.devices_load_failed) }
         val pause = reloadPausesMs[minOf(failedLoads, reloadPausesMs.lastIndex)]
         failedLoads++
         reloadJob = viewModelScope.launch {
@@ -277,15 +277,15 @@ class DevicesViewModel @Inject constructor(
 
         fun render(row: RankedRow, dimmed: Boolean): DeviceListItem = when (row) {
             is RankedRow.FromSession ->
-                DeviceListItem.Other(row.session, relativeTime(nowMs, row.lastActiveMs), dimmed)
+                DeviceListItem.Other(row.session, lastActive(nowMs, row.lastActiveMs), dimmed)
+            // Its line says why the row has no menu (DeviceListItem.Unlinked.subtitle), rather
+            // than leaving a card that silently does nothing when tapped. It is also the right
+            // answer to what the screen is being asked: the device is registered for push and
+            // is not attached to a sign-in.
             is RankedRow.FromDevice -> DeviceListItem.Unlinked(
                 device = row.device,
                 name = unlinkedDeviceName(row.device),
-                // Say why the row has no menu, rather than leaving a card that
-                // silently does nothing when tapped. It is also the right
-                // answer to what the screen is being asked: the device is
-                // registered for push and is not attached to a sign-in.
-                subtitle = relativeTime(nowMs, row.lastActiveMs) + " · No linked sign-in",
+                lastActive = lastActive(nowMs, row.lastActiveMs),
                 dimmed = dimmed,
             )
         }
@@ -297,10 +297,10 @@ class DevicesViewModel @Inject constructor(
         // keeps for remote devices.
         current?.let {
             val localSendTs = sessionManager.getLastSuccessfulSendAt().takeIf { ts -> ts > 0L }
-            out.add(DeviceListItem.Current(it.first, relativeTime(nowMs, localSendTs ?: it.second)))
+            out.add(DeviceListItem.Current(it.first, lastActive(nowMs, localSendTs ?: it.second)))
         }
         if (recent.isNotEmpty()) {
-            out.add(DeviceListItem.SectionHeader("Active", actionLabel = null))
+            out.add(DeviceListItem.SectionHeader(older = false, count = recent.size))
             recent.forEach { out.add(render(it, dimmed = false)) }
         }
         if (older.isNotEmpty()) {
@@ -317,12 +317,7 @@ class DevicesViewModel @Inject constructor(
             // should not be on screen offering to. The header still counts every
             // row; only the button is conditional.
             val revocable = older.count { it is RankedRow.FromSession }
-            out.add(
-                DeviceListItem.SectionHeader(
-                    title = "Older (${older.size})",
-                    actionLabel = "Sign out all".takeIf { revocable > 0 },
-                )
-            )
+            out.add(DeviceListItem.SectionHeader(older = true, count = older.size, signOutAll = revocable > 0))
             older.forEach { out.add(render(it, dimmed = true)) }
         }
         return out
@@ -361,12 +356,13 @@ class DevicesViewModel @Inject constructor(
      * else), so the else branch is for a server that has grown a fourth, not for
      * the values we know about.
      */
-    private fun unlinkedDeviceName(device: TrackingDevice): String =
+    @androidx.annotation.StringRes
+    private fun unlinkedDeviceName(device: TrackingDevice): Int =
         when (device.platform.trim().lowercase()) {
-            "android" -> "Android device"
-            "ios" -> "iPhone or iPad"
-            "web" -> "Web browser"
-            else -> "Unnamed device"
+            "android" -> com.pingolin.track.R.string.devices_unlinked_android
+            "ios" -> com.pingolin.track.R.string.devices_unlinked_ios
+            "web" -> com.pingolin.track.R.string.devices_unlinked_web
+            else -> com.pingolin.track.R.string.devices_unnamed
         }
 
     private fun parseIsoMs(iso: String): Long? {
@@ -383,32 +379,28 @@ class DevicesViewModel @Inject constructor(
     }
 
     /** "Active now" / "5 minutes ago" / "3 days ago" / absolute date for old rows. */
-    private fun relativeTime(nowMs: Long, ts: Long?): String {
-        if (ts == null) return "Unknown last activity"
+    private fun lastActive(nowMs: Long, ts: Long?): LastActive {
+        if (ts == null) return LastActive.Unknown
         val deltaMs = (nowMs - ts).coerceAtLeast(0L)
         val minutes = deltaMs / 60_000
         val hours = deltaMs / 3_600_000
         val days = deltaMs / (24L * 3_600_000)
         return when {
-            minutes < 1 -> "Active now"
-            minutes == 1L -> "1 minute ago"
-            minutes < 60 -> "$minutes minutes ago"
-            hours == 1L -> "1 hour ago"
-            hours < 24 -> "$hours hours ago"
-            days == 1L -> "Yesterday"
-            days < 7 -> "$days days ago"
-            days < 30 -> "${days / 7} week${if (days / 7 == 1L) "" else "s"} ago"
-            else -> {
-                val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-                fmt.format(java.util.Date(ts))
-            }
+            minutes < 1 -> LastActive.Now
+            minutes < 60 -> LastActive.MinutesAgo(minutes.toInt())
+            hours < 24 -> LastActive.HoursAgo(hours.toInt())
+            days == 1L -> LastActive.Yesterday
+            days < 7 -> LastActive.DaysAgo(days.toInt())
+            days < 30 -> LastActive.WeeksAgo((days / 7).toInt())
+            else -> LastActive.On(ts)
         }
     }
 }
 
 data class DevicesUiState(
     val loading: Boolean = false,
-    val error: String? = null,
+    /** What the screen says while the list can't load, or null. */
+    @androidx.annotation.StringRes val error: Int? = null,
     val bulkInFlight: Boolean = false,
     val items: List<DeviceListItem> = emptyList(),
     /** True when the server has recently been unable to confirm that sessions

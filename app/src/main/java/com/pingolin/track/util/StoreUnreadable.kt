@@ -24,7 +24,7 @@ package com.pingolin.track.util
  * or deleted from it, what it decides waits, and it's read again at its next use (as the iOS
  * app's StoredFile).
  */
-class StoreUnreadable(store: String, cause: Throwable? = null) : Exception("$store can't be read now", cause) {
+class StoreUnreadable(store: String, cause: Throwable? = null) : Exception("$store can't be read now", cause), ForLogsOnly {
 
     companion object {
         /** [read]'s value, or [StoreUnreadable] for [store] when it throws. */

@@ -31,6 +31,7 @@ import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.CurrentKeyGate
 import com.pingolin.track.domain.repository.InactivityAlertRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.util.SessionManager
@@ -79,15 +80,15 @@ class AlertWaitingTest {
             true
         }
     }
-    private val rules = AlertRuleRepository(tracksApi, alertRuleDao, sessionManager, cryptoManager, gate, pendingChangesIn(dao))
+    private val rules = AlertRuleRepository(tracksApi, alertRuleDao, sessionManager, cryptoManager, gate, pendingChangesIn(dao), words = EnglishWords)
     private val members = mockk<CircleMemberDao>(relaxed = true)
-    private val inactivity = InactivityAlertRepository(tracksApi, mockk(relaxed = true), mockk(relaxed = true), members, sessionManager, cryptoManager, gate, pendingChangesIn(dao))
+    private val inactivity = InactivityAlertRepository(tracksApi, mockk(relaxed = true), mockk(relaxed = true), members, sessionManager, cryptoManager, gate, pendingChangesIn(dao), words = EnglishWords)
 
     @Test
     fun `a battery alert made while behind is kept, sealing nothing, and goes out with its own request id`() = runTest {
         val result = rules.createLowBatteryAlert("c-1", "sam", 15, notifyPush = true, notifyEmail = false, keepIfBehind = true)
 
-        assertEquals(PendingLines.NEW_ALERT, result.exceptionOrNull()?.message)
+        assertEquals(PendingLines.newAlert(EnglishWords), result.exceptionOrNull()?.message)
         verify(exactly = 0) { cryptoManager.encryptData(any(), any()) }
         coVerify(exactly = 0) { tracksApi.createAlertRule(any()) }
         val kept = dao.changes.value.single()
@@ -107,7 +108,7 @@ class AlertWaitingTest {
 
         val result = rules.updateAlertRule("rule-1", notifyPush = true, notifyEmail = true, conditions = mapOf("threshold" to 30), keepIfBehind = true)
 
-        assertEquals(PendingLines.ALERT_CHANGE, result.exceptionOrNull()?.message)
+        assertEquals(PendingLines.alertChange(EnglishWords), result.exceptionOrNull()?.message)
         assertEquals(PendingInputs.AlertChange("Family", "rule-1", 30, true, true), PendingInputs.read(dao.changes.value.single()))
         coVerify(exactly = 0) { tracksApi.updateAlertRule(any(), any()) }
     }
@@ -121,7 +122,7 @@ class AlertWaitingTest {
         val repository = mockk<AlertRuleRepository> {
             coEvery { refreshAlertRulesWhole() } returns AlertRuleRepository.WholeRules(setOf("rule-2"), emptyList())
         }
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.ALERT_CHANGE)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -145,7 +146,7 @@ class AlertWaitingTest {
             coEvery { refreshAlertRulesWhole() } returns AlertRuleRepository.WholeRules(setOf("rule-1"), listOf(now))
             coEvery { updateAlertRule(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success(Unit)
         }
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
         return executors.forKind(PendingKind.ALERT_CHANGE)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id)) to repository
     }
 
@@ -238,7 +239,7 @@ class AlertWaitingTest {
         val kept = dao.changes.value.single()
         // The refresh failed, or the list had another page.
         val repository = mockk<AlertRuleRepository>(relaxed = true) { coEvery { refreshAlertRulesWhole() } returns null }
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), mockk(), mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.ALERT_CHANGE)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -249,7 +250,7 @@ class AlertWaitingTest {
     @Test
     fun `an inactivity alert made while behind goes out one row per member, each with its own request id, the same on every run`() = runTest {
         val result = inactivity.createInactivityAlert("c-1", "sam", 120, watchedUserIds = listOf("sam", "kim"), keepIfBehind = true)
-        assertEquals(PendingLines.NEW_ALERT, result.exceptionOrNull()?.message)
+        assertEquals(PendingLines.newAlert(EnglishWords), result.exceptionOrNull()?.message)
         verify(exactly = 0) { cryptoManager.encryptData(any(), any()) }
         val kept = dao.changes.value.single()
         isBehind = false
@@ -275,7 +276,7 @@ class AlertWaitingTest {
         val kept = dao.changes.value.single()
         // The server's whole roster, every page, shown here or not.
         val circles = mockk<CircleRepository> { coEvery { memberIdsWhole("c-1") } returns setOf("me") }
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), mockk(), mockk(), { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), mockk(), mockk(), { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.INACTIVITY_ALERT)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -296,7 +297,7 @@ class AlertWaitingTest {
             coEvery { refreshAlertRules() } returns Result.success(emptyList())
             coEvery { createLowBatteryAlert(any(), any(), any(), any(), any(), any(), any()) } returns Result.success("rule-1")
         }
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
         val run = PendingRun(kept.id, kept.id)
 
         val outcome = executors.forKind(PendingKind.BATTERY_ALERT)!!.run(kept, PendingInputs.read(kept)!!, run)
@@ -311,7 +312,7 @@ class AlertWaitingTest {
         val kept = dao.changes.value.single()
         val circles = mockk<CircleRepository> { coEvery { memberIdsWhole("c-1") } returns null }
         val repository = mockk<AlertRuleRepository>(relaxed = true)
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), { repository }, mockk(), { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
 
         val outcome = executors.forKind(PendingKind.BATTERY_ALERT)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
@@ -344,7 +345,7 @@ class AlertWaitingTest {
             coEvery { createInactivityAlert(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
                 Result.success("a-2")
         }
-        val executors = PendingExecutors(mockk(), mockk(), mockk(), mockk(), { repository }, { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true))
+        val executors = PendingExecutors(mockk(), mockk(), mockk(), mockk(), { repository }, { circles }, mockk(), mockk(), sessionManager, mockk(relaxed = true), EnglishWords)
         val run = PendingRun(kept.id, kept.id)
 
         assertEquals("one like it is there", PendingOutcome.Done(), executors.forKind(PendingKind.INACTIVITY_ALERT)!!.run(kept, inputs, run))

@@ -33,6 +33,7 @@ import com.pingolin.track.domain.repository.CheckInRepository
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
 import com.pingolin.track.domain.repository.LocationRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -83,8 +84,9 @@ class CheckInWaitingTest {
         dao, sessionManager, mockk(relaxed = true),
         mockk<CircleDao> { coEvery { getById(any()) } returns CircleEntity("c-1", "Family", null, 0, 0) },
         mockk<CircleMemberDao>(relaxed = true),
+        EnglishWords,
     )
-    private val repository = CheckInRepository(tracksApi, checkInDao, sessionManager, cryptoManager, privacySettingDao, circleRepository, pendingChanges, com.pingolin.track.util.PauseIntervals.inMemory(), com.pingolin.track.util.ApproximateIntervals.inMemory())
+    private val repository = CheckInRepository(tracksApi, checkInDao, sessionManager, cryptoManager, privacySettingDao, circleRepository, pendingChanges, com.pingolin.track.util.PauseIntervals.inMemory(), com.pingolin.track.util.ApproximateIntervals.inMemory(), words = EnglishWords)
 
     private fun setting(mode: String, miles: Int? = null) =
         PrivacySettingEntity(circleId = "c-1", sharingMode = mode, approximateRadiusMiles = miles, updatedAt = 0)
@@ -110,7 +112,7 @@ class CheckInWaitingTest {
     fun `behind, kept with its line, and nothing is sealed or sent`() = runTest {
         val result = repository.createCheckIn("c-1", "safe_arrival", "home", lat, lng, keepIfBehind = true)
 
-        assertEquals(PendingLines.CHECK_IN, result.exceptionOrNull()?.message)
+        assertEquals(PendingLines.checkIn(EnglishWords), result.exceptionOrNull()?.message)
         verify(exactly = 0) { cryptoManager.encryptDataV2(any(), any(), any()) }
         verify(exactly = 0) { cryptoManager.encryptLocation(any(), any()) }
         coVerify(exactly = 0) { tracksApi.createCheckIn(any()) }

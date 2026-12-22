@@ -47,6 +47,8 @@ class SosViewModel @Inject constructor(
     private val sosDispatcher: com.pingolin.track.domain.sos.SosDispatcher,
     // Who asked, on someone else's card, by the receivers' rules.
     private val notificationNames: com.pingolin.track.domain.repository.NotificationNames,
+    /** Its fallback lines, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) : ViewModel() {
 
     companion object {
@@ -279,8 +281,22 @@ class SosViewModel @Inject constructor(
     private val _privacyOverride = MutableStateFlow<PrivacyOverride?>(null)
     val privacyOverride: StateFlow<PrivacyOverride?> = _privacyOverride.asStateFlow()
 
-    /** A pending send, and what the raiser had hidden before it. */
-    data class PrivacyOverride(val circleId: String, val mode: String)
+    /** A pending send, and what the raiser had hidden before it. [shownTo]: a minor's, the members it names. */
+    data class PrivacyOverride(val circleId: String, val mode: String, val shownTo: List<String>? = null)
+
+    /**
+     * A known minor's SOS screen names everyone it goes to before
+     * its button, and the request says who was named (`shown_to`).
+     */
+    fun namesRecipients(): Boolean = sessionManager.isMinor()
+
+    /** Who a request in [circleId] goes to, as this phone keeps the circle's members: everyone but this account. */
+    suspend fun recipients(circleId: String): List<com.pingolin.track.data.local.entity.CircleMemberEntity> {
+        val self = sessionManager.getUserId()
+        return runCatching { circleRepository.storedMembers(circleId) }.getOrDefault(emptyList())
+            .filter { it.userId != self && !AccountIds.same(it.userId, self) }
+            .distinctBy { AccountIds.canonical(it.userId) ?: it.userId }
+    }
 
     /**
      * Entry point for the SOS button. Reads the local privacy row (deliberately
@@ -292,7 +308,7 @@ class SosViewModel @Inject constructor(
      * prompt nobody can answer would be a worse failure here than an unnecessary
      * send, and "exact" is the server default anyway.
      */
-    fun requestSos(circleId: String) {
+    fun requestSos(circleId: String, shownTo: List<String>? = null) {
         viewModelScope.launch {
             val privacy = runCatching { privacySettingDao.get(circleId) }.getOrNull()
             val pausedNow = privacy?.pausedUntil?.let { it > System.currentTimeMillis() } == true
@@ -309,9 +325,9 @@ class SosViewModel @Inject constructor(
                 else -> null
             }
             if (mode == null) {
-                startSosCountdown(circleId)
+                startSosCountdown(circleId, shownTo)
             } else {
-                _privacyOverride.value = PrivacyOverride(circleId, mode)
+                _privacyOverride.value = PrivacyOverride(circleId, mode, shownTo)
             }
         }
     }
@@ -320,7 +336,7 @@ class SosViewModel @Inject constructor(
     fun confirmPrivacyOverride() {
         val pending = _privacyOverride.value ?: return
         _privacyOverride.value = null
-        startSosCountdown(pending.circleId)
+        startSosCountdown(pending.circleId, pending.shownTo)
     }
 
     /** The user backed out at the warning. Nothing has been sent. */
@@ -334,9 +350,9 @@ class SosViewModel @Inject constructor(
      * `viewModelScope`, and with it would go the send at the end of the five
      * delays, silently, with no alert raised.
      */
-    fun startSosCountdown(circleId: String) {
+    fun startSosCountdown(circleId: String, shownTo: List<String>? = null) {
         _uiState.value = SosUiState.Countdown
-        sosDispatcher.startCountdown(circleId)
+        sosDispatcher.startCountdown(circleId, shownTo)
     }
 
     /** The deliberate abort. No-ops once the send is already on its way. */
@@ -357,7 +373,7 @@ class SosViewModel @Inject constructor(
             val result = sosRepository.acknowledgeSos(alertId)
             _uiState.value = result.fold(
                 onSuccess = { SosUiState.Acknowledged(it) },
-                onFailure = { SosUiState.Error(it.plainText("Failed to acknowledge")) }
+                onFailure = { SosUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.sos_acknowledge_failed))) }
             )
         }
     }
@@ -374,7 +390,7 @@ class SosViewModel @Inject constructor(
             val result = sosRepository.dismissSos(alertId)
             _uiState.value = result.fold(
                 onSuccess = { SosUiState.Dismissed(it) },
-                onFailure = { SosUiState.Error(it.plainText("Failed to dismiss")) }
+                onFailure = { SosUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.sos_dismiss_failed))) }
             )
         }
     }
@@ -390,7 +406,7 @@ class SosViewModel @Inject constructor(
             val result = sosRepository.undismissSos(alertId)
             _uiState.value = result.fold(
                 onSuccess = { SosUiState.Restored(it) },
-                onFailure = { SosUiState.Error(it.plainText("Failed to restore")) }
+                onFailure = { SosUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.sos_restore_failed))) }
             )
         }
     }
@@ -409,7 +425,7 @@ class SosViewModel @Inject constructor(
             if (result.isSuccess) sosDispatcher.deliveries.stop(alert.id)
             _uiState.value = result.fold(
                 onSuccess = { SosUiState.Resolved(it) },
-                onFailure = { SosUiState.Error(it.plainText("Failed to resolve")) }
+                onFailure = { SosUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.sos_resolve_failed))) }
             )
         }
     }
@@ -423,7 +439,7 @@ class SosViewModel @Inject constructor(
             if (result.isSuccess) sosDispatcher.deliveries.stop(alert.id)
             _uiState.value = result.fold(
                 onSuccess = { SosUiState.Cancelled(it) },
-                onFailure = { SosUiState.Error(it.plainText("Failed to cancel")) }
+                onFailure = { SosUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.sos_cancel_failed))) }
             )
         }
     }

@@ -20,13 +20,11 @@ package com.pingolin.track.util
 
 import android.content.Context
 import android.util.Log
+import com.pingolin.track.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.unifiedpush.android.connector.UnifiedPush
 import javax.inject.Inject
 import javax.inject.Singleton
-
-/** A push registration that failed inside the service's library, in this app's words. */
-private const val SERVICE_DID_NOT_ANSWER = "The notification service didn't answer just now."
 
 /**
  * Unified push notification manager supporting multiple push providers:
@@ -48,6 +46,9 @@ class PushNotificationManager @Inject constructor(
     companion object {
         private const val TAG = "PushNotificationManager"
     }
+
+    /** A push registration that failed inside the service's library, in this app's words. */
+    private fun serviceDidNotAnswer(): String = context.getString(R.string.push_service_did_not_answer)
 
     enum class PushProvider {
         FCM,          // Firebase Cloud Messaging (Google)
@@ -150,6 +151,8 @@ class PushNotificationManager @Inject constructor(
 
         if (currentProvider != null && currentType != null) {
             Log.d(TAG, "Push already configured: $currentProvider, skipping auto-detect")
+            // Registered before FCM auto-init was off: Firebase keeps refreshing the token.
+            if (currentProvider == PushProvider.FCM) fcmTokenProvider.keepFresh()
 
             return null
         }
@@ -171,7 +174,7 @@ class PushNotificationManager @Inject constructor(
             PushProvider.UNIFIED_PUSH -> registerWithUnifiedPush()
             PushProvider.NONE -> RegistrationResult.Failure(
                 PushProvider.NONE,
-                "No push provider available"
+                context.getString(R.string.push_no_provider)
             )
         }
     }
@@ -205,7 +208,7 @@ class PushNotificationManager @Inject constructor(
                 PushProvider.FCM,
                 // The library's own words stay in the log
                 // above.
-                SERVICE_DID_NOT_ANSWER
+                serviceDidNotAnswer()
             )
         }
     }
@@ -226,7 +229,7 @@ class PushNotificationManager @Inject constructor(
                 Log.w(TAG, "No UnifiedPush distributors found")
                 return RegistrationResult.Failure(
                     PushProvider.UNIFIED_PUSH,
-                    "No UnifiedPush distributor installed"
+                    context.getString(R.string.settings_push_no_distributors)
                 )
             }
 
@@ -252,7 +255,7 @@ class PushNotificationManager @Inject constructor(
             } else {
                 RegistrationResult.Pending(
                     provider = PushProvider.UNIFIED_PUSH,
-                    message = "Registration initiated with $distributor. Endpoint pending."
+                    message = context.getString(R.string.push_registration_started, distributor)
                 )
             }
         } catch (e: Exception) {
@@ -261,7 +264,7 @@ class PushNotificationManager @Inject constructor(
                 PushProvider.UNIFIED_PUSH,
                 // The library's own words stay in the log
                 // above.
-                SERVICE_DID_NOT_ANSWER
+                serviceDidNotAnswer()
             )
         }
     }
@@ -334,7 +337,7 @@ class PushNotificationManager @Inject constructor(
             } else {
                 RegistrationResult.Pending(
                     provider = PushProvider.UNIFIED_PUSH,
-                    message = "Registration initiated with $distributor. Endpoint pending."
+                    message = context.getString(R.string.push_registration_started, distributor)
                 )
             }
         } catch (e: Exception) {
@@ -343,7 +346,7 @@ class PushNotificationManager @Inject constructor(
                 PushProvider.UNIFIED_PUSH,
                 // The library's own words stay in the log
                 // above.
-                SERVICE_DID_NOT_ANSWER
+                serviceDidNotAnswer()
             )
         }
     }

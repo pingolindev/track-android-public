@@ -24,6 +24,7 @@ import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.CheckInResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -84,6 +85,7 @@ class CheckInRefreshTest {
             pendingChanges = mockk(relaxed = true),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
 
         val listed = repository.refreshCheckIns("c-1").getOrThrow()

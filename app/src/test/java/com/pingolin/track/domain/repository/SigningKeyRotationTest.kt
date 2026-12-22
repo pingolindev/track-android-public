@@ -25,6 +25,7 @@ import com.pingolin.track.data.remote.dto.EncryptedKeysResponse
 import com.pingolin.track.data.remote.dto.KdfParamsResponse
 import com.pingolin.track.data.remote.dto.SrpUserResponse
 import com.pingolin.track.data.remote.dto.TwoFactorVerifyResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.worker.LocationSyncWorker
 import io.mockk.Runs
@@ -130,6 +131,7 @@ class SigningKeyRotationTest {
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
             avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
+            words = EnglishWords,
         )
     }
 

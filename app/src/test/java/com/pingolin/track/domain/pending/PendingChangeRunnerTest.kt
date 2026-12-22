@@ -27,6 +27,7 @@ import com.pingolin.track.data.remote.dto.QuotaException
 import com.pingolin.track.data.remote.dto.RefusedException
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.KeyNotCurrentException
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -56,7 +57,7 @@ class PendingChangeRunnerTest {
     private val scheduler = mockk<PendingChangeScheduler>(relaxed = true)
     private fun circle(id: String) = CircleEntity(id = id, name = "Family", encryptedKey = null, createdAt = 0, updatedAt = 0)
     private val circleDao = mockk<CircleDao> { coEvery { getById(any()) } answers { circle(arg(0)) } }
-    private val store = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true))
+    private val store = PendingChanges(dao, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true), EnglishWords)
         .also { it.now = { clock } }
 
     /**
@@ -80,7 +81,7 @@ class PendingChangeRunnerTest {
             return script[change.id]?.removeFirstOrNull()?.invoke() ?: PendingOutcome.Done()
         }
     }
-    private val runner = PendingChangeRunner(dao, store, sessionManager, circleDao, circleRepository, scheduler, mockk(relaxed = true))
+    private val runner = PendingChangeRunner(dao, store, sessionManager, circleDao, circleRepository, scheduler, mockk(relaxed = true), EnglishWords)
         .also { it.executorFor = { executor } }
 
     private suspend fun keep(circleId: String = "c-1", message: String = "m"): String {
@@ -117,7 +118,7 @@ class PendingChangeRunnerTest {
     @Test
     fun `the live gate saying behind after all puts it back to waiting, and it is not lost`() = runTest {
         val id = keep()
-        then(id, { PendingChangeRunner.classify(KeyNotCurrentException(), subject(), "Family") })
+        then(id, { PendingChangeRunner.classify(EnglishWords, KeyNotCurrentException(), subject(), "Family") })
 
         runner.runOnce()
 
@@ -169,7 +170,7 @@ class PendingChangeRunnerTest {
     fun `a permanent failure is dropped with its line and the next one still runs`() = runTest {
         val a = keep(message = "a")
         val b = keep(message = "b")
-        then(a, { PendingChangeRunner.classify(RefusedException("x", 400, null), subject(), "Family") })
+        then(a, { PendingChangeRunner.classify(EnglishWords, RefusedException("x", 400, null), subject(), "Family") })
 
         runner.runOnce()
 
@@ -305,9 +306,9 @@ class PendingChangeRunnerTest {
                 dao.update(change)
             }
         }
-        val failingStore = PendingChanges(failing, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true))
+        val failingStore = PendingChanges(failing, sessionManager, scheduler, circleDao, mockk<CircleMemberDao>(relaxed = true), EnglishWords)
             .also { it.now = { clock } }
-        val failingRunner = PendingChangeRunner(failing, failingStore, sessionManager, circleDao, circleRepository, scheduler, mockk(relaxed = true))
+        val failingRunner = PendingChangeRunner(failing, failingStore, sessionManager, circleDao, circleRepository, scheduler, mockk(relaxed = true), EnglishWords)
             .also { it.executorFor = { executor } }
 
         runCatching { failingRunner.runOnce() }
@@ -332,7 +333,7 @@ class PendingChangeRunnerTest {
     fun `a session the server refuses stops the run, and nothing else goes`() = runTest {
         val a = keep(circleId = "c-1")
         val b = keep(circleId = "c-2")
-        then(a, { PendingChangeRunner.classify(RefusedException("x", 401, null), subject(), "Family") })
+        then(a, { PendingChangeRunner.classify(EnglishWords, RefusedException("x", 401, null), subject(), "Family") })
 
         runner.runOnce()
 
@@ -373,7 +374,7 @@ class PendingChangeRunnerTest {
                     // The job stops mid-request (no network any more, a sign-out), and the
                     // repository folds that into its failed Result, which reads as a refusal.
                     kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!.cancel()
-                    return PendingChangeRunner.classify(IllegalStateException("stopped"), subject(), "Family")
+                    return PendingChangeRunner.classify(EnglishWords, IllegalStateException("stopped"), subject(), "Family")
                 }
             }
         }
@@ -393,7 +394,7 @@ class PendingChangeRunnerTest {
     fun `a store that can't be read decides nothing - the change waits, nothing sent`() {
         assertEquals(
             PendingOutcome.Transient(maybeSent = false),
-            PendingChangeRunner.classify(com.pingolin.track.util.StoreUnreadable("own removals"), subject(), "Family"),
+            PendingChangeRunner.classify(EnglishWords, com.pingolin.track.util.StoreUnreadable("own removals"), subject(), "Family"),
         )
     }
 
@@ -401,7 +402,7 @@ class PendingChangeRunnerTest {
     fun `a time limit inside a run, while the job goes on, waits like no answer`() {
         assertEquals(
             PendingOutcome.Transient(maybeSent = true),
-            PendingChangeRunner.classify(kotlinx.coroutines.CancellationException("timed out"), subject(), "Family"),
+            PendingChangeRunner.classify(EnglishWords, kotlinx.coroutines.CancellationException("timed out"), subject(), "Family"),
         )
     }
 
@@ -422,33 +423,33 @@ class PendingChangeRunnerTest {
     @Test
     fun `the server's answers, by status and code, never by text`() {
         val s = subject()
-        assertEquals(PendingOutcome.Done(), PendingChangeRunner.classify(RefusedException("x", 409, "request_already_done"), s, "Family"))
-        assertEquals(PendingOutcome.Transient(maybeSent = false), PendingChangeRunner.classify(RefusedException("x", 429, null), s, "Family"))
-        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(RefusedException("x", 503, null), s, "Family"))
+        assertEquals(PendingOutcome.Done(), PendingChangeRunner.classify(EnglishWords, RefusedException("x", 409, "request_already_done"), s, "Family"))
+        assertEquals(PendingOutcome.Transient(maybeSent = false), PendingChangeRunner.classify(EnglishWords, RefusedException("x", 429, null), s, "Family"))
+        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(EnglishWords, RefusedException("x", 503, null), s, "Family"))
         assertEquals(
             "a 404 at send is not \"gone\": the next re-check decides from whole lists",
             PendingOutcome.Transient(maybeSent = false),
-            PendingChangeRunner.classify(RefusedException("x", 404, null), s, "Family"),
+            PendingChangeRunner.classify(EnglishWords, RefusedException("x", 404, null), s, "Family"),
         )
         assertEquals(
             "a 403 at send is \"couldn't run\": the re-check decides who may, from the whole roster",
             PendingOutcome.Transient(maybeSent = false),
-            PendingChangeRunner.classify(RefusedException("x", 403, null), s, "Family"),
+            PendingChangeRunner.classify(EnglishWords, RefusedException("x", 403, null), s, "Family"),
         )
-        assertEquals(PendingOutcome.Transient(maybeSent = false), PendingChangeRunner.classify(java.net.UnknownHostException(), s, "Family"))
-        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(java.net.SocketTimeoutException(), s, "Family"))
-        assertEquals(PendingOutcome.Stop, PendingChangeRunner.classify(RefusedException("x", 401, null), s, "Family"))
+        assertEquals(PendingOutcome.Transient(maybeSent = false), PendingChangeRunner.classify(EnglishWords, java.net.UnknownHostException(), s, "Family"))
+        assertEquals(PendingOutcome.Transient(maybeSent = true), PendingChangeRunner.classify(EnglishWords, java.net.SocketTimeoutException(), s, "Family"))
+        assertEquals(PendingOutcome.Stop, PendingChangeRunner.classify(EnglishWords, RefusedException("x", 401, null), s, "Family"))
         assertEquals(
             PendingOutcome.Dropped("Your check-in wasn't done: Family has reached its limit of 5 places on the free plan."),
-            PendingChangeRunner.classify(QuotaException("x", "quota_places_exceeded", QuotaError("places", true, 5, 5, "free")), s, "Family"),
+            PendingChangeRunner.classify(EnglishWords, QuotaException("x", "quota_places_exceeded", QuotaError("places", true, 5, 5, "free")), s, "Family"),
         )
         assertEquals(
             "a feature gate has no count to name",
             PendingOutcome.Dropped("Your check-in wasn't done."),
-            PendingChangeRunner.classify(QuotaException("x", "premium_required_destinations", QuotaError("destinations", false, 0, 0, "free")), s, "Family"),
+            PendingChangeRunner.classify(EnglishWords, QuotaException("x", "premium_required_destinations", QuotaError("destinations", false, 0, 0, "free")), s, "Family"),
         )
-        assertEquals(PendingOutcome.Dropped("Your check-in wasn't done."), PendingChangeRunner.classify(RefusedException("Server says: key 00ff", 400, null), s, "Family"))
+        assertEquals(PendingOutcome.Dropped("Your check-in wasn't done."), PendingChangeRunner.classify(EnglishWords, RefusedException("Server says: key 00ff", 400, null), s, "Family"))
     }
 
-    private fun subject() = PendingInputs.subject(PendingInputs.CheckIn("Family", "t", null, null, null, null, 0))
+    private fun subject() = PendingInputs.subject(EnglishWords, PendingInputs.CheckIn("Family", "t", null, null, null, null, 0))
 }

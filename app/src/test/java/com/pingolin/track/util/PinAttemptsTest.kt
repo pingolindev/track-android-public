@@ -18,12 +18,17 @@
 
 package com.pingolin.track.util
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -31,7 +36,12 @@ import java.io.File
  * it, with one lockout: five wrong, wherever they were typed, lock it for 30 seconds. So the turn-off
  * dialog is no unlimited guess at a 4-digit PIN. In the unlock's own words.
  */
+// The words are string resources: a plain Application reads them without TrackApplication's startup.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class PinAttemptsTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
 
     private var failed = 0
     private var lockedUntil = 0L
@@ -68,10 +78,11 @@ class PinAttemptsTest {
 
     @Test
     fun `the unlock's own lines`() {
-        assertEquals("Incorrect PIN. 4 attempts remaining.", PinAttempts.refusal(PinAttempts.Outcome.Wrong(4)))
-        assertEquals("Incorrect PIN. 1 attempt remaining.", PinAttempts.refusal(PinAttempts.Outcome.Wrong(1)))
-        assertEquals("Too many failed attempts. Locked for 30 seconds.", PinAttempts.refusal(PinAttempts.Outcome.LockedNow))
-        assertEquals("Too many failed attempts. Try again in 12 seconds.", PinAttempts.lockedOut(12))
+        assertEquals("Incorrect PIN. 4 attempts remaining.", PinAttempts.refusal(context, PinAttempts.Outcome.Wrong(4)))
+        assertEquals("Incorrect PIN. 1 attempt remaining.", PinAttempts.refusal(context, PinAttempts.Outcome.Wrong(1)))
+        assertEquals("Too many failed attempts. Locked for 30 seconds.", PinAttempts.refusal(context, PinAttempts.Outcome.LockedNow))
+        assertEquals("Too many failed attempts. Try again in 12 seconds.", PinAttempts.lockedOut(context, 12))
+        assertEquals("Too many failed attempts. Try again in 1 second.", PinAttempts.lockedOut(context, 1))
     }
 
     @Test
@@ -88,7 +99,7 @@ class PinAttemptsTest {
             "a lockout refuses at once",
             ask.contains(
                 "com.pingolin.track.util.PinAttempts.lockedFor(sessionManager)?.let { seconds ->\n" +
-                    "            context?.let { Toast.makeText(it, com.pingolin.track.util.PinAttempts.lockedOut(seconds), Toast.LENGTH_LONG).show() }\n" +
+                    "            context?.let { Toast.makeText(it, com.pingolin.track.util.PinAttempts.lockedOut(it, seconds), Toast.LENGTH_LONG).show() }\n" +
                     "            onRefused()\n            return\n        }"
             ),
         )

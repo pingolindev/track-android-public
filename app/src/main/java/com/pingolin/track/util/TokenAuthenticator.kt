@@ -45,7 +45,7 @@ import javax.inject.Singleton
  * because doing so disables every location self-heal path (watchdog,
  * heartbeat, boot, wake_location push), all of which gate on isLoggedIn().
  */
-class SessionExpiredException(message: String) : Exception(message)
+class SessionExpiredException(message: String) : Exception(message), ForLogsOnly
 
 /**
  * OkHttp Authenticator that automatically refreshes expired tokens.

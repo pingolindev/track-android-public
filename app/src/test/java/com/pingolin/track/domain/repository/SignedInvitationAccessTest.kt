@@ -671,6 +671,93 @@ class SignedInvitationAccessTest {
         verify(exactly = 0) { h.cryptoManager.storeCircleKey(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
+    /** A first copy with its classical wrap and the seal beside it, as a writer sends it to a member not held to seals. */
+    private fun sealedCopyFrom(sender: String, seal: Boolean = true) = copyFrom(sender).copy(
+        pqWrap = "seal".takeIf { seal },
+        pqWrapSignature = "seal-sig".takeIf { seal },
+        pqWrapSignatureMldsa = "seal-half".takeIf { seal },
+    )
+
+    /** The first copies taken from a seal: (sender, seal, its ML-DSA half). [refuses]: as the SDK refuses a classical first copy. */
+    private fun sealDoor(h: TrustHarness, refuses: Boolean = false): MutableList<Triple<String, String, String?>> {
+        val fromSeal = mutableListOf<Triple<String, String, String?>>()
+        h.repository.firstKeys = object : FirstKeys {
+            override fun storeFirstCircleKey(
+                circleId: String, encryptedKey: String, senderPublicKey: String, keyVersion: Int,
+                senderUserId: String, recipientUserId: String, wrapSignatureHex: String,
+                confirmedSenderSigningPubkeyHex: String, sealedCircleName: uniffi.pingolin_mobile.EncryptedData?,
+            ) {
+                if (refuses) throw MobileException.SignatureInvalid("a copy from a member who is post-quantum only counts only as a seal signed by both halves")
+                h.firstCopies += Triple(senderUserId, confirmedSenderSigningPubkeyHex, sealedCircleName)
+                h.heldKeyVersion = keyVersion
+            }
+
+            override fun storeFirstCircleKeyFromSeal(
+                circleId: String, keyVersion: Int, senderUserId: String, recipientUserId: String,
+                pqWrapHex: String, pqWrapSignatureHex: String, confirmedSenderSigningPubkeyHex: String,
+                sealedCircleName: uniffi.pingolin_mobile.EncryptedData?, pqWrapSignatureMldsaHex: String?,
+            ) {
+                assertEquals(signing(senderUserId), confirmedSenderSigningPubkeyHex)
+                assertEquals("seal-sig", pqWrapSignatureHex)
+                fromSeal += Triple(senderUserId, pqWrapHex, pqWrapSignatureMldsaHex)
+                h.heldKeyVersion = keyVersion
+            }
+        }
+        return fromSeal
+    }
+
+    /** This device holds no key of the circle, and confirms its owner, who signed its invitation. */
+    private suspend fun TestScope.confirmingTheOwner(): TrustHarness {
+        val h = harness("member", seed = emptyList())
+        h.heldKeyVersion = 0
+        val mine = h.invitation("me", by = "owner")
+        h.serverLists(listOf(h.rosterMember("me", mine), h.rosterMember("owner", role = "owner")))
+        h.repository.refreshMembers("c-1")
+        return h
+    }
+
+    @Test
+    fun `a first copy from a member whose post-quantum-only statement is kept is read from the seal, not the wrap beside it`() = runTest {
+        val h = confirmingTheOwner()
+        h.kept.membersHeld += "owner"
+        val fromSeal = sealDoor(h)
+        coEvery { h.tracksApi.getCircleKeys() } returns Response.success(ApiResponse(success = true, data = listOf(sealedCopyFrom("owner")), error = null))
+
+        h.repository.importCircleKeys()
+
+        assertEquals(listOf(Triple("owner", "seal", "seal-half")), fromSeal)
+        assertTrue("the classical wrap is not what is taken", h.firstCopies.isEmpty())
+        verify(exactly = 0) { h.cryptoManager.storeCircleKey(any(), any(), any(), any(), any(), any(), any(), any()) }
+        assertEquals(3, h.heldKeyVersion)
+    }
+
+    @Test
+    fun `a first copy with a seal beside it from a member with nothing kept is taken from the wrap as before`() = runTest {
+        val h = confirmingTheOwner()
+        val fromSeal = sealDoor(h)
+        coEvery { h.tracksApi.getCircleKeys() } returns Response.success(ApiResponse(success = true, data = listOf(sealedCopyFrom("owner")), error = null))
+
+        h.repository.importCircleKeys()
+
+        assertEquals("owner", h.firstCopies.single().first)
+        assertTrue(fromSeal.isEmpty())
+    }
+
+    @Test
+    fun `a first copy with no seal from a member whose statement is kept is left to the SDK, which refuses it, and a fresh one is asked for`() = runTest {
+        val h = confirmingTheOwner()
+        h.kept.membersHeld += "owner"
+        val fromSeal = sealDoor(h, refuses = true)
+        coEvery { h.tracksApi.getCircleKeys() } returns Response.success(ApiResponse(success = true, data = listOf(sealedCopyFrom("owner", seal = false)), error = null))
+        coEvery { h.tracksApi.requestAccess("c-1") } returns Response.success(ApiResponse(success = true, data = AccessRequestResponse(true), error = null))
+
+        h.repository.importCircleKeys()
+
+        assertTrue(fromSeal.isEmpty() && h.firstCopies.isEmpty())
+        assertEquals(0, h.heldKeyVersion)
+        coVerify(exactly = 1) { h.tracksApi.requestAccess("c-1") }
+    }
+
     @Test
     fun `a first copy from someone this device does not confirm is refused and a fresh one asked for`() = runTest {
         val h = harness("member", seed = emptyList())

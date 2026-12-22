@@ -21,6 +21,7 @@ package com.pingolin.track.util
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.pingolin.track.R
 import java.io.File
 
 /**
@@ -38,7 +39,8 @@ import java.io.File
 object RootDetector {
 
     /**
-     * Result of root detection with details about what was found.
+     * Result of root detection with details about what was found: [reasons] are shown to the
+     * person, in the phone's language.
      */
     data class RootCheckResult(
         val isRooted: Boolean,
@@ -55,39 +57,39 @@ object RootDetector {
         val reasons = mutableListOf<String>()
 
         if (checkRootBinaries()) {
-            reasons.add("Root binaries found")
+            reasons.add(context.getString(R.string.security_root_binaries))
         }
 
         if (checkSuBinary()) {
-            reasons.add("su binary accessible")
+            reasons.add(context.getString(R.string.security_su_binary))
         }
 
         if (checkRootManagementApps(context)) {
-            reasons.add("Root management app installed")
+            reasons.add(context.getString(R.string.security_root_app))
         }
 
         if (checkDangerousProps()) {
-            reasons.add("Dangerous system properties detected")
+            reasons.add(context.getString(R.string.security_dangerous_properties))
         }
 
         if (checkRWPaths()) {
-            reasons.add("System paths are writable")
+            reasons.add(context.getString(R.string.security_writable_paths))
         }
 
         if (checkTestKeys()) {
-            reasons.add("Test-keys build detected")
+            reasons.add(context.getString(R.string.security_test_build))
         }
 
         if (checkMagiskDetection()) {
-            reasons.add("Magisk indicators found")
+            reasons.add(context.getString(R.string.security_magisk))
         }
 
         if (checkBusyBox()) {
-            reasons.add("BusyBox installed")
+            reasons.add(context.getString(R.string.security_busybox))
         }
 
         if (checkXposed(context)) {
-            reasons.add("Xposed framework detected")
+            reasons.add(context.getString(R.string.security_xposed))
         }
 
         return RootCheckResult(
@@ -291,7 +293,7 @@ object RootDetector {
 
         // Check for Xposed in stack trace (hooks leave traces)
         return try {
-            throw Exception("Xposed check")
+            throw IllegalStateException("Xposed check")
         } catch (e: Exception) {
             e.stackTrace.any { element ->
                 element.className.contains("xposed", ignoreCase = true) ||

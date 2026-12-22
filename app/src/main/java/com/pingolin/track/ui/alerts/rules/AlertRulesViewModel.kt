@@ -43,6 +43,8 @@ class AlertRulesViewModel @Inject constructor(
     private val alertRuleRepository: AlertRuleRepository,
     private val circleRepository: CircleRepository,
     pendingChanges: com.pingolin.track.domain.pending.PendingChanges,
+    /** Its fallback lines, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) : ViewModel() {
 
     /** Alerts waiting to sync (battery, a threshold change, inactivity), at the top. */
@@ -88,7 +90,7 @@ class AlertRulesViewModel @Inject constructor(
             val result = alertRuleRepository.refreshAlertRules()
             _uiState.value = result.fold(
                 onSuccess = { AlertRulesUiState.Idle },
-                onFailure = { AlertRulesUiState.Error(it.plainText("Failed to load alert rules")) }
+                onFailure = { AlertRulesUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.alert_rules_load_failed))) }
             )
         }
     }
@@ -107,10 +109,13 @@ class AlertRulesViewModel @Inject constructor(
         // can't race old members back in.
         memberLoadJob?.cancel()
         memberLoadJob = viewModelScope.launch {
+            // Never a minor who hasn't shared their location with this account: no alert can be about them.
             circleRepository.observeMembers(circleId).first().let { local ->
-                if (local.isNotEmpty()) _circleMembers.value = local
+                if (local.isNotEmpty()) _circleMembers.value = com.pingolin.track.ui.circles.MemberSharing.alertTargets(local)
             }
-            circleRepository.refreshMembers(circleId).onSuccess { _circleMembers.value = it }
+            circleRepository.refreshMembers(circleId).onSuccess {
+                _circleMembers.value = com.pingolin.track.ui.circles.MemberSharing.alertTargets(it)
+            }
         }
     }
 
@@ -136,7 +141,7 @@ class AlertRulesViewModel @Inject constructor(
             )
             _uiState.value = result.fold(
                 onSuccess = { AlertRulesUiState.RuleCreated(it) },
-                onFailure = { AlertRulesUiState.Error(it.plainText("Failed to create alert rule")) }
+                onFailure = { AlertRulesUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.alert_rule_create_failed))) }
             )
         }
     }
@@ -148,7 +153,7 @@ class AlertRulesViewModel @Inject constructor(
             val result = alertRuleRepository.updateAlertRule(ruleId, isActive = isActive)
             _uiState.value = result.fold(
                 onSuccess = { AlertRulesUiState.RuleUpdated },
-                onFailure = { AlertRulesUiState.Error(it.plainText("Failed to update alert rule")) }
+                onFailure = { AlertRulesUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.alert_rule_update_failed))) }
             )
         }
     }
@@ -168,7 +173,7 @@ class AlertRulesViewModel @Inject constructor(
             )
             _uiState.value = result.fold(
                 onSuccess = { AlertRulesUiState.RuleUpdated },
-                onFailure = { AlertRulesUiState.Error(it.plainText("Failed to update alert rule")) }
+                onFailure = { AlertRulesUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.alert_rule_update_failed))) }
             )
         }
     }
@@ -183,7 +188,7 @@ class AlertRulesViewModel @Inject constructor(
             val result = alertRuleRepository.deleteAlertRule(ruleId)
             _uiState.value = result.fold(
                 onSuccess = { AlertRulesUiState.RuleDeleted },
-                onFailure = { AlertRulesUiState.Error(it.plainText("Failed to delete alert rule")) }
+                onFailure = { AlertRulesUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.alert_rule_delete_failed))) }
             )
         }
     }

@@ -28,6 +28,7 @@ import android.security.keystore.KeyProperties
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.pingolin.track.R
 import java.io.File
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -219,6 +220,9 @@ class DatabasePassphraseManager internal constructor(
         true
     }.getOrDefault(false)
 
+    /** The locked phone's refusal, in the phone's language. */
+    private fun locked(cause: Throwable) = DeviceLockedException(context.getString(R.string.security_unlock_phone), cause)
+
     private fun isDeviceLocked(t: Throwable): Boolean {
         var cur: Throwable? = t
         while (cur != null) {
@@ -282,7 +286,7 @@ class DatabasePassphraseManager internal constructor(
             // takes, and a refusal met then isn't counted.
             if (isDeviceLocked(e) || screenLock.isLocked) {
                 Log.w(TAG, "Keystore unavailable (device locked); deferring passphrase access", e)
-                throw DeviceLockedException(e)
+                throw locked(e)
             }
             when {
                 // This seal will never open: as a key that is
@@ -309,7 +313,7 @@ class DatabasePassphraseManager internal constructor(
             // Never decided while the phone is locked: a key can't be told gone from merely
             // unreadable there, and this deletes the database. Wait for the unlock.
             if (screenLock.isLocked) {
-                throw DeviceLockedException(IllegalStateException("no usable key under $alias while the phone is locked"))
+                throw locked(IllegalStateException("no usable key under $alias while the phone is locked"))
             }
             // Nothing opens this passphrase again, so nothing opens the database: it is
             // made again, filled from the server, and the person is told once. The key
@@ -399,7 +403,7 @@ class DatabasePassphraseManager internal constructor(
             passphrase.fill(0)
             // Nothing names the new key while the old seal stands.
             if (!stored) runCatching { vault.delete(newAlias) }
-            if (isDeviceLocked(e) || screenLock.isLocked) throw DeviceLockedException(e)
+            if (isDeviceLocked(e) || screenLock.isLocked) throw locked(e)
             Log.w(TAG, "The new database key couldn't be made; nothing deleted", e)
             throw DatabaseKeyRefusedException(e)
         }
@@ -501,7 +505,7 @@ class DatabasePassphraseManager internal constructor(
             passphrase.fill(0)
             if (isDeviceLocked(e)) {
                 Log.w(TAG, "Keystore unavailable on first-time passphrase generation (device locked)", e)
-                throw DeviceLockedException(e)
+                throw locked(e)
             }
             throw SecureStorageUnavailableException(e)
         }
@@ -690,9 +694,10 @@ internal object AndroidDbKeyVault : DbKeyVault {
  * Critically: this is recoverable. The local DB and Keystore key are intact; only the
  * current decrypt operation is refused by Keystore. Do NOT wipe local data.
  */
-class DeviceLockedException(cause: Throwable) :
-    // Plain words: plainText shows this app's own exceptions' messages as they are.
-    Exception("Unlock this phone, then try again.", cause)
+class DeviceLockedException(message: String, cause: Throwable) :
+    // Plain words ([DatabasePassphraseManager] gives them): plainText shows this app's own
+    // exceptions' messages as they are.
+    Exception(message, cause)
 
 /**
  * Thrown when this phone's Keystore refused the database key in a way that may pass: the open

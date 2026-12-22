@@ -18,8 +18,10 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.RefreshRecordsResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.HandOvers
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
@@ -118,7 +120,7 @@ class HandOverTest {
 
         val result = h.repository.transferOwnership("c-1", "alice")
 
-        assertEquals(CircleRepository.HAND_OVER_NOT_DONE, result.exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.circle_repo_hand_over_not_done), result.exceptionOrNull()?.message)
         coVerify(exactly = 0) { h.tracksApi.rotateCircleKeys(any(), any()) }
         coVerify(exactly = 0) { h.tracksApi.transferOwnership(any(), any()) }
     }
@@ -186,7 +188,7 @@ class HandOverTest {
                 assertTrue(handed.isSuccess)
                 coVerify(exactly = 1) { h.tracksApi.transferOwnership("c-1", any()) }
             } else {
-                assertEquals(CircleRepository.HAND_OVER_NOT_DONE, handed.exceptionOrNull()?.message)
+                assertEquals(EnglishWords.get(R.string.circle_repo_hand_over_not_done), handed.exceptionOrNull()?.message)
                 coVerify(exactly = 0) { h.tracksApi.rotateCircleKeys(any(), any()) }
                 coVerify(exactly = 0) { h.tracksApi.transferOwnership(any(), any()) }
                 verify(exactly = 0) { h.cryptoManager.discardUnconfirmedRotation(any()) }
@@ -199,11 +201,11 @@ class HandOverTest {
         val h = harness()
         h.transferAnswers(refused(503), refused(503), taken)
 
-        assertEquals(CircleRepository.HAND_OVER_NOT_DONE, h.repository.transferOwnership("c-1", "alice").exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.circle_repo_hand_over_not_done), h.repository.transferOwnership("c-1", "alice").exceptionOrNull()?.message)
         assertEquals(HandOvers.HandOver(4, "alice"), h.handOvers.of("c-1"))
 
         // Another member: not while this one's transfer waits.
-        assertEquals(CircleRepository.HAND_OVER_NOT_DONE, h.repository.transferOwnership("c-1", "bob").exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.circle_repo_hand_over_not_done), h.repository.transferOwnership("c-1", "bob").exceptionOrNull()?.message)
         // The person's own try again: the transfer only, no second record.
         assertTrue(h.repository.transferOwnership("c-1", "alice").isFailure)
         h.repository.retryHandOvers()
@@ -241,7 +243,7 @@ class HandOverTest {
             }
             h.transferAnswers(taken)
 
-            assertEquals(target, CircleRepository.HAND_OVER_NOT_DONE, h.repository.transferOwnership("c-1", target).exceptionOrNull()?.message)
+            assertEquals(target, EnglishWords.get(R.string.circle_repo_hand_over_not_done), h.repository.transferOwnership("c-1", target).exceptionOrNull()?.message)
             assertTrue(built.isEmpty())
             coVerify(exactly = 0) { h.tracksApi.rotateCircleKeys(any(), any()) }
             coVerify(exactly = 0) { h.tracksApi.transferOwnership(any(), any()) }
@@ -262,7 +264,7 @@ class HandOverTest {
         val unread = harness()
         every { unread.cryptoManager.refreshHeadVersions() } returns emptyMap()
         unread.transferAnswers(taken)
-        assertEquals(CircleRepository.HAND_OVER_NOT_DONE, unread.repository.transferOwnership("c-1", "alice").exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.circle_repo_hand_over_not_done), unread.repository.transferOwnership("c-1", "alice").exceptionOrNull()?.message)
         coVerify(exactly = 0) { unread.tracksApi.transferOwnership(any(), any()) }
         assertTrue(built.isEmpty())
     }

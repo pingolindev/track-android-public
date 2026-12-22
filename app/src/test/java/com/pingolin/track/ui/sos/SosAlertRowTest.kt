@@ -321,7 +321,9 @@ class SosAlertRowTest {
         // Nobody this device can name, or no list: the count, and still never "waiting".
         val counted = bindRow(SosAlertRow(alert().copy(acknowledgmentCount = 2), address = null), isMine = true)
         assertEquals("Acknowledged", statusView(counted).text.toString())
-        assertEquals("2 member(s) acknowledged", acknowledgedView(counted).text.toString())
+        assertEquals("2 members acknowledged", acknowledgedView(counted).text.toString())
+        val one = bindRow(SosAlertRow(alert().copy(acknowledgmentCount = 1), address = null), isMine = true)
+        assertEquals("1 member acknowledged", acknowledgedView(one).text.toString())
 
         // Before anyone answers it is waiting; once closed, closed.
         val waiting = bindRow(SosAlertRow(alert(), address = null), isMine = true)

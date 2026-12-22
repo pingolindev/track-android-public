@@ -18,10 +18,17 @@
 
 package com.pingolin.track.ui.settings
 
+import android.content.Context
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The notification-categories dialog offers no switch for the emergency family,
@@ -40,7 +47,15 @@ import org.junit.Test
  * test) has no server keys behind it at all, so there is nothing the dialog could
  * write for it even by accident.
  */
+// The words are string resources: a plain Application reads them without TrackApplication's startup.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class NotificationCategoriesTest {
+
+    private val resources: Resources = ApplicationProvider.getApplicationContext<Context>().resources
+
+    /** The words the dialog shows for [id]. */
+    private fun words(@StringRes id: Int): String = resources.getString(id)
 
     /**
      * A function, not a field: as a field its `single` would throw during
@@ -57,7 +72,7 @@ class NotificationCategoriesTest {
      */
     @Test
     fun `the emergency category is still listed, in place`() {
-        assertEquals("Circle notifications", emergency().label)
+        assertEquals("Circle notifications", words(emergency().label))
         // Its position in the list does not change by being locked: it must not
         // be shuffled to the bottom, which reads as "deprecated" rather than
         // "not yours to change".
@@ -67,16 +82,16 @@ class NotificationCategoriesTest {
                 "Circle invites", "Member joined", "Place alerts",
                 "Safety alerts", "Circle notifications", "Check-ins", "Destinations",
             ),
-            NotificationCategories.ALL.map { it.label },
+            NotificationCategories.ALL.map { words(it.label) },
         )
     }
 
     /** The row says what it is where the user is reading, not only if they tap it. */
     @Test
     fun `the locked row says it is always on`() {
-        assertEquals("Circle notifications: always on", emergency().pushRowLabel)
-        assertTrue(NotificationCategories.LOCKED_NOTE.contains("can't be turned off"))
-        assertTrue(NotificationCategories.LOCKED_TOAST.contains("can't be turned off"))
+        assertEquals("Circle notifications: always on", emergency().pushRowLabel(resources))
+        assertTrue(words(NotificationCategories.LOCKED_NOTE).contains("can't be turned off"))
+        assertTrue(words(NotificationCategories.LOCKED_TOAST).contains("can't be turned off"))
     }
 
     /**
@@ -140,7 +155,7 @@ class NotificationCategoriesTest {
 
     // ===== check_in_push, and "absent" as a third answer =====
 
-    private fun checkIns() = NotificationCategories.ALL.single { it.label == "Check-ins" }
+    private fun checkIns() = NotificationCategories.ALL.single { words(it.label) == "Check-ins" }
 
     /**
      * Push-only by design: nothing sends a check-in by email, so the server has
@@ -286,7 +301,7 @@ class NotificationCategoriesTest {
      */
     @Test
     fun `the email step lists only categories with an email channel`() {
-        val labels = NotificationCategories.withEmail.map { it.label }
+        val labels = NotificationCategories.withEmail.map { words(it.label) }
         assertFalse(labels.contains("Circle notifications"))
         assertFalse(labels.contains("Destinations"))
         assertFalse("nothing sends a check-in by email", labels.contains("Check-ins"))
@@ -296,7 +311,7 @@ class NotificationCategoriesTest {
 
     // ===== e-mail switches that would send nothing =====
 
-    private fun safetyAlerts() = NotificationCategories.ALL.single { it.label == "Safety alerts" }
+    private fun safetyAlerts() = NotificationCategories.ALL.single { words(it.label) == "Safety alerts" }
 
     /**
      * Low battery and inactivity are judged on the watcher's own phone, so the server never
@@ -325,9 +340,9 @@ class NotificationCategoriesTest {
      */
     @Test
     fun `the email step says circle notifications are always emailed`() {
-        assertEquals("Circle notifications: always on", NotificationCategories.lockedStatement)
-        assertTrue(NotificationCategories.EMAIL_LOCKED_NOTE.contains("always emailed"))
-        assertFalse(NotificationCategories.EMAIL_LOCKED_NOTE.contains("SOS", ignoreCase = true))
+        assertEquals("Circle notifications: always on", NotificationCategories.lockedStatement(resources))
+        assertTrue(words(NotificationCategories.EMAIL_LOCKED_NOTE).contains("always emailed"))
+        assertFalse(words(NotificationCategories.EMAIL_LOCKED_NOTE).contains("SOS", ignoreCase = true))
     }
 
     @Test
@@ -348,12 +363,12 @@ class NotificationCategoriesTest {
     fun `no row says SOS`() {
         NotificationCategories.ALL.forEach { category ->
             assertFalse(
-                "user-visible copy must not say SOS: ${category.pushRowLabel}",
-                category.pushRowLabel.contains("SOS", ignoreCase = true),
+                "user-visible copy must not say SOS: ${category.pushRowLabel(resources)}",
+                category.pushRowLabel(resources).contains("SOS", ignoreCase = true),
             )
         }
-        assertFalse(NotificationCategories.LOCKED_NOTE.contains("SOS", ignoreCase = true))
-        assertFalse(NotificationCategories.LOCKED_TOAST.contains("SOS", ignoreCase = true))
+        assertFalse(words(NotificationCategories.LOCKED_NOTE).contains("SOS", ignoreCase = true))
+        assertFalse(words(NotificationCategories.LOCKED_TOAST).contains("SOS", ignoreCase = true))
     }
 
     /**
@@ -370,11 +385,11 @@ class NotificationCategoriesTest {
     @Test
     fun `no copy claims a safety service`() {
         val copy = buildList {
-            add(NotificationCategories.LOCKED_NOTE)
-            add(NotificationCategories.EMAIL_LOCKED_NOTE)
-            add(NotificationCategories.LOCKED_TOAST)
-            add(NotificationCategories.lockedStatement)
-            NotificationCategories.ALL.forEach { add(it.pushRowLabel); add(it.label) }
+            add(words(NotificationCategories.LOCKED_NOTE))
+            add(words(NotificationCategories.EMAIL_LOCKED_NOTE))
+            add(words(NotificationCategories.LOCKED_TOAST))
+            add(NotificationCategories.lockedStatement(resources))
+            NotificationCategories.ALL.forEach { add(it.pushRowLabel(resources)); add(words(it.label)) }
         }
         copy.forEach { line ->
             NotificationCategories.BANNED_COPY.forEach { banned ->
@@ -394,7 +409,7 @@ class NotificationCategoriesTest {
      */
     @Test
     fun `the locked statement is the locked row's label`() {
-        assertEquals("Circle notifications: always on", NotificationCategories.lockedStatement)
+        assertEquals("Circle notifications: always on", NotificationCategories.lockedStatement(resources))
     }
 
     /**
@@ -408,7 +423,7 @@ class NotificationCategoriesTest {
         assertEquals(NotificationCategories.ALL.size - 1, NotificationCategories.deniable.size)
         NotificationCategories.deniable.forEach { category ->
             assertFalse(category.isLocked)
-            assertTrue("a listed row must have a push key: ${category.label}", category.pushKey != null)
+            assertTrue("a listed row must have a push key: ${words(category.label)}", category.pushKey != null)
         }
     }
 }

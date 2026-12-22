@@ -93,7 +93,7 @@ class AlertEventsViewModel @Inject constructor(
                         dayBucket = e.triggeredDayBucket,
                         isAcknowledged = resolved,
                         circleName = nameById[e.circleId],
-                        statusOverride = if (resolved) "Resolved" else null,
+                        resolved = resolved,
                         timestampMillis = e.triggeredAt,
                         memberName = e.targetDisplayName,
                         timeoutHours = e.timeoutHours,
@@ -103,16 +103,15 @@ class AlertEventsViewModel @Inject constructor(
                 } else AlertEventItem(
                     id = e.id,
                     type = "inactivity",
-                    message = if (resolved) {
-                        "${e.targetDisplayName}: was silent ${e.timeoutHours}h, now active"
-                    } else {
-                        "${e.targetDisplayName}: no location for ${e.timeoutHours}h"
-                    },
+                    // Its words, whom and for how long, and whether they came back, are the adapter's.
+                    message = "",
                     dayBucket = e.triggeredDayBucket,
                     isAcknowledged = resolved,
                     circleName = nameById[e.circleId],
-                    statusOverride = if (resolved) "Resolved" else null,
-                    timestampMillis = e.triggeredAt
+                    resolved = resolved,
+                    timestampMillis = e.triggeredAt,
+                    memberName = e.targetDisplayName,
+                    timeoutHours = e.timeoutHours,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

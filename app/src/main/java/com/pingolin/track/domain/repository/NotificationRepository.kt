@@ -19,11 +19,13 @@
 package com.pingolin.track.domain.repository
 
 import android.util.Log
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.NotificationDao
 import com.pingolin.track.data.local.dao.PlaceDao
 import com.pingolin.track.data.local.entity.NotificationEntity
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.util.AccountIds
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +43,7 @@ class NotificationRepository @Inject constructor(
     // the "Notification detail" setting allows.
     private val notificationNames: NotificationNames,
     private val sessionManager: com.pingolin.track.util.SessionManager,
+    private val words: Words,
 ) {
     companion object {
         /** Notifications recorded on-device for client-only alerts use this id prefix.
@@ -105,6 +108,7 @@ class NotificationRepository @Inject constructor(
                         )
                         // Who and where, from the ids the row carries (NotificationNames).
                         else -> NamedNotificationCopy.rowCopy(
+                            words,
                             dto.notificationType,
                             dto.title,
                             dto.body,
@@ -135,7 +139,7 @@ class NotificationRepository @Inject constructor(
                 reconcileDeletions(notifications, limit, offset)
                 Result.success(notifications)
             } else {
-                Result.failure(Exception("Failed to fetch notifications"))
+                Result.failure(IllegalStateException("Failed to fetch notifications"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -248,7 +252,7 @@ class NotificationRepository @Inject constructor(
             null
         }
         return if (!name.isNullOrBlank()) {
-            "A place alert on $name was removed because the place was deleted"
+            words.get(R.string.notif_place_alert_removed, name)
         } else {
             genericBody
         }
@@ -279,17 +283,18 @@ class NotificationRepository @Inject constructor(
 
             when {
                 type == "destination_shared" && actor != null && label != null ->
-                    title to "$actor created a destination for $label"
+                    title to words.get(R.string.notif_destination_created_for, actor, label)
                 type == "destination_shared" && actor != null ->
-                    title to "$actor shared a new destination"
+                    title to words.get(R.string.notif_destination_shared_new, actor)
                 type == "destination_shared" && label != null ->
-                    title to "New destination: $label"
+                    title to words.get(R.string.notif_destination_new, label)
                 type == "destination_arrival" && isSelf && label != null ->
-                    title to "You arrived at $label"
+                    title to words.get(R.string.notif_self_arrived_at, label)
                 type == "destination_arrival" && !isSelf && actor != null ->
-                    title to (if (label != null) "$actor arrived at $label" else "$actor arrived at their destination")
+                    title to (if (label != null) words.get(R.string.notif_destination_arrived, actor, label)
+                        else words.get(R.string.notif_destination_arrived_theirs, actor))
                 type == "destination_arrival" && !isSelf && label != null ->
-                    title to "Arrived at $label"
+                    title to words.get(R.string.notif_destination_arrived_no_name, label)
                 else -> title to body
             }
         } catch (e: Exception) {
@@ -312,7 +317,7 @@ class NotificationRepository @Inject constructor(
                 notificationDao.markRead(notificationId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to mark notification as read"))
+                Result.failure(IllegalStateException("Failed to mark notification as read"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -340,7 +345,7 @@ class NotificationRepository @Inject constructor(
                 Result.success(Unit)
             } else {
                 existing?.let { notificationDao.insert(it) }
-                Result.failure(Exception("Failed to delete notification: ${response.code()}"))
+                Result.failure(IllegalStateException("Failed to delete notification: ${response.code()}"))
             }
         } catch (e: Exception) {
             existing?.let { notificationDao.insert(it) }
@@ -359,7 +364,7 @@ class NotificationRepository @Inject constructor(
                 Result.success(Unit)
             } else {
                 Log.w(TAG, "markAllRead: server returned ${response.code()}")
-                Result.failure(Exception("Failed to mark all notifications as read"))
+                Result.failure(IllegalStateException("Failed to mark all notifications as read"))
             }
         } catch (e: Exception) {
             // Log it: a swallowed exception here would hide a response-parsing
@@ -381,7 +386,7 @@ class NotificationRepository @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 Result.success(response.body()!!.data!!.count)
             } else {
-                Result.failure(Exception("Failed to fetch unread count"))
+                Result.failure(IllegalStateException("Failed to fetch unread count"))
             }
         } catch (e: Exception) {
             Result.failure(e)

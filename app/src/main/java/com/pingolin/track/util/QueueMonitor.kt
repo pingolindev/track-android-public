@@ -275,6 +275,8 @@ class QueueMonitor @Inject constructor(
      * Show notification that queue is full and locations may be dropped.
      */
     private fun showQueueFullNotification() {
+        // Held for a minor's phone in Vermont, as every notice of the app's own is.
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, com.pingolin.track.domain.vermont.MinorPushKinds.OTHER)) return
         val contentIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }

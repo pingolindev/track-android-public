@@ -62,14 +62,22 @@ sealed interface SignState {
 
     /** [count] people get this account's location now. [zoneName] is set while it goes as a privacy zone's center ("" for an unnamed zone). */
     data class Sharing(val count: Int, val zoneName: String?) : SignState
+
+    /**
+     * As [Sharing], but only while Track runs: precise location without "Allow all the time", so once Android
+     * stops Track nothing starts it again until it is opened.
+     */
+    data class Limited(val count: Int, val zoneName: String?) : SignState
 }
 
 object WhoCanSeeYou {
 
     /**
      * The circles that have someone else who can see this account, in [circles]' order. A member counts when it
-     * isn't [selfUserId] in any spelling and the server lets it see realtime locations (`canSeeRealtime`). With no
-     * privacy row for a circle, the server's defaults hold: exact, sharing, history off (migration 201), alerts allowed.
+     * isn't [selfUserId] in any spelling, the server lets it see realtime locations (`canSeeRealtime`), and this
+     * account, a minor, hasn't kept its location from them (`your_location_hidden`). With
+     * no privacy row for a circle, the server's defaults hold: exact, sharing, history off,
+     * alerts allowed.
      */
     fun circles(
         selfUserId: String?,
@@ -84,7 +92,7 @@ object WhoCanSeeYou {
         return circles.mapNotNull { circle ->
             val viewers = membersOf[circle.id].orEmpty().mapNotNull { member ->
                 val id = AccountIds.canonical(member.userId)
-                if (id == null || id == self || !member.canSeeRealtime) null else id to member
+                if (id == null || id == self || !member.canSeeRealtime || member.yourLocationHidden) null else id to member
             }.distinctBy { it.first }
             if (viewers.isEmpty()) return@mapNotNull null
             val setting = settingFor[circle.id]
@@ -103,15 +111,14 @@ object WhoCanSeeYou {
 
     /**
      * The sign's state: nobody else ([SignState.OnlyYou]) first, then a phone that can't send, then a pause in
-     * every circle, else how many distinct people get this account's location, and the zone it goes as.
+     * every circle, else how many distinct people get this account's location, and the zone it goes as:
+     * [SignState.Limited] when Track can't start again by itself ([canRestart] false: no "Allow all the time").
      */
-    fun state(circles: List<SignCircle>, canSend: Boolean, liveZone: PrivacyZone?): SignState = when {
-        circles.isEmpty() -> SignState.OnlyYou
-        !canSend -> SignState.NotSending
-        circles.all { it.paused } -> SignState.Paused
-        else -> SignState.Sharing(
-            count = circles.filterNot { it.paused }.flatMap { it.viewerIds }.toSet().size,
-            zoneName = liveZone?.name,
-        )
+    fun state(circles: List<SignCircle>, canSend: Boolean, canRestart: Boolean, liveZone: PrivacyZone?): SignState {
+        if (circles.isEmpty()) return SignState.OnlyYou
+        if (!canSend) return SignState.NotSending
+        if (circles.all { it.paused }) return SignState.Paused
+        val count = circles.filterNot { it.paused }.flatMap { it.viewerIds }.toSet().size
+        return if (canRestart) SignState.Sharing(count, liveZone?.name) else SignState.Limited(count, liveZone?.name)
     }
 }

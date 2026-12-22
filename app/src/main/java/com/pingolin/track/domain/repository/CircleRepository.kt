@@ -19,6 +19,7 @@
 package com.pingolin.track.domain.repository
 
 import android.util.Log
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.CircleSortOrderDao
 import com.pingolin.track.data.local.dao.CircleMemberDao
@@ -83,6 +84,7 @@ import uniffi.pingolin_mobile.CryptoManager
 import uniffi.pingolin_mobile.EncryptedData
 import uniffi.pingolin_mobile.MobileException
 import uniffi.pingolin_mobile.PinState
+import uniffi.pingolin_mobile.PqOnlyKept
 import retrofit2.Response
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -164,6 +166,7 @@ data class KeyAccessRequest(
     val circleId: String,
     val circleName: String,
     val userId: String,
+    /** Their name; blank when this phone doesn't know it, and their lines then say so in sentences of their own. */
     val displayName: String,
     /** Owner/admin only (member-public-keys). */
     val email: String?,
@@ -217,10 +220,7 @@ data class CircleMemberStates(
  * changed recipient key. Caught at the invite boundary and surfaced as a
  * [Result.failure] the UI shows, never silently degraded to lazy delivery.
  */
-private class RecipientKeyChangedException : Exception(
-    "This account changed since it was last in this circle, for example after a password reset, " +
-        "so Pingolin didn't send the invitation."
-)
+private class RecipientKeyChangedException(message: String) : Exception(message)
 
 /**
  * The invited account changed since this device last saw it (a password reset, or a
@@ -241,14 +241,16 @@ class InviteeChangedException(
 ) : Exception(
     "This account changed since it was last in this circle, for example after a password reset, " +
         "so Pingolin didn't send the invitation."
-)
+),
+    // The Circles screen asks its own question about it.
+    com.pingolin.track.util.ForLogsOnly
 
 /**
  * "It's them" was answered about one account ([InviteeChangedException]), and the address now
  * names another one, or none: nothing was pinned, signed or sent (the answer goes on with
  * exactly the details shown).
  */
-class InviteeNotAsConfirmedException(email: String) : Exception("Their details keep changing, so $email wasn't invited.")
+class InviteeNotAsConfirmedException(message: String) : Exception(message)
 
 /**
  * Pagination state for circles list.
@@ -286,7 +288,35 @@ class CircleRepository @Inject constructor(
     private val approximateIntervals: com.pingolin.track.util.ApproximateIntervals,
     /** Profile pictures: whose the member lists name, and the circles this account's own is shared with. */
     private val avatars: dagger.Lazy<AvatarRepository>,
+    /** What a person reads from here, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) {
+    /** What the in-app question calls a member whose name this device does not know. */
+    private val unnamedMember: String get() = words.get(R.string.circle_repo_unnamed_member)
+
+    /** "Let them in" found other keys than the question showed: it is asked again. */
+    private val letInDetailsChanged: String get() = words.get(R.string.circle_repo_let_in_details_changed)
+
+    /** A promotion that wasn't made: nothing changed. */
+    private val promotionNotDone: String get() = words.get(R.string.circle_repo_promotion_not_done)
+
+    /** An invitation that wasn't sent, for no reason this app can name. */
+    private val inviteNotSent: String get() = words.get(R.string.circle_repo_invite_not_sent)
+
+    /** Past the inviter's allowance of invitation e-mails: the windows slide, so no day is named. */
+    private val inviteLimit: String get() = words.get(R.string.circle_repo_invite_limit)
+
+    private val circleNotCreated: String get() = words.get(R.string.circle_repo_circle_not_created)
+
+    /** A hand-over that didn't go through, or not yet. */
+    private val handOverNotDone: String get() = words.get(R.string.circle_repo_hand_over_not_done)
+
+    /** A removal that didn't go through. */
+    private val memberNotRemoved: String get() = words.get(R.string.circle_repo_member_not_removed)
+
+    /** The circle list couldn't be read. */
+    private val circlesNotLoaded: String get() = words.get(R.string.circle_repo_circles_not_loaded)
+
     /** Why a refresh imports keys. Null from [keyImportReason] means it does not. */
     internal enum class KeyImportReason(val rateLimited: Boolean) {
         FORCED(false),
@@ -369,25 +399,9 @@ class CircleRepository @Inject constructor(
         /** The server tells a member at most once a day per circle; no need to ask it more. */
         internal const val UPDATE_REQUEST_INTERVAL_MS = 24 * 60 * 60_000L
 
-        /** What the in-app question calls a member whose name this device does not know. */
-        private const val UNNAMED_MEMBER = "Member"
-
-        /** "Let them in" found other keys than the question showed: it is asked again. */
-        internal const val LET_IN_DETAILS_CHANGED = "Their details changed, so you're asked again."
-
         /** GET /circles/{id}/invites returns at most this many. */
         private const val INVITE_LIST_CAP = 1000
 
-        /** A promotion that wasn't made: nothing changed. */
-        internal const val PROMOTION_NOT_DONE = "Nothing was changed. Please try again."
-
-        /** An invitation that wasn't sent, for no reason this app can name. */
-        internal const val INVITE_NOT_SENT = "Couldn't send the invitation just now."
-        /** Past the inviter's allowance of invitation e-mails: the windows slide, so no day is named. */
-        internal const val INVITE_LIMIT = "Too many invitations in the last 24 hours. Try again later."
-        internal const val CIRCLE_NOT_CREATED = "Couldn't create the circle just now."
-        /** A hand-over that didn't go through, or not yet. */
-        internal const val HAND_OVER_NOT_DONE = "Couldn't hand the circle over just now."
         /** An invitation's lapse is read with this much allowance for clocks (MemberConfirmation's). */
         private const val INVITATION_GRACE_SECS = 300L
         /** At most this many admissions the backfill signs for one member. */
@@ -732,11 +746,11 @@ class CircleRepository @Inject constructor(
     internal var memberPins: MemberPins = SdkMembership(cryptoManager)
 
     /**
-     * Post-quantum writers: whether this build seals circle keys to members' X-Wing keys
-     * beside the classical wraps. Dev builds only, until writers are turned on for the store
-     * builds.
+     * Post-quantum writers: whether this build seals circle keys to members'
+     * X-Wing keys beside the classical wraps. On in every build; tests
+     * swap in a stand-in.
      */
-    internal var pqSealWritersEnabled: () -> Boolean = { com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV" }
+    internal var pqSealWritersEnabled: () -> Boolean = { true }
 
     /**
      * Seals alone: whether this build writes a copy as the seal alone, with no classical wrap, to
@@ -745,47 +759,122 @@ class CircleRepository @Inject constructor(
      */
     internal var pqSealAloneWritersEnabled: () -> Boolean = { pqSealWritersEnabled() }
 
-    /** A member's listed X-Wing key and its statement's signature, and whether they read a seal alone. */
-    internal data class ListedKem(val kem: String, val signature: String, val readsAlone: Boolean = false)
+    /**
+     * A member's listed X-Wing key and its statement's signature, whether they read a seal alone,
+     * and whether the list says they have made their post-quantum-only statement ([pqOnly]:
+     * unverified, and enough to be stricter). [noClassical]: the list says a classical copy for
+     * them would be refused from this account (the switch holds both ends);
+     * read as [pqOnly] is. A member listed with that word and no X-Wing key
+     * is kept with empty [kem] and [signature]: no seal can be made, so they get no copy.
+     */
+    internal data class ListedKem(
+        val kem: String,
+        val signature: String,
+        val readsAlone: Boolean = false,
+        val pqOnly: Boolean = false,
+        val noClassical: Boolean = false,
+    ) {
+        /** The list's word that this member's copy is the seal alone or none. */
+        val heldByTheList: Boolean get() = pqOnly || noClassical
+    }
 
     /** Whether [userId]'s copy goes as the seal alone: they read one, and this build writes them. */
     private fun readsAlone(kems: Map<String, ListedKem>?, userId: String): Boolean =
         pqSealAloneWritersEnabled() && kems?.get(userId.lowercase())?.readsAlone == true
 
-    private fun com.pingolin.track.data.remote.dto.DeliverAccessRequest.sealAloneIf(alone: Boolean) =
-        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
-            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
-        } else {
-            this
-        }
+    /**
+     * What this device has kept of post-quantum-only statements,
+     * as the writers' rule asks it. Tests swap in a stand-in.
+     */
+    internal interface KeptStatements {
+        /** The member, as pinned in the circle now, is held to seals: a statement is kept, or the device cannot say. */
+        fun memberHeld(circleId: String, userId: String): Boolean
 
-    private fun MemberKeyUpdate.sealAloneIf(alone: Boolean) =
-        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
-            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
-        } else {
-            this
-        }
+        /** This account is held to pairs: its own statement is kept, or the device cannot say. */
+        fun ownHeld(userId: String): Boolean
+    }
 
-    private fun com.pingolin.track.data.remote.dto.EjectMemberWrap.sealAloneIf(alone: Boolean) =
-        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
-            copy(encryptedCircleKey = null, circleKeyNonce = null, ephemeralPublicKey = null, wrapSignature = null)
-        } else {
-            this
-        }
+    /** The SDK's word. "Cannot say" (unreadable, or a read that fails) holds: it never writes a classical copy. */
+    private class SdkKeptStatements(private val crypto: CryptoManager) : KeptStatements {
+        override fun memberHeld(circleId: String, userId: String): Boolean =
+            runCatching { crypto.memberPqOnly(circleId, userId) != PqOnlyKept.NONE }.getOrDefault(true)
 
-    private fun InviteRequest.sealAloneIf(alone: Boolean) =
-        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
-            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
-        } else {
-            this
-        }
+        override fun ownHeld(userId: String): Boolean =
+            userId.isNotBlank() && runCatching { crypto.ownPqOnly(userId) != PqOnlyKept.NONE }.getOrDefault(true)
+    }
 
-    private fun com.pingolin.track.data.remote.dto.RenewInvitationRequest.sealAloneIf(alone: Boolean) =
-        if (alone && !pqWrap.isNullOrEmpty() && !pqWrapSignature.isNullOrEmpty()) {
-            copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
-        } else {
-            this
-        }
+    internal var keptStatements: KeptStatements = SdkKeptStatements(cryptoManager)
+
+    /**
+     * How [userId]'s copy goes ([CopyRule]): decided when the copy is made, after the lookups.
+     * Held to seals: by what is kept for the member pinned now, by the list just served, or, for
+     * this account's own copy, by its own kept statement. [served]: the lookup's word for an invitee.
+     */
+    private fun copyForm(
+        kems: Map<String, ListedKem>?,
+        circleId: String,
+        selfUserId: String,
+        userId: String,
+        seal: uniffi.pingolin_mobile.CircleKeySeal?,
+        alone: Boolean = readsAlone(kems, userId),
+        served: Boolean = false,
+    ): CopyRule.Form {
+        val senderHeld = keptStatements.ownHeld(selfUserId)
+        val own = selfUserId.isNotBlank() && userId.equals(selfUserId, ignoreCase = true)
+        val recipientHeld = (own && senderHeld) || served || kems?.get(userId.lowercase())?.heldByTheList == true ||
+            keptStatements.memberHeld(circleId, userId)
+        return CopyRule.form(
+            sealWhole = seal != null && seal.pqWrapHex.isNotEmpty() && seal.pqWrapSignatureHex.isNotEmpty(),
+            sealHalf = !seal?.pqWrapSignatureMldsaHex.isNullOrEmpty(),
+            alone = alone,
+            recipientHeld = recipientHeld,
+            senderHeld = senderHeld,
+        )
+    }
+
+    // One copy as [CopyRule] gives it: null is no copy at all (the member is then pending, or not
+    // delivered to). An invitation and its renewal go out either way, without a copy.
+
+    private fun com.pingolin.track.data.remote.dto.DeliverAccessRequest.ruled(form: CopyRule.Form) = when (form) {
+        CopyRule.Form.NONE -> null
+        CopyRule.Form.SEAL_ALONE -> copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        CopyRule.Form.CLASSICAL -> copy(pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null)
+        CopyRule.Form.BOTH -> this
+    }
+
+    private fun MemberKeyUpdate.ruled(form: CopyRule.Form) = when (form) {
+        CopyRule.Form.NONE -> null
+        CopyRule.Form.SEAL_ALONE -> copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        CopyRule.Form.CLASSICAL -> copy(pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null)
+        CopyRule.Form.BOTH -> this
+    }
+
+    private fun com.pingolin.track.data.remote.dto.EjectMemberWrap.ruled(form: CopyRule.Form) = when (form) {
+        CopyRule.Form.NONE -> null
+        CopyRule.Form.SEAL_ALONE -> copy(encryptedCircleKey = null, circleKeyNonce = null, ephemeralPublicKey = null, wrapSignature = null)
+        CopyRule.Form.CLASSICAL -> copy(pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null)
+        CopyRule.Form.BOTH -> this
+    }
+
+    private fun InviteRequest.ruled(form: CopyRule.Form) = when (form) {
+        CopyRule.Form.NONE -> copy(
+            encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null,
+            pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null,
+        )
+        CopyRule.Form.SEAL_ALONE -> copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        CopyRule.Form.CLASSICAL -> copy(pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null)
+        CopyRule.Form.BOTH -> this
+    }
+
+    private fun com.pingolin.track.data.remote.dto.RenewInvitationRequest.ruled(form: CopyRule.Form) = when (form) {
+        CopyRule.Form.NONE -> copy(
+            encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null,
+            pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null,
+        )
+        CopyRule.Form.SEAL_ALONE -> copy(encryptedCircleKey = null, ephemeralPublicKey = null, wrapSignature = null)
+        CopyRule.Form.CLASSICAL -> copy(pqWrap = null, pqWrapSignature = null, pqWrapSignatureMldsa = null)
+        CopyRule.Form.BOTH -> this
+    }
 
     /**
      * The members' listed X-Wing keys (key, statement signature) by lower-case id when this build
@@ -806,10 +895,18 @@ class CircleRepository @Inject constructor(
         return listed.mapNotNull { m ->
             val kem = m.kemPublicKey
             val signature = m.kemKeySignature
+            val noClassical = m.noClassicalCopy == true
             if (kem.isNullOrBlank() || signature.isNullOrBlank()) {
-                null
+                // No X-Wing key to seal to. Kept all the same when the list says no classical
+                // copy is taken for them from this account: they get no copy, never a wrap.
+                if (noClassical) m.userId.lowercase() to ListedKem("", "", noClassical = true) else null
             } else {
-                m.userId.lowercase() to ListedKem(kem, signature, readsAlone = ((m.pqReads ?: 0) and READS_SEAL_ALONE) != 0)
+                m.userId.lowercase() to ListedKem(
+                    kem, signature,
+                    readsAlone = ((m.pqReads ?: 0) and READS_SEAL_ALONE) != 0,
+                    pqOnly = m.pqOnly == true,
+                    noClassical = noClassical,
+                )
             }
         }.toMap()
     }
@@ -837,7 +934,7 @@ class CircleRepository @Inject constructor(
                 circleId, version, selfUserId, userId, domain,
                 sharingHex ?: memberPins.pinnedSharingKey(circleId, userId),
                 signingHex ?: memberPins.pinnedSigningKey(circleId, userId),
-                listed?.kem, listed?.signature,
+                listed?.kem?.takeIf { it.isNotEmpty() }, listed?.signature?.takeIf { it.isNotEmpty() },
             )
         }.getOrNull()
     }
@@ -1025,6 +1122,12 @@ class CircleRepository @Inject constructor(
     /** Each circle's sealed name and the version it is sealed under, as the circle list last showed. */
     private val sealedNames = ConcurrentHashMap<String, Pair<EncryptedPayload, Int?>>()
 
+    /**
+     * The circles whose name Pingolin hid after a report, as the circle list last said (`name_withheld`).
+     * Their name shows as the neutral word ([shownName]) and is never sealed again ([sealableName]).
+     */
+    private val withheldNames: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** Seconds since the epoch, for invitation expiry; tests move it. */
     internal var nowSecs: () -> Long = { System.currentTimeMillis() / 1000 }
 
@@ -1062,6 +1165,26 @@ class CircleRepository @Inject constructor(
     /** [circleId]'s member list as last refreshed. */
     suspend fun storedMembers(circleId: String): List<CircleMemberEntity> =
         circleMemberDao.getByCircle(circleId)
+
+    /**
+     * This account, a minor, decides whether [userId] sees its location in [circleId].
+     * The answer is kept on the member's row at once, so the member list and the sign follow it. The result is
+     * whether they see it now; a refusal is said in this app's words.
+     */
+    suspend fun setLocationChoice(circleId: String, userId: String, shared: Boolean): Result<Boolean> = try {
+        val response = tracksApi.setLocationChoice(circleId, userId, com.pingolin.track.data.remote.dto.LocationChoiceRequest(shared))
+        if (response.isSuccessful && response.body()?.success == true) {
+            val nowShared = response.body()?.data?.shared ?: shared
+            runCatching { circleMemberDao.setYourLocationHidden(circleId, userId, !nowShared) }
+            Result.success(nowShared)
+        } else {
+            Result.failure(ApiErrors.refused(response, words.get(R.string.circle_repo_choice_not_saved)))
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 
     /**
      * This user's own membership row in every circle whose roster is cached
@@ -1176,10 +1299,10 @@ class CircleRepository @Inject constructor(
     }
 
     /** A circle's first copy arrived before this device could judge its member list: taken later. */
-    private class FirstCopyNotYet(circleId: String) : Exception("first copy of $circleId waits for its member list")
+    private class FirstCopyNotYet(circleId: String) : Exception("first copy of $circleId waits for its member list"), com.pingolin.track.util.ForLogsOnly
 
     /** [circleId] names the personal key's slot ([personalSlot]): refused wherever a circle is meant. */
-    private class NotACircle(circleId: String) : Exception("$circleId is the personal key's slot, not a circle")
+    private class NotACircle(circleId: String) : Exception("$circleId is the personal key's slot, not a circle"), com.pingolin.track.util.ForLogsOnly
 
     /**
      * Whether [circleId] names the personal key's slot (AccountIds.isPersonalSlot): the nil UUID in
@@ -1246,6 +1369,18 @@ class CircleRepository @Inject constructor(
             ?.takeIf { (_, sealedAt) -> sealedAt == keyVersion }
             ?.first?.let { EncryptedData(nonce = it.nonce, ciphertext = it.ciphertext) }
         when {
+            // Post-quantum only, on the reading side: from a
+            // member whose statement is kept here the first copy is read from the seal, which
+            // the SDK takes only signed by both halves. Their classical wrap beside it is not
+            // what this device takes; with no seal the SDK refuses the wrap below and the
+            // members are asked for a fresh copy.
+            confirmedKey != null && confirmedSender != null && !pqWrap.isNullOrBlank() && !pqWrapSignature.isNullOrBlank() &&
+                keptStatements.memberHeld(circleId, confirmedSender) -> {
+                firstKeys.storeFirstCircleKeyFromSeal(
+                    circleId, keyVersion, senderUserId, recipientUserId, pqWrap, pqWrapSignature, confirmedKey, sealedName,
+                    pqWrapSignatureMldsa?.takeIf { it.isNotEmpty() },
+                )
+            }
             confirmedKey != null && !wrapSignature.isNullOrBlank() -> {
                 firstKeys.storeFirstCircleKey(
                     circleId, encryptedKey, ephemeralPublicKey, keyVersion, senderUserId, recipientUserId,
@@ -1521,7 +1656,7 @@ class CircleRepository @Inject constructor(
                 }
                 Result.success(importedCount)
             } else {
-                Result.failure(Exception("Failed to fetch circle keys"))
+                Result.failure(IllegalStateException("Failed to fetch circle keys"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -1658,17 +1793,17 @@ class CircleRepository @Inject constructor(
             if (!response.isSuccessful) {
                 val errorBody = response.errorBody()?.string()
                 Log.e(TAG, "refreshCircles: HTTP error ${response.code()}: $errorBody")
-                return Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, "Couldn't load your circles just now.")))
+                return Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, circlesNotLoaded)))
             }
 
             if (response.body()?.success != true) {
                 Log.e(TAG, "refreshCircles: API returned success=false, error=${response.body()?.error}")
-                return Result.failure(Exception("Couldn't load your circles just now."))
+                return Result.failure(Exception(circlesNotLoaded))
             }
 
             if (response.body()?.data == null) {
                 Log.e(TAG, "refreshCircles: API returned null data")
-                return Result.failure(Exception("No circles data returned"))
+                return Result.failure(IllegalStateException("No circles data returned"))
             }
 
             val first = response.body()!!.data!!
@@ -1770,6 +1905,16 @@ class CircleRepository @Inject constructor(
             // rest are fetched, in the background (see mirrorPrivacy). Local-only.
             mirrorPrivacy(dtos)
 
+            // A sound picked for a circle or a person this account no longer sees goes
+            // with it: only after a whole list, which alone says a circle is gone.
+            val whole = lastWholeCircleIds
+            val sounds = com.pingolin.track.domain.sounds.NotificationSounds.store(context)
+            if (whole != null && sounds != null) {
+                com.pingolin.track.domain.sounds.SoundSettingsPrune.afterWholeList(sounds, whole) { id ->
+                    circleMemberDao.getByCircle(id).map { it.userId }
+                }
+            }
+
             scheduleAvatarShares()
 
             Result.success(circles)
@@ -1793,7 +1938,10 @@ class CircleRepository @Inject constructor(
         known: Map<String, CircleEntity>,
         force: Boolean,
     ) {
-        for (dto in dtos) sealedNames[dto.id] = dto.encryptedName to dto.nameKeyVersion
+        for (dto in dtos) {
+            sealedNames[dto.id] = dto.encryptedName to dto.nameKeyVersion
+            if (dto.nameWithheld) withheldNames.add(dto.id) else withheldNames.remove(dto.id)
+        }
         val now = System.currentTimeMillis()
         val reason = keyImportReason(
             force = force,
@@ -1851,7 +1999,7 @@ class CircleRepository @Inject constructor(
             if (!response.isSuccessful) {
                 val errorBody = response.errorBody()?.string()
                 Log.e(TAG, "loadInitialCircles: HTTP error ${response.code()}: $errorBody")
-                val line = ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, "Couldn't load your circles just now.")
+                val line = ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, circlesNotLoaded)
                 _paginationState.value = _paginationState.value.copy(
                     isLoading = false,
                     error = line
@@ -1863,9 +2011,9 @@ class CircleRepository @Inject constructor(
                 Log.e(TAG, "loadInitialCircles: API error: ${response.body()?.error}")
                 _paginationState.value = _paginationState.value.copy(
                     isLoading = false,
-                    error = "Couldn't load your circles just now."
+                    error = circlesNotLoaded
                 )
-                return Result.failure(Exception("Couldn't load your circles just now."))
+                return Result.failure(Exception(circlesNotLoaded))
             }
 
             val paginatedData = response.body()!!.data!!
@@ -1948,7 +2096,7 @@ class CircleRepository @Inject constructor(
             if (!response.isSuccessful) {
                 val errorBody = response.errorBody()?.string()
                 Log.e(TAG, "loadMoreCircles: HTTP error ${response.code()}: $errorBody")
-                val line = ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, "Couldn't load your circles just now.")
+                val line = ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, circlesNotLoaded)
                 _paginationState.value = _paginationState.value.copy(
                     isLoading = false,
                     error = line
@@ -1960,9 +2108,9 @@ class CircleRepository @Inject constructor(
                 Log.e(TAG, "loadMoreCircles: API error: ${response.body()?.error}")
                 _paginationState.value = _paginationState.value.copy(
                     isLoading = false,
-                    error = "Couldn't load your circles just now."
+                    error = circlesNotLoaded
                 )
-                return Result.failure(Exception("Couldn't load your circles just now."))
+                return Result.failure(Exception(circlesNotLoaded))
             }
 
             val paginatedData = response.body()!!.data!!
@@ -2277,10 +2425,12 @@ class CircleRepository @Inject constructor(
      */
     private fun mapCircleResponse(dto: CircleResponse, existing: CircleEntity? = null): CircleEntity {
         noteRotationCause(dto.id, dto.keyRotationCause?.takeIf { dto.keyRotationNeeded == true })
+        // Always opened, for what opening does (the key the circle carries, the readable mark); shown as
+        // [shownName] says.
         val decryptedName = decryptCircleName(dto)
         return CircleEntity(
             id = dto.id,
-            name = decryptedName,
+            name = shownName(dto, decryptedName),
             encryptedKey = dto.encryptedKey?.let { "${it.nonce}:${it.ciphertext}" },
             createdAt = dto.dayBucket.toLong() * 86400 * 1000L,
             updatedAt = existing?.updatedAt ?: System.currentTimeMillis(),
@@ -2297,6 +2447,19 @@ class CircleRepository @Inject constructor(
     suspend fun getCirclesNeedingKeyRotation(): List<CircleEntity> {
         return circleDao.getAll().filter { it.keyRotationNeeded }
     }
+
+    /**
+     * The name a circle shows: the neutral word in its language's quotes when Pingolin hid it after a report
+     * (`name_withheld`), so a sentence that slots it in still reads it as a name,
+     * unless this device can't open the circle at all, where the locked placeholder says more; else [opened]. A
+     * language's text that quotes the slot itself takes the bare word ([com.pingolin.track.ui.circles.circleNameIn]).
+     */
+    internal fun shownName(dto: CircleResponse, opened: String): String =
+        if (dto.nameWithheld && opened != LockedCircle.PLACEHOLDER_NAME) {
+            context.getString(com.pingolin.track.R.string.circle_name_withheld_quoted)
+        } else {
+            opened
+        }
 
     private fun decryptCircleName(dto: CircleResponse): String {
         // When this device already holds the circle's key at the wrap's version, the
@@ -2510,10 +2673,10 @@ class CircleRepository @Inject constructor(
             Log.d(TAG, "createCircle: Starting creation of '$name'")
             // A new circle comes with its genesis record, which binds its id, so the server
             // reserves the id first. The key is made under it: nothing to finalize.
-            val selfUserId = sessionManager.getUserId() ?: return Result.failure(Exception(CIRCLE_NOT_CREATED))
+            val selfUserId = sessionManager.getUserId() ?: return Result.failure(Exception(circleNotCreated))
             val reservation = tracksApi.reserveCircleId()
             val reserved = reservation.body()?.takeIf { reservation.isSuccessful && it.success }?.data?.circleId
-                ?: return Result.failure(ApiErrors.toException(reservation, CIRCLE_NOT_CREATED))
+                ?: return Result.failure(ApiErrors.toException(reservation, circleNotCreated))
             val recorded = cryptoManager.prepareRecordedCircleCreation(selfUserId, reserved)
             val creationData = recorded.creation
             Log.d(TAG, "createCircle: Key and genesis prepared for ${recorded.circleId}")
@@ -2521,6 +2684,18 @@ class CircleRepository @Inject constructor(
             val encryptedName = cryptoManager.encryptDataV2(recorded.circleId, name, "name")
             // Post-quantum: the creator's own copy sealed to its X-Wing key beside the wrap.
             val ownSeal = if (pqSealWritersEnabled()) sealFor(recorded.circleId, 1, selfUserId, selfUserId, MEMBER_WRAP_DOMAIN, emptyMap()) else null
+
+            // Post-quantum only: the copy of an account held to pairs,
+            // for itself, is that seal alone, signed by both halves; without it no circle is made.
+            val ownAlone = when (copyForm(emptyMap(), recorded.circleId, selfUserId, selfUserId, ownSeal, alone = false)) {
+                CopyRule.Form.SEAL_ALONE -> true
+                CopyRule.Form.NONE -> {
+                    Log.w(TAG, "createCircle: only a seal may go for this account and none could be made")
+                    runCatching { cryptoManager.discardCircleCreation(recorded.circleId) }
+                    return Result.failure(IllegalStateException(circleNotCreated))
+                }
+                else -> false
+            }
 
             val response = tracksApi.createCircle(
                 CreateCircleRequest(
@@ -2531,8 +2706,8 @@ class CircleRepository @Inject constructor(
                     encryptedCircleKey = EncryptedPayload(
                         nonce = creationData.encryptedCircleKey.nonce,
                         ciphertext = creationData.encryptedCircleKey.ciphertext
-                    ),
-                    ephemeralPublicKey = creationData.ephemeralPublicKey,
+                    ).takeIf { !ownAlone },
+                    ephemeralPublicKey = creationData.ephemeralPublicKey.takeIf { !ownAlone },
                     locationConsent = com.pingolin.track.data.remote.dto.GrantLocationConsentRequest(
                         clientNoticeVersion = noticeVersion,
                     ),
@@ -2550,7 +2725,7 @@ class CircleRepository @Inject constructor(
                 // Its genesis binds the reserved id: a circle under any other one has no first record.
                 Log.e(TAG, "createCircle: the server made the circle under another id than the one it reserved")
                 runCatching { cryptoManager.discardCircleCreation(recorded.circleId) }
-                return Result.failure(Exception(CIRCLE_NOT_CREATED))
+                return Result.failure(Exception(circleNotCreated))
             }
             if (created != null) {
                 val dto = created
@@ -2565,8 +2740,9 @@ class CircleRepository @Inject constructor(
                 // Sign the creator's wrap now that the circle id it must bind exists:
                 // other devices of this account will only accept it signed once they
                 // hold any key for the circle. Best-effort; the next key import signs
-                // it if this does not land.
-                run {
+                // it if this does not land. A copy that went as the seal alone
+                // has no classical wrap to sign: its seal is signed already.
+                if (!ownAlone) run {
                     runCatching { cryptoManager.signCircleCreationWrap(creationData, dto.id, selfUserId) }
                         .onSuccess { signature ->
                             signedOwnWraps.add("${dto.id}:1")
@@ -2614,7 +2790,7 @@ class CircleRepository @Inject constructor(
                 // Parse the structured error body (like the invite path) rather
                 // than dumping raw JSON, and carry error_code/quota on a 402
                 // (circle count limit) so the UI can show the premium prompt.
-                val ex = ApiErrors.toException(response, CIRCLE_NOT_CREATED)
+                val ex = ApiErrors.toException(response, circleNotCreated)
                 Log.e(TAG, "createCircle: FAILED code=${response.code()} error=${ex.message}")
                 // Refused: the key and the genesis made for it go.
                 runCatching { cryptoManager.discardCircleCreation(recorded.circleId) }
@@ -2658,7 +2834,7 @@ class CircleRepository @Inject constructor(
         sharePast: Boolean,
     ): Result<InviteResponse> {
         Log.d(TAG, "inviteToCircle: circleId=$circleId email=$email")
-        if (personalSlot(circleId, "invitation")) return Result.failure(Exception(INVITE_NOT_SENT))
+        if (personalSlot(circleId, "invitation")) return Result.failure(Exception(inviteNotSent))
         // The person's tap, kept as a change that goes out by itself: with their answer to
         // "Is this really {email}?", if they gave one.
         suspend fun kept(addressCheck: Boolean) = pendingChanges.queue<InviteResponse>(
@@ -2678,7 +2854,7 @@ class CircleRepository @Inject constructor(
             // this device has synced, here, a little, while it catches up, and then,
             // when the person asked, waits as a change that goes out by itself.
             if (!currentKeyGate.holdsCurrentKey(circleId) && !catchUp(circleId)) {
-                if (!keepIfBehind || pendingRun != null) return Result.failure(KeyNotCurrentException())
+                if (!keepIfBehind || pendingRun != null) return Result.failure(currentKeyGate.notCurrent())
                 return kept(addressCheck = false)
             }
             val selfUserId = sessionManager.getUserId().orEmpty()
@@ -2699,7 +2875,7 @@ class CircleRepository @Inject constructor(
                 null
             } catch (e: Exception) {
                 Log.w(TAG, "invite: the address check failed: ${e.javaClass.simpleName}")
-                return Result.failure(if (pendingRun != null) com.pingolin.track.domain.pending.CouldNotCheck() else Exception(INVITE_NOT_SENT))
+                return Result.failure(if (pendingRun != null) com.pingolin.track.domain.pending.CouldNotCheck() else Exception(inviteNotSent))
             }
             // A 2xx with nothing readable in it (no body, not a success, no data) is no answer
             // either: taken for "no account", it would send the circle's name.
@@ -2709,7 +2885,7 @@ class CircleRepository @Inject constructor(
                 return when {
                     pendingRun != null -> Result.failure(com.pingolin.track.domain.pending.CouldNotCheck())
                     keepIfBehind -> kept(addressCheck = true)
-                    else -> Result.failure(Exception("Couldn't check $email just now."))
+                    else -> Result.failure(Exception(words.get(R.string.circle_repo_address_not_checked, email)))
                 }
             }
             // Whether the directory answered: its account for the address, or a real "no account".
@@ -2719,7 +2895,7 @@ class CircleRepository @Inject constructor(
                 // waiting run waits, "It's them" says it couldn't check, and the plain tap goes on
                 // (unsigned).
                 if (pendingRun != null) return Result.failure(com.pingolin.track.domain.pending.CouldNotCheck())
-                if (confirmed != null) return Result.failure(Exception("Couldn't check $email just now."))
+                if (confirmed != null) return Result.failure(Exception(words.get(R.string.circle_repo_address_not_checked, email)))
             }
             val lookup = keyResponse.body()?.data
             // The account the directory names for the address, canonical (AccountIds.strict):
@@ -2731,7 +2907,7 @@ class CircleRepository @Inject constructor(
                 com.pingolin.track.util.AccountIds.strict(named) ?: run {
                     Log.w(TAG, "invite: the address check named an account id that isn't a UUID; nothing sent")
                     return Result.failure(
-                        if (pendingRun != null) com.pingolin.track.domain.pending.CouldNotCheck() else Exception("Couldn't check $email just now.")
+                        if (pendingRun != null) com.pingolin.track.domain.pending.CouldNotCheck() else Exception(words.get(R.string.circle_repo_address_not_checked, email))
                     )
                 }
             }
@@ -2748,7 +2924,9 @@ class CircleRepository @Inject constructor(
             // that the address has answered, never while the invitation waits.
             if (confirmed != null) {
                 val named = lookedUpUserId?.takeIf { com.pingolin.track.util.AccountIds.same(it, confirmed.userId) }
-                    ?: return Result.failure(InviteeNotAsConfirmedException(email))
+                    ?: return Result.failure(
+                        InviteeNotAsConfirmedException(com.pingolin.track.domain.pending.PendingLines.inviteDetailsKeepChanging(words, email))
+                    )
                 try {
                     cryptoManager.approveMemberKeyChange(circleId, named, confirmed.sharingKeyHex, confirmed.signingKeyHex)
                 } catch (e: Exception) {
@@ -2815,7 +2993,7 @@ class CircleRepository @Inject constructor(
                         Log.w(TAG, "Invite pin mismatch for $circleId/$recipientUserId (sharing=$sharingChanged, signing=$signingChanged) — nothing sent")
                         // With both new keys the user can compare numbers and confirm;
                         // without a signing key there is nothing to confirm.
-                        val signing = lookedUpSigning ?: throw RecipientKeyChangedException()
+                        val signing = lookedUpSigning ?: throw RecipientKeyChangedException(words.get(R.string.circle_repo_account_changed))
                         throw InviteeChangedException(
                             circleId, email, recipientUserId, publicKey, signing,
                             computeSafetyNumber(recipientUserId, publicKey, signing),
@@ -2871,7 +3049,13 @@ class CircleRepository @Inject constructor(
                             pqWrap = seal?.pqWrapHex,
                             pqWrapSignature = seal?.pqWrapSignatureHex,
                             pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
-                        ).sealAloneIf(pqSealAloneWritersEnabled() && ((lookup?.pqReads ?: 0) and READS_SEAL_ALONE) != 0)
+                        ).ruled(
+                            copyForm(
+                                null, circleId, selfUserId, recipientUserId, seal,
+                                alone = pqSealAloneWritersEnabled() && ((lookup?.pqReads ?: 0) and READS_SEAL_ALONE) != 0,
+                                served = lookup?.pqOnly == true || lookup?.noClassicalCopy == true,
+                            ),
+                        )
                     }
                 }
             } catch (e: RecipientKeyChangedException) {
@@ -2919,7 +3103,7 @@ class CircleRepository @Inject constructor(
             // before the request leaves. If that can't be saved, nothing is sent.
             if (statement != null && pendingRun?.onSigned != null) {
                 val parsed = membershipStatements.parse(statement.statementHex)
-                    ?: return Result.failure(com.pingolin.track.domain.pending.StatementNotSaved())
+                    ?: return Result.failure(com.pingolin.track.domain.pending.StatementNotSaved(words.get(com.pingolin.track.R.string.pending_statement_not_saved)))
                 pendingRun.onSigned.invoke(
                     com.pingolin.track.domain.pending.SignedStatement(
                         id = parsed.statementId, subject = parsed.subjectUserId, expiresAtSecs = parsed.expiresAt,
@@ -2960,7 +3144,7 @@ class CircleRepository @Inject constructor(
                 // its current one): this device is behind, whatever its circle list said.
                 if (serverError?.contains("at_version") == true) {
                     requestKeyReimport()
-                    return Result.failure(KeyNotCurrentException())
+                    return Result.failure(currentKeyGate.notCurrent())
                 }
                 // Its status and code travel with this app's line: a waiting change decides by them.
                 Result.failure(RefusedException(inviteRefusal(response.code(), refusal?.errorCode, serverError), response.code(), refusal?.errorCode))
@@ -3044,21 +3228,21 @@ class CircleRepository @Inject constructor(
      * the server's word).
      */
     suspend fun transferOwnership(circleId: String, newOwnerId: String): Result<Unit> {
-        if (personalSlot(circleId, "hand-over")) return Result.failure(Exception(HAND_OVER_NOT_DONE))
+        if (personalSlot(circleId, "hand-over")) return Result.failure(Exception(handOverNotDone))
         return try {
             // A hand-over that can't be told now hands nothing over: it may name another member.
             val kept = try { handOvers.of(circleId) } catch (e: com.pingolin.track.util.StoreUnreadable) {
-                return Result.failure(Exception(HAND_OVER_NOT_DONE))
+                return Result.failure(Exception(handOverNotDone))
             }
             kept?.let { recorded ->
                 // Recorded already: only its transfer, to the member it names.
-                if (!recorded.target.equals(newOwnerId, ignoreCase = true)) return Result.failure(Exception(HAND_OVER_NOT_DONE))
+                if (!recorded.target.equals(newOwnerId, ignoreCase = true)) return Result.failure(Exception(handOverNotDone))
                 return finishHandOver(circleId, recorded)
             }
             if (runCatching { cryptoManager.circleHasRefreshRecords(circleId) }.getOrDefault(false)) {
                 if (recordsHead(circleId) == 0) syncRefreshRecords()
-                if (recordsHead(circleId) == 0) return Result.failure(Exception(HAND_OVER_NOT_DONE))
-                val self = sessionManager.getUserId() ?: return Result.failure(Exception(HAND_OVER_NOT_DONE))
+                if (recordsHead(circleId) == 0) return Result.failure(Exception(handOverNotDone))
+                val self = sessionManager.getUserId() ?: return Result.failure(Exception(handOverNotDone))
                 if (runCatching { cryptoManager.chainRole(circleId, self) }.getOrNull() == uniffi.pingolin_mobile.CircleRole.OWNER) {
                     val version = handOverRecord(circleId, newOwnerId).getOrElse { return Result.failure(it) }
                     val handOver = com.pingolin.track.util.HandOvers.HandOver(version, newOwnerId)
@@ -3068,7 +3252,7 @@ class CircleRepository @Inject constructor(
             }
             when (val transfer = transferOnServer(circleId, newOwnerId)) {
                 TransferOutcome.Done -> Result.success(Unit)
-                is TransferOutcome.Refused -> Result.failure(Exception(ApiErrors.plainLine(transfer.status, transfer.errorCode, HAND_OVER_NOT_DONE)))
+                is TransferOutcome.Refused -> Result.failure(Exception(ApiErrors.plainLine(transfer.status, transfer.errorCode, handOverNotDone)))
                 is TransferOutcome.NoAnswer -> Result.failure(transfer.cause)
             }
         } catch (e: Exception) {
@@ -3103,7 +3287,7 @@ class CircleRepository @Inject constructor(
         val errorCode = ApiErrors.codeOf(response)
         Log.w(TAG, "transferOwnership refused: $code $errorCode")
         return if (code >= 500 || code == 401 || code == 408 || code == 429) {
-            TransferOutcome.NoAnswer(Exception(ApiErrors.plainLine(code, errorCode, HAND_OVER_NOT_DONE)))
+            TransferOutcome.NoAnswer(Exception(ApiErrors.plainLine(code, errorCode, handOverNotDone)))
         } else {
             TransferOutcome.Refused(code, errorCode)
         }
@@ -3124,9 +3308,9 @@ class CircleRepository @Inject constructor(
             is TransferOutcome.Refused -> {
                 Log.w(TAG, "hand-over of $circleId (record v${handOver.version}): the server refused its transfer for good (${transfer.status})")
                 handOvers.forget(circleId)
-                Result.failure(Exception(ApiErrors.plainLine(transfer.status, transfer.errorCode, HAND_OVER_NOT_DONE)))
+                Result.failure(Exception(ApiErrors.plainLine(transfer.status, transfer.errorCode, handOverNotDone)))
             }
-            is TransferOutcome.NoAnswer -> Result.failure(Exception(HAND_OVER_NOT_DONE))
+            is TransferOutcome.NoAnswer -> Result.failure(Exception(handOverNotDone))
         }
 
     /** Every hand-over this device recorded whose transfer hasn't landed: sent again. */
@@ -3146,44 +3330,44 @@ class CircleRepository @Inject constructor(
      * version it made, once the server took it.
      */
     private suspend fun handOverRecord(circleId: String, target: String): Result<Int> {
-        if (personalSlot(circleId, "hand-over")) return Result.failure(Exception(HAND_OVER_NOT_DONE))
+        if (personalSlot(circleId, "hand-over")) return Result.failure(Exception(handOverNotDone))
         if (!currentKeyGate.holdsCurrentVersion(circleId)) {
             catchUp(circleId)
-            if (!currentKeyGate.holdsCurrentVersion(circleId)) return Result.failure(KeyNotCurrentException())
+            if (!currentKeyGate.holdsCurrentVersion(circleId)) return Result.failure(currentKeyGate.notCurrent())
         }
-        val circle = circleDao.getById(circleId) ?: return Result.failure(Exception(HAND_OVER_NOT_DONE))
+        val circle = circleDao.getById(circleId) ?: return Result.failure(Exception(handOverNotDone))
         // The name the new key carries, or none: never a stop. Behind on the key, the
         // hand-over has stopped above (holdsCurrentVersion).
         val sealable = sealableName(circle)
-        val self = sessionManager.getUserId() ?: return Result.failure(Exception(HAND_OVER_NOT_DONE))
+        val self = sessionManager.getUserId() ?: return Result.failure(Exception(handOverNotDone))
         val keys = readAgainIfItPasses(
             passes = { r -> r.isFailure && r.exceptionOrNull() is java.io.IOException || r.getOrNull()?.let { it.code() >= 500 || it.code() == 429 } == true },
         ) { runCatching { tracksApi.getMemberPublicKeys(circleId) } }.getOrThrow()
         val memberKeys = keys.body()?.data?.takeIf { keys.isSuccessful }
-            ?: return Result.failure(Exception(ApiErrors.plainLine(keys.code(), null, HAND_OVER_NOT_DONE)))
-        if (!claimRotation(circleId)) return Result.failure(Exception(HAND_OVER_NOT_DONE))
+            ?: return Result.failure(Exception(ApiErrors.plainLine(keys.code(), null, handOverNotDone)))
+        if (!claimRotation(circleId)) return Result.failure(Exception(handOverNotDone))
         val change = KeyChange()
         return try {
             val plan = planRotationFor(circle, memberKeys, forDelivery = false)
-                ?: return Result.failure(Exception(HAND_OVER_NOT_DONE))
+                ?: return Result.failure(Exception(handOverNotDone))
             val send = try {
                 buildOrImportOnce { recordedRotationFor(circle, plan, canRotate = true, self, sealable.orEmpty(), handOverTo = target, change = change) }
             } catch (e: RecordsNotImportedYet) {
                 notImportedYet(circleId, "hand-over")
-                return Result.failure(Exception(HAND_OVER_NOT_DONE))
-            } ?: return Result.failure(Exception(HAND_OVER_NOT_DONE))
+                return Result.failure(Exception(handOverNotDone))
+            } ?: return Result.failure(Exception(handOverNotDone))
             when (val sent = sendRotation(circle, send.copy(sealsName = sealable != null), plan.pending.size)) {
                 is RotationSent.Landed -> Result.success(sent.version)
-                else -> Result.failure(Exception(HAND_OVER_NOT_DONE))
+                else -> Result.failure(Exception(handOverNotDone))
             }
         } catch (e: HandOverNotIncluded) {
             Log.i(TAG, "hand-over of $circleId: the member it goes to wouldn't get the new key here")
-            Result.failure(Exception(HAND_OVER_NOT_DONE))
+            Result.failure(Exception(handOverNotDone))
         } catch (e: Exception) {
             Log.w(TAG, "hand-over of $circleId: its record didn't land (${e.javaClass.simpleName})")
             rotationFailures[circleId] = System.currentTimeMillis()
             discardMinted(circleId, change)
-            Result.failure(if (e is com.pingolin.track.util.StoreUnreadable) Exception(HAND_OVER_NOT_DONE) else e)
+            Result.failure(if (e is com.pingolin.track.util.StoreUnreadable) Exception(handOverNotDone) else e)
         } finally {
             releaseRotation(circleId)
         }
@@ -3215,7 +3399,7 @@ class CircleRepository @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true) {
                 Result.success(response.body()?.data)
             } else {
-                Result.failure(Exception(ownershipClaimError(response, "Couldn't check this circle just now.")))
+                Result.failure(Exception(ownershipClaimError(response, words.get(R.string.circle_repo_claim_not_checked))))
             }
         } catch (e: Exception) {
             Log.w(TAG, "getOwnershipClaim($circleId) failed: ${e.message}")
@@ -3243,15 +3427,15 @@ class CircleRepository @Inject constructor(
                     Result.success(claim)
                 response.code() == 409 -> Result.failure(
                     OwnershipClaimExistsException(
-                        ownershipClaimError(response, "Somebody has already asked to take over this circle")
+                        ownershipClaimError(response, words.get(R.string.circles_claim_exists))
                     )
                 )
                 // The route's one 400: the caller already owns the circle.
                 response.code() == 400 -> Result.failure(
-                    Exception(ownershipClaimError(response, "You already own this circle."))
+                    Exception(ownershipClaimError(response, words.get(R.string.circle_repo_claim_already_owner)))
                 )
                 else -> Result.failure(
-                    Exception(ownershipClaimError(response, "Couldn't ask to take over this circle just now."))
+                    Exception(ownershipClaimError(response, words.get(R.string.circle_repo_claim_not_asked)))
                 )
             }
         } catch (e: Exception) {
@@ -3275,7 +3459,7 @@ class CircleRepository @Inject constructor(
                 Log.i(TAG, "Ownership claim on $circleId refused")
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ownershipClaimError(response, "Couldn't refuse the claim just now.")))
+                Result.failure(Exception(ownershipClaimError(response, words.get(R.string.circle_repo_claim_not_refused))))
             }
         } catch (e: Exception) {
             Log.e(TAG, "refuseOwnershipClaim($circleId) failed: ${e.message}", e)
@@ -3291,7 +3475,7 @@ class CircleRepository @Inject constructor(
                 Log.i(TAG, "Ownership claim on $circleId withdrawn")
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ownershipClaimError(response, "Couldn't withdraw the claim just now.")))
+                Result.failure(Exception(ownershipClaimError(response, words.get(R.string.circle_repo_claim_not_withdrawn))))
             }
         } catch (e: Exception) {
             Log.e(TAG, "withdrawOwnershipClaim($circleId) failed: ${e.message}", e)
@@ -3318,12 +3502,12 @@ class CircleRepository @Inject constructor(
     private fun inviteRefusal(status: Int, errorCode: String?, said: String?): String {
         fun uncoded400(phrase: String) = errorCode == null && status == 400 && said.orEmpty().contains(phrase, ignoreCase = true)
         return when {
-            errorCode == "circle_already_member" || uncoded400("already a member") -> "They're already in this circle."
-            errorCode == "invite_already_exists" || uncoded400("pending invite") -> "They already have an invitation to this circle."
-            errorCode == "validation_invalid_email" || uncoded400("email") -> "That email address doesn't look right."
+            errorCode == "circle_already_member" || uncoded400("already a member") -> words.get(R.string.circle_repo_invitee_already_member)
+            errorCode == "invite_already_exists" || uncoded400("pending invite") -> words.get(R.string.circle_repo_invitee_already_invited)
+            errorCode == "validation_invalid_email" || uncoded400("email") -> words.get(R.string.circle_repo_invitee_bad_email)
             // Its own 429: not "a moment", which every other 429 is.
-            errorCode == "invite_limit_reached" -> INVITE_LIMIT
-            else -> ApiErrors.plainLine(status, errorCode, INVITE_NOT_SENT)
+            errorCode == "invite_limit_reached" -> inviteLimit
+            else -> ApiErrors.plainLine(status, errorCode, inviteNotSent)
         }
     }
 
@@ -3334,7 +3518,7 @@ class CircleRepository @Inject constructor(
                 forgetCircleHere(circleId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to leave circle"))
+                Result.failure(Exception(words.get(R.string.circles_leave_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -3411,7 +3595,7 @@ class CircleRepository @Inject constructor(
                 forgetCircleKeys(circleId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ApiErrors.plainLine(response, "Couldn't delete the circle just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response, words.get(R.string.circle_repo_circle_not_deleted))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -3469,7 +3653,7 @@ class CircleRepository @Inject constructor(
             dto.signingPublicKey?.let { signingPubkeyCache[cacheKey(circleId, dto.userId)] = it }
             dto.sharingPublicKey?.let { sharingPubkeyCache[cacheKey(circleId, dto.userId)] = it }
         }
-        return applyMemberTrust(circleId, raw, selfUserId, raw.associate { it.userId to (it.displayName ?: "Member") }, ownInvites)
+        return applyMemberTrust(circleId, raw, selfUserId, raw.associate { it.userId to (it.displayName ?: unnamedMember) }, ownInvites)
     }
 
     /**
@@ -3558,7 +3742,7 @@ class CircleRepository @Inject constructor(
                 val currentUserId = sessionManager.getUserId()
                 // The whole roster, every page, not the first one (50) alone.
                 val rawMembers = allMemberPages(circleId, response.body()!!.data!!)
-                    ?: return Result.failure(Exception("Failed to fetch the rest of the member list"))
+                    ?: return Result.failure(IllegalStateException("Failed to fetch the rest of the member list"))
                 // The names this phone opened here before, shown for one it can't open now:
                 // sealed under a key version it doesn't hold (yet), or its keys not read yet
                 // after a start. Only a name opened here, never the server's words.
@@ -3585,7 +3769,7 @@ class CircleRepository @Inject constructor(
                         null
                     }
                     val kept = openedBefore[dto.userId]?.takeIf { opened == null && dto.displayName == null && sealedName != null }
-                    val name = opened ?: dto.displayName ?: kept ?: "Member"
+                    val name = opened ?: dto.displayName ?: kept ?: unnamedMember
                     // Cache the member's keys for later wrap calls and their security
                     // details. Nobody is pinned for being listed: pins are made only for
                     // members this device confirms (in applyMemberTrust).
@@ -3607,6 +3791,11 @@ class CircleRepository @Inject constructor(
                         locationSharing = locationSharing,
                         sharingPausedUntil = sharingPausedUntil,
                         historySharing = com.pingolin.track.ui.circles.MemberSharing.historyFromWire(dto.historySharing),
+                        // A minor's location choices about this account, and this account's about them.
+                        locationHiddenFromYou = dto.locationHiddenFromYou,
+                        yourLocationHidden = dto.yourLocationHidden,
+                        // Where a minor's history starts for the circle.
+                        historyShownFrom = dto.historyShownFrom,
                     )
                     }
                 }
@@ -3693,7 +3882,7 @@ class CircleRepository @Inject constructor(
                         Log.w(TAG, "Circle $circleId member fetch failed but the circle list does not confirm removal — keeping local state")
                     }
                 }
-                Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(error)?.errorCode, "Couldn't load the members just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(error)?.errorCode, words.get(R.string.circle_repo_members_not_loaded))))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception refreshing members for circle $circleId", e)
@@ -3898,7 +4087,8 @@ class CircleRepository @Inject constructor(
             alerts += MemberKeyAlert(
                 circleId = circleId,
                 userId = userId,
-                displayName = names[userId] ?: UNNAMED_MEMBER,
+                // Blank when this phone doesn't know their name: the question has its own unnamed sentences.
+                displayName = names[userId].orEmpty(),
                 state = state,
                 previousPinnedAt = previousPinnedAt,
                 newSharingHex = sharing,
@@ -3960,10 +4150,12 @@ class CircleRepository @Inject constructor(
             .onSuccess { retired -> if (retired > 0u) Log.i(TAG, "Retired $retired pin(s) in $circleId of people this device does not confirm") }
             .onFailure { Log.w(TAG, "retainMemberPins failed for $circleId: ${it.message}") }
         // Post-quantum signatures: their ML-DSA keys beside the keys just pinned, in
-        // the background; nothing here waits for it (MlDsaPinPass).
+        // the background; nothing here waits for it (MlDsaPinPass). The same pass keeps
+        // the post-quantum-only statement of a member the roster says has made one.
         val mldsaMembers = keep.distinct().filterNot { it.equals(selfUserId, ignoreCase = true) }
+        val saidPqOnly = rawMembers.filter { it.pqOnly == true }.map { it.userId }.toSet()
         deliveryScope.launch {
-            runCatching { mldsaPinPass.run(circleId, mldsaMembers) }
+            runCatching { mldsaPinPass.run(circleId, mldsaMembers, saidPqOnly) }
                 .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it else Log.w(TAG, "ML-DSA pin pass failed for $circleId: ${it.javaClass.simpleName}") }
         }
 
@@ -4125,7 +4317,7 @@ class CircleRepository @Inject constructor(
             val admitted = admitStatement(
                 circleId, userId, keys = null,
                 onSigned = { signed ->
-                    if (!keyAccessApprovals.addBackfillId(circleId, userId, signed.id)) throw com.pingolin.track.domain.pending.StatementNotSaved()
+                    if (!keyAccessApprovals.addBackfillId(circleId, userId, signed.id)) throw com.pingolin.track.domain.pending.StatementNotSaved(words.get(com.pingolin.track.R.string.pending_statement_not_saved))
                 },
                 // The same check at the signature: asked again once its version is fixed, so a
                 // removal accepted while this pass went on is never signed over (as
@@ -4200,7 +4392,7 @@ class CircleRepository @Inject constructor(
                 circleId = circleId,
                 circleName = circle.name,
                 userId = userId,
-                displayName = names[userId]?.takeIf { it.isNotBlank() } ?: "A new member",
+                displayName = names[userId]?.takeIf { it.isNotBlank() } ?: "",
                 email = emails[userId],
                 reason = KeyAccessRequest.Reason.UNCONFIRMED_INVITER,
                 number = dto.sharingPublicKey?.let { sharing ->
@@ -4477,30 +4669,28 @@ class CircleRepository @Inject constructor(
                     Log.w(TAG, "delivery: no signature for $circleId → ${target.userId}; not sending an unsigned copy")
                     continue
                 }
-                val response = tracksApi.deliverAccess(
-                    circleId,
-                    target.userId,
-                    com.pingolin.track.data.remote.dto.DeliverAccessRequest(
-                        keyVersion = activeVersion,
-                        encryptedCircleKey = EncryptedPayload(
-                            nonce = bundle.encryptedCircleKey.nonce,
-                            ciphertext = bundle.encryptedCircleKey.ciphertext,
-                        ),
-                        ephemeralPublicKey = bundle.ephemeralPublicKey,
-                        wrapSignature = bundle.wrapSignature,
-                    ).let { request ->
-                        val seal = sealFor(
-                            circleId, activeVersion, selfUserId, target.userId, MEMBER_WRAP_DOMAIN, kems,
-                            target.sharingKeyHex, target.signingKeyHex,
-                        )
-                        request.copy(
-                            pqWrap = seal?.pqWrapHex,
-                            pqWrapSignature = seal?.pqWrapSignatureHex,
-                            pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
-                        )
-                            .sealAloneIf(readsAlone(kems, target.userId))
-                    },
+                val seal = sealFor(
+                    circleId, activeVersion, selfUserId, target.userId, MEMBER_WRAP_DOMAIN, kems,
+                    target.sharingKeyHex, target.signingKeyHex,
                 )
+                val copy = com.pingolin.track.data.remote.dto.DeliverAccessRequest(
+                    keyVersion = activeVersion,
+                    encryptedCircleKey = EncryptedPayload(
+                        nonce = bundle.encryptedCircleKey.nonce,
+                        ciphertext = bundle.encryptedCircleKey.ciphertext,
+                    ),
+                    ephemeralPublicKey = bundle.ephemeralPublicKey,
+                    wrapSignature = bundle.wrapSignature,
+                    pqWrap = seal?.pqWrapHex,
+                    pqWrapSignature = seal?.pqWrapSignatureHex,
+                    pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
+                ).ruled(copyForm(kems, circleId, selfUserId, target.userId, seal))
+                if (copy == null) {
+                    // Only a seal may go and none could be made: they wait for another pass or another member's app.
+                    Log.i(TAG, "delivery: no copy of $circleId for ${target.userId} yet; only a seal may go")
+                    continue
+                }
+                val response = tracksApi.deliverAccess(circleId, target.userId, copy)
                 deliveredAt["$circleId:${target.userId}:$activeVersion"] = System.currentTimeMillis()
                 if (response.isSuccessful && response.body()?.success == true) {
                     delivered++
@@ -5036,7 +5226,7 @@ class CircleRepository @Inject constructor(
      * An eject this device can't record: the removal goes through without a new key, and the
      * circle's next flagged rotation records the departure ([ejectMember]).
      */
-    internal class RemovesWithoutNewKey : Exception("This removal goes through without a new key.")
+    internal class RemovesWithoutNewKey : Exception("This removal goes through without a new key."), com.pingolin.track.util.ForLogsOnly
 
     /**
      * A removal this device has yet to record stands, unless this account changed its mind
@@ -5093,7 +5283,7 @@ class CircleRepository @Inject constructor(
         return try {
             // Kept before it's made: a removal this device can't remember would be recorded as a
             // departure. While its removals can't be read, it waits.
-            if (!ownRemovals.readable(circleId)) return Result.failure(Exception("Couldn't remove them just now."))
+            if (!ownRemovals.readable(circleId)) return Result.failure(Exception(memberNotRemoved))
             val response = tracksApi.revokeMemberAccess(circleId, userId)
             if (response.isSuccessful && response.body()?.success == true) {
                 // This device's next rotation names them removed. Not on disk yet: held for this
@@ -5110,7 +5300,7 @@ class CircleRepository @Inject constructor(
             } else {
                 val errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
                 Log.w(TAG, "revokeMemberAccess failed for $circleId/$userId: ${response.code()} ${response.body()?.error ?: errorBody}")
-                Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, "Couldn't remove them just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, memberNotRemoved)))
             }
         } catch (e: Exception) {
             Log.e(TAG, "revokeMemberAccess exception for $circleId/$userId", e)
@@ -5208,18 +5398,18 @@ class CircleRepository @Inject constructor(
                         circleId,
                         com.pingolin.track.domain.pending.PendingInputs.MakeAdmin(
                             pendingChanges.circleName(circleId), userId,
-                            pendingChanges.memberName(circleId, userId) ?: "They", keys.first, keys.second,
+                            pendingChanges.memberName(circleId, userId) ?: "", keys.first, keys.second,
                             tapVersion = heldVersion(circleId),
                         ),
                     )
                 }
-                keys ?: return Result.failure(Exception("Their details changed, so they weren't made an admin."))
+                keys ?: return Result.failure(Exception(words.get(R.string.circle_repo_admin_details_changed)))
                 // The admission first, and the role only once it is stored. A waiting change
                 // whose look found its admission stored has only the role left.
                 if (pendingRun?.admissionHeld != true) {
                     val admitted = admitStatement(circleId, userId, keys, pendingRun?.onSigned, pendingRun?.beforeSend)
                     if (admitted.isFailure) {
-                        return if (pendingRun != null) admitted else Result.failure(Exception(PROMOTION_NOT_DONE))
+                        return if (pendingRun != null) admitted else Result.failure(Exception(promotionNotDone))
                     }
                 }
             }
@@ -5244,11 +5434,11 @@ class CircleRepository @Inject constructor(
                 }
                 Result.success(Unit)
             } else {
-                Result.failure(ApiErrors.refused(response, "Couldn't change their role just now."))
+                Result.failure(ApiErrors.refused(response, words.get(R.string.circle_repo_role_not_changed)))
             }
         } catch (e: com.pingolin.track.util.StoreUnreadable) {
             // A waiting change waits (PendingChangeRunner.classify); the live tap is told it didn't go.
-            Result.failure(if (pendingRun != null) e else Exception(PROMOTION_NOT_DONE))
+            Result.failure(if (pendingRun != null) e else Exception(promotionNotDone))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -5282,7 +5472,7 @@ class CircleRepository @Inject constructor(
                 pendingInviteDao.insertAll(invites)
                 Result.success(invites)
             } else {
-                Result.failure(Exception(ApiErrors.plainLine(response, "Couldn't load the invitations just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response, words.get(R.string.circle_repo_invitations_not_loaded))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -5308,7 +5498,7 @@ class CircleRepository @Inject constructor(
             if (!inviteStatementIds.containsKey(inviteId)) {
                 val listed = tracksApi.getCircleInvites(circleId)
                 val rows = listed.body()?.takeIf { listed.isSuccessful && it.success }?.data
-                    ?: return Result.failure(Exception(ApiErrors.plainLine(listed, "Couldn't withdraw the invitation just now.")))
+                    ?: return Result.failure(Exception(ApiErrors.plainLine(listed, words.get(R.string.circles_withdraw_invitation_failed))))
                 learnStatementIds(rows)
             }
             val response = tracksApi.revokeInvite(circleId, inviteId)
@@ -5324,7 +5514,7 @@ class CircleRepository @Inject constructor(
                 }
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ApiErrors.plainLine(response, "Couldn't withdraw the invitation just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response, words.get(R.string.circles_withdraw_invitation_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -5501,16 +5691,16 @@ class CircleRepository @Inject constructor(
     ): Result<DirectoryKeys> = when (check) {
         InviteeCheck.NoAnswer -> when {
             pendingRun != null -> Result.failure(com.pingolin.track.domain.pending.CouldNotCheck())
-            keepIfBehind -> Result.failure(keepRenewal(question, addressCheck = true).exceptionOrNull() ?: Exception("Couldn't check ${question.email} just now."))
-            else -> Result.failure(Exception("Couldn't check ${question.email} just now."))
+            keepIfBehind -> Result.failure(keepRenewal(question, addressCheck = true).exceptionOrNull() ?: Exception(words.get(R.string.circle_repo_address_not_checked, question.email)))
+            else -> Result.failure(Exception(words.get(R.string.circle_repo_address_not_checked, question.email)))
         }
         // A waiting run waits, and "It's them" says it couldn't check.
         InviteeCheck.Refused -> Result.failure(
-            if (pendingRun != null) com.pingolin.track.domain.pending.CouldNotCheck() else Exception("Couldn't check ${question.email} just now.")
+            if (pendingRun != null) com.pingolin.track.domain.pending.CouldNotCheck() else Exception(words.get(R.string.circle_repo_address_not_checked, question.email))
         )
         is InviteeCheck.Answered -> check.keys?.let { Result.success(it) } ?: run {
             answerRenewal(question)
-            Result.failure(Exception("The invitation for ${question.email} can't be renewed any more."))
+            Result.failure(Exception(words.get(R.string.circle_repo_renewal_ended, question.email)))
         }
     }
 
@@ -5524,7 +5714,7 @@ class CircleRepository @Inject constructor(
      * [inviteeSeal] for a renewal: the X-Wing key the directory lists for the address, from the
      * account the question is about only. The lookup is asked only when this build writes seals.
      */
-    private suspend fun renewalSeal(question: InviteRenewalQuestion, selfUserId: String, version: Int): Pair<uniffi.pingolin_mobile.CircleKeySeal, Boolean>? {
+    private suspend fun renewalSeal(question: InviteRenewalQuestion, selfUserId: String, version: Int): Pair<uniffi.pingolin_mobile.CircleKeySeal, CopyRule.Form>? {
         if (!pqSealWritersEnabled() || version <= 0) return null
         val listed = runCatching { tracksApi.lookupPublicKey(question.email).body()?.data }.getOrNull() ?: return null
         if (listed.userId == null || !listed.userId.equals(question.userId, ignoreCase = true)) return null
@@ -5532,8 +5722,12 @@ class CircleRepository @Inject constructor(
             question.circleId, version, selfUserId, question.userId, question.sharingKeyHex, question.signingKeyHex,
             listed.kemPublicKey, listed.kemKeySignature,
         ) ?: return null
-        // With it, whether the invitee reads a seal alone.
-        return seal to (pqSealAloneWritersEnabled() && ((listed.pqReads ?: 0) and READS_SEAL_ALONE) != 0)
+        // With it, how the copy goes: alone for an invitee who reads a seal alone or is held to seals.
+        return seal to copyForm(
+            null, question.circleId, selfUserId, question.userId, seal,
+            alone = pqSealAloneWritersEnabled() && ((listed.pqReads ?: 0) and READS_SEAL_ALONE) != 0,
+            served = listed.pqOnly == true || listed.noClassicalCopy == true,
+        )
     }
 
     private suspend fun keepRenewal(question: InviteRenewalQuestion, addressCheck: Boolean): Result<Unit> {
@@ -5582,8 +5776,8 @@ class CircleRepository @Inject constructor(
         pendingRun: com.pingolin.track.domain.pending.PendingRun? = null,
     ): Result<Unit> {
         val selfUserId = sessionManager.getUserId()?.takeIf { it.isNotEmpty() }
-            ?: return Result.failure(Exception("Not signed in"))
-        if (personalSlot(question.circleId, "renewal")) return Result.failure(Exception(INVITE_NOT_SENT))
+            ?: return Result.failure(Exception(words.get(R.string.circle_repo_not_signed_in)))
+        if (personalSlot(question.circleId, "renewal")) return Result.failure(Exception(inviteNotSent))
         try {
             currentKeyGate.requireCurrentKey(question.circleId)
         } catch (e: KeyNotCurrentException) {
@@ -5657,7 +5851,9 @@ class CircleRepository @Inject constructor(
                         pqWrapSignature = sealed?.first?.pqWrapSignatureHex,
                         pqWrapSignatureMldsa = sealed?.first?.pqWrapSignatureMldsaHex,
                     )
-                        .sealAloneIf(sealed?.second == true)
+                        // No seal could be asked for or made: the rule is asked with none (an invitee
+                        // held to seals by what is kept here then gets no copy, never the wrap).
+                        .ruled(sealed?.second ?: copyForm(null, question.circleId, selfUserId, question.userId, null, alone = false))
                 },
             )
             if (response.isSuccessful && response.body()?.data?.renewed == true) {
@@ -5669,7 +5865,7 @@ class CircleRepository @Inject constructor(
                 when {
                     // A waiting change's run decides by the refusal's status and code.
                     pendingRun != null && !(response.code() == 409 && refusal == "invite_lookup_changed") ->
-                        Result.failure(RefusedException("The invitation for ${question.email} couldn't be renewed just now.", response.code(), refusal))
+                        Result.failure(RefusedException(words.get(R.string.circle_repo_renewal_not_now, question.email), response.code(), refusal))
                     // Their keys moved again since the look-up: the same rule as a change seen
                     // at the answer, asked again once, then dropped.
                     response.code() == 409 && refusal == "invite_lookup_changed" -> {
@@ -5688,10 +5884,10 @@ class CircleRepository @Inject constructor(
                     // Renewed or withdrawn meanwhile, or nobody can renew it any more: nothing to ask.
                     response.code() == 409 || response.code() == 404 -> {
                         answerRenewal(question)
-                        Result.failure(Exception("The invitation for ${question.email} can't be renewed any more."))
+                        Result.failure(Exception(words.get(R.string.circle_repo_renewal_ended, question.email)))
                     }
                     // Not reached, or refused for now: the question stays for another answer.
-                    else -> Result.failure(Exception("The invitation for ${question.email} couldn't be renewed just now."))
+                    else -> Result.failure(Exception(words.get(R.string.circle_repo_renewal_not_now, question.email)))
                 }
             }
         } catch (e: Exception) {
@@ -5699,8 +5895,8 @@ class CircleRepository @Inject constructor(
             // A waiting change's run tells a request that got no answer apart.
             if (pendingRun != null) return Result.failure(e)
             // Its records unreadable here: nothing was signed, and the question stays.
-            if (e is com.pingolin.track.util.StoreUnreadable) return Result.failure(Exception("The invitation for ${question.email} couldn't be renewed just now."))
-            Result.failure(Exception("The invitation for ${question.email} can't be renewed from this phone."))
+            if (e is com.pingolin.track.util.StoreUnreadable) return Result.failure(Exception(words.get(R.string.circle_repo_renewal_not_now, question.email)))
+            Result.failure(Exception(words.get(R.string.circle_repo_renewal_not_from_here, question.email)))
         }
     }
 
@@ -5763,7 +5959,7 @@ class CircleRepository @Inject constructor(
         ownRemovals.invitationWithdrawn(question.circleId, question.statementId)
         answerRenewal(question)
         return revokeInvite(question.circleId, question.inviteId).recoverCatching {
-            throw Exception("Couldn't withdraw the invitation just now.")
+            throw Exception(words.get(R.string.circles_withdraw_invitation_failed))
         }
     }
 
@@ -5776,7 +5972,7 @@ class CircleRepository @Inject constructor(
     private fun reaskOrDrop(question: InviteRenewalQuestion, now: DirectoryKeys): Result<Unit> {
         if (question.reasked || !com.pingolin.track.util.AccountIds.same(now.userId, question.userId)) {
             answerRenewal(question)
-            return Result.failure(Exception("Their details keep changing, so the invitation wasn't renewed."))
+            return Result.failure(Exception(com.pingolin.track.domain.pending.PendingLines.renewalDetailsKeepChanging(words)))
         }
         val again = question.copy(
             sharingKeyHex = now.sharing, signingKeyHex = now.signing,
@@ -5785,7 +5981,7 @@ class CircleRepository @Inject constructor(
         )
         pendingRenewalQuestions.put(again)
         _inviteRenewalQuestions.update { list -> list.filterNot { it.statementId == question.statementId } + again }
-        return Result.failure(Exception("${question.email}'s details changed again, so you're asked about the new ones."))
+        return Result.failure(Exception(words.get(R.string.circle_repo_renewal_asked_again, question.email)))
     }
 
     private fun answerRenewal(question: InviteRenewalQuestion) {
@@ -5812,7 +6008,7 @@ class CircleRepository @Inject constructor(
             } else {
                 val errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
                 Log.w(TAG, "Failed to fetch received invites: ${response.body()?.error ?: errorBody} (code=${response.code()})")
-                Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, "Couldn't load your invitations just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response.code(), ApiErrors.parse(errorBody)?.errorCode, words.get(R.string.circle_repo_received_invitations_not_loaded))))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception fetching received invites", e)
@@ -6047,7 +6243,7 @@ class CircleRepository @Inject constructor(
      * (joining is agreeing). The server takes both or neither.
      */
     suspend fun acceptInvite(inviteId: String, circleId: String? = null, noticeVersion: String): Result<Unit> {
-        if (circleId != null && personalSlot(circleId, "invitation")) return Result.failure(Exception("Couldn't join the circle just now."))
+        if (circleId != null && personalSlot(circleId, "invitation")) return Result.failure(Exception(words.get(R.string.circle_repo_join_failed)))
         return try {
             val invite = receivedInvites[inviteId]
                 ?: fetchReceivedInvites().getOrNull()?.firstOrNull { it.id == inviteId }
@@ -6095,7 +6291,7 @@ class CircleRepository @Inject constructor(
                 // A child's account a parent hasn't approved: the screen that asks for one (CirclesFragment).
                 return Result.failure(
                     com.pingolin.track.data.remote.dto.ParentApprovalNeededException(
-                        ApiErrors.plainLine(response.code(), refusal, "Couldn't join the circle just now."),
+                        ApiErrors.plainLine(response.code(), refusal, words.get(R.string.circle_repo_join_failed)),
                     ),
                 )
             }
@@ -6154,7 +6350,7 @@ class CircleRepository @Inject constructor(
                 Result.success(Unit)
             } else {
                 // The code read above (a 409 or 403) or, for any other refusal, the body's own.
-                Result.failure(Exception(ApiErrors.plainLine(response.code(), refusal ?: ApiErrors.codeOf(response), "Couldn't join the circle just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response.code(), refusal ?: ApiErrors.codeOf(response), words.get(R.string.circle_repo_join_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -6167,7 +6363,7 @@ class CircleRepository @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true) {
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(ApiErrors.plainLine(response, "Couldn't decline the invitation just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response, words.get(R.string.circle_repo_decline_failed))))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -6574,7 +6770,9 @@ class CircleRepository @Inject constructor(
         // key loaded, server treats empty string as null/legacy).
         val self = sessionManager.getUserId().orEmpty()
         val kems = memberKemKeys(circleId)
-        val memberKeys = rotationBundle.memberKeys.map { entry ->
+        /** Members the rule gives no copy: named pending, with those the change already left pending. */
+        val sealless = mutableListOf<String>()
+        val memberKeys = rotationBundle.memberKeys.mapNotNull { entry ->
             val seal = sealFor(circleId, rotationBundle.newKeyVersion, self, entry.userId, ROTATION_WRAP_DOMAIN, kems)
             MemberKeyUpdate(
                 userId = entry.userId,
@@ -6587,7 +6785,19 @@ class CircleRepository @Inject constructor(
                 pqWrap = seal?.pqWrapHex,
                 pqWrapSignature = seal?.pqWrapSignatureHex,
                 pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
-            ).sealAloneIf(readsAlone(kems, entry.userId))
+            ).ruled(copyForm(kems, circleId, self, entry.userId, seal)).also { if (it == null) sealless += entry.userId }
+        }
+        if (sealless.any { it.equals(self, ignoreCase = true) }) {
+            // This account's own copy has to go: without it the change is not sent, and the key
+            // it made goes, as when the server refuses one (left active, every location from now
+            // on would be sealed under a key nobody else holds).
+            Log.w(TAG, "sendRotation: $circleId: no copy for this account; only a seal may go and none could be made")
+            rotationFailures[circleId] = System.currentTimeMillis()
+            discardOwnRotation(circleId)
+            return RotationSent.Refused
+        }
+        if (sealless.isNotEmpty()) {
+            Log.i(TAG, "sendRotation: $circleId leaves ${sealless.size} member(s) pending; only a seal may go and none could be made")
         }
 
         val keyChainLink = send.link?.let { link ->
@@ -6608,7 +6818,7 @@ class CircleRepository @Inject constructor(
             // With a record, the version it moves to (new = expected + 1).
             expectedKeyVersion = if (send.record != null) rotationBundle.newKeyVersion - 1 else circle.keyVersion,
             keyChainLink = keyChainLink,
-            pendingMembers = send.pending.takeIf { it.isNotEmpty() },
+            pendingMembers = (send.pending + sealless).takeIf { it.isNotEmpty() },
             refreshRecord = send.record?.let { RefreshRecordPayload(it.recordHex, it.signatureHex, it.signatureMldsaHex) },
         )
 
@@ -6878,6 +7088,8 @@ class CircleRepository @Inject constructor(
      * version this device holds but hasn't accepted.
      */
     private fun sealableName(circle: CircleEntity): String? {
+        // A name Pingolin hid stays where it is until the owner renames the circle: never carried under a new key.
+        if (circle.id in withheldNames) return null
         val (sealed, _) = sealedNames[circle.id] ?: return null
         val opened = runCatching {
             cryptoManager.decryptDataV2Opened(circle.id, EncryptedData(nonce = sealed.nonce, ciphertext = sealed.ciphertext), "name")
@@ -7107,7 +7319,7 @@ class CircleRepository @Inject constructor(
     suspend fun letIn(request: KeyAccessRequest): Result<Unit> {
         val sharing = request.sharingKeyHex
         val signing = request.signingKeyHex
-        if (sharing == null || signing == null) return Result.failure(Exception(LET_IN_DETAILS_CHANGED))
+        if (sharing == null || signing == null) return Result.failure(Exception(letInDetailsChanged))
         val inputs = com.pingolin.track.domain.pending.PendingInputs.LetIn(
             request.circleName, request.userId, request.displayName, request.reason.name, sharing, signing,
             tapVersion = heldVersion(request.circleId),
@@ -7120,7 +7332,9 @@ class CircleRepository @Inject constructor(
         if (kept !is com.pingolin.track.domain.pending.QueuedForSync) {
             return Result.failure(
                 kept?.takeIf { it.javaClass == Exception::class.java }
-                    ?: Exception(com.pingolin.track.domain.pending.PendingLines.notDone(com.pingolin.track.domain.pending.PendingInputs.subject(inputs)))
+                    ?: Exception(
+                        com.pingolin.track.domain.pending.PendingLines.notDone(words, com.pingolin.track.domain.pending.PendingInputs.subject(words, inputs))
+                    )
             )
         }
         dismissKeyAccessRequest(request)
@@ -7160,7 +7374,7 @@ class CircleRepository @Inject constructor(
         if (!pinned) {
             Log.w(TAG, "Let them in for ${request.userId} in ${request.circleId}: their details changed since the question; asked again")
             runCatching { refreshMembersAndJudge(request.circleId, deliver = false) }
-            return Result.failure(Exception(LET_IN_DETAILS_CHANGED))
+            return Result.failure(Exception(letInDetailsChanged))
         }
         // The choice only once its own admission is stored. A choice that didn't reach the disk
         // leaves the change waiting, and its next run finds the admission held (the statement
@@ -7279,7 +7493,7 @@ class CircleRepository @Inject constructor(
         // Its statement is known here: the withdrawal needn't read the list to name it. One the
         // list has named since (the row's statement replaced) is kept, and goes dead too.
         inviteStatementIds.putIfAbsent(inviteId, statementId)
-        return revokeInvite(circleId, inviteId).recoverCatching { throw Exception("Couldn't withdraw the invitation just now.") }
+        return revokeInvite(circleId, inviteId).recoverCatching { throw Exception(words.get(R.string.circles_withdraw_invitation_failed)) }
     }
 
     /** [userId]'s keys in [circleId] as the member list last showed them, or null. */
@@ -7323,7 +7537,7 @@ class CircleRepository @Inject constructor(
                 circleId = circleId,
                 circleName = circle.name,
                 userId = q.userId,
-                displayName = names[q.userId]?.takeIf { it.isNotBlank() } ?: row.displayName ?: "A new member",
+                displayName = names[q.userId]?.takeIf { it.isNotBlank() } ?: row.displayName ?: "",
                 email = null,
                 reason = KeyAccessRequest.Reason.LATE_JOINER,
                 sharingKeyHex = keys.first,
@@ -7331,8 +7545,8 @@ class CircleRepository @Inject constructor(
                 lateCase = q.case,
                 // Their name, never the stand-in this device keeps for a member it has none for.
                 inviterName = LateJoiners.inviterName(q) { signer ->
-                    names[signer]?.takeUnless { it.isBlank() || it == UNNAMED_MEMBER }
-                        ?: circleMemberDao.anyDisplayName(signer)?.takeUnless { it == UNNAMED_MEMBER }
+                    names[signer]?.takeUnless { it.isBlank() || it == unnamedMember }
+                        ?: circleMemberDao.anyDisplayName(signer)?.takeUnless { it == unnamedMember }
                 },
                 invitation = q.invitation,
             )
@@ -7508,7 +7722,7 @@ class CircleRepository @Inject constructor(
         val inviter = rows.firstOrNull { it.userId.equals(invitation.signerUserId, ignoreCase = true) }
         val asked = inviter?.takeIf { it.role == "owner" || it.role == "admin" } ?: rows.firstOrNull { it.role == "owner" } ?: return null
         return LockedCircle.RanOut(
-            circleMemberDao.get(circleId, asked.userId)?.displayName?.takeUnless { it.isBlank() || it == UNNAMED_MEMBER }
+            circleMemberDao.get(circleId, asked.userId)?.displayName?.takeUnless { it.isBlank() || it == unnamedMember }
                 ?: asked.displayName?.takeIf { it.isNotBlank() }
         )
     }
@@ -7566,26 +7780,26 @@ class CircleRepository @Inject constructor(
         onSigned: (suspend (com.pingolin.track.domain.pending.SignedStatement) -> Unit)?,
         beforeSend: (suspend () -> Unit)? = null,
     ): Result<Unit> {
-        val selfUserId = sessionManager.getUserId() ?: return Result.failure(Exception(PROMOTION_NOT_DONE))
+        val selfUserId = sessionManager.getUserId() ?: return Result.failure(Exception(promotionNotDone))
         if (!currentKeyGate.holdsCurrentKey(circleId)) {
             Log.i(TAG, "admission for $userId in $circleId: this device is behind; not signing")
-            return Result.failure(KeyNotCurrentException())
+            return Result.failure(currentKeyGate.notCurrent())
         }
-        val sharing = keys?.first ?: cachedMemberSharingPubkey(circleId, userId) ?: return Result.failure(Exception(PROMOTION_NOT_DONE))
-        val signing = keys?.second ?: cachedMemberSigningPubkey(circleId, userId) ?: return Result.failure(Exception(PROMOTION_NOT_DONE))
+        val sharing = keys?.first ?: cachedMemberSharingPubkey(circleId, userId) ?: return Result.failure(Exception(promotionNotDone))
+        val signing = keys?.second ?: cachedMemberSigningPubkey(circleId, userId) ?: return Result.failure(Exception(promotionNotDone))
         val pinnedSharing = memberPins.pinnedSharingKey(circleId, userId)
         val pinnedSigning = memberPins.pinnedSigningKey(circleId, userId)
         if ((pinnedSharing != null && !pinnedSharing.equals(sharing, true)) ||
             (pinnedSigning != null && !pinnedSigning.equals(signing, true))
         ) {
             Log.w(TAG, "admission for $userId in $circleId: their key changed and is not confirmed; not signing")
-            return Result.failure(Exception(PROMOTION_NOT_DONE))
+            return Result.failure(Exception(promotionNotDone))
         }
         val signed = try {
             membershipStatements.signAdmission(circleId, selfUserId, userId, sharing, signing)
         } catch (e: Exception) {
             Log.w(TAG, "admission for $userId in $circleId not signed: ${e.message}")
-            return Result.failure(Exception(PROMOTION_NOT_DONE))
+            return Result.failure(Exception(promotionNotDone))
         }
         // A waiting change's run: the removal check asked again now that the version is fixed
         // (PendingRun.beforeSend).
@@ -7616,7 +7830,7 @@ class CircleRepository @Inject constructor(
                 Result.success(Unit)
             } else {
                 Log.w(TAG, "admission for $userId in $circleId not stored: HTTP ${response.code()}")
-                Result.failure(RefusedException(PROMOTION_NOT_DONE, response.code(), ApiErrors.codeOf(response)))
+                Result.failure(RefusedException(promotionNotDone, response.code(), ApiErrors.codeOf(response)))
             }
         } catch (e: Exception) {
             Log.w(TAG, "admission for $userId in $circleId not sent: ${e.message}")
@@ -7810,7 +8024,7 @@ class CircleRepository @Inject constructor(
             .filterNot { it.circleId == alert.circleId && it.userId == alert.userId } + alert
         // Taken to the person. A member whose app is too old never gets here: there is
         // nothing to answer, and the server tells them to update.
-        questionNotifier.memberReset(alert.circleId, alert.userId, alert.displayName.takeUnless { it == UNNAMED_MEMBER })
+        questionNotifier.memberReset(alert.circleId, alert.userId, alert.displayName.takeUnless { it == unnamedMember })
     }
 
     /** Drop the head of the queue once the dialog has been dismissed (either
@@ -7845,6 +8059,7 @@ class CircleRepository @Inject constructor(
         accessRequestedAt.clear()
         firstKeySenders.clear()
         sealedNames.clear()
+        withheldNames.clear()
         heldPinSeedChecked = false
         deliveredAt.clear()
         deliveryPasses.clear()
@@ -8055,7 +8270,7 @@ class CircleRepository @Inject constructor(
                 // on mismatch; genuine first-contact (no pin) stays TOFU-allowed.
                 val pinnedSharing = cryptoManager.pinnedSharingKey(circleId, dto.userId)
                 if (pinnedSharing != null && !pinnedSharing.equals(sharingHex, ignoreCase = true)) {
-                    val displayName = circleMemberDao.get(circleId, dto.userId)?.displayName ?: "Member"
+                    val displayName = circleMemberDao.get(circleId, dto.userId)?.displayName ?: unnamedMember
                     alerts.add(
                         MemberKeyAlert(
                             circleId = circleId,
@@ -8085,7 +8300,7 @@ class CircleRepository @Inject constructor(
                 when (pin.state) {
                     PinState.NEW_PINNING, PinState.MATCHED -> { /* safe to wrap */ }
                     PinState.CHANGED_SHARING, PinState.CHANGED_SIGNING, PinState.CHANGED_BOTH -> {
-                        val displayName = circleMemberDao.get(circleId, dto.userId)?.displayName ?: "Member"
+                        val displayName = circleMemberDao.get(circleId, dto.userId)?.displayName ?: unnamedMember
                         alerts.add(
                             MemberKeyAlert(
                                 circleId = circleId,
@@ -8202,7 +8417,7 @@ class CircleRepository @Inject constructor(
      * still holds a live circle key.
      */
     suspend fun ejectMember(circleId: String, targetUserId: String): Result<Unit> {
-        if (personalSlot(circleId, "eject")) return Result.failure(Exception("Couldn't remove them just now."))
+        if (personalSlot(circleId, "eject")) return Result.failure(Exception(memberNotRemoved))
         val change = KeyChange()
         return try {
             // Behind on the key: a removal re-keys, and this device cannot until it has caught
@@ -8214,11 +8429,11 @@ class CircleRepository @Inject constructor(
                 catchUp(circleId)
                 if (!currentKeyGate.holdsCurrentVersion(circleId)) {
                     fromBelow = ejectsFromBelow(circleId)
-                    if (!fromBelow) return Result.failure(KeyNotCurrentException())
+                    if (!fromBelow) return Result.failure(currentKeyGate.notCurrent())
                 }
             }
             // Nothing is built before this account's own admission of its current keys is served.
-            if (circleId in selfAdmissionsDue) return Result.failure(KeyNotCurrentException())
+            if (circleId in selfAdmissionsDue) return Result.failure(currentKeyGate.notCurrent())
             // Ownership claims: a record's "removed" needs this account to be the chain's
             // owner or an admin. An admin on the server's list only (a claimant's
             // server-only promotion, say) removes without a new key instead.
@@ -8230,16 +8445,16 @@ class CircleRepository @Inject constructor(
             ) { runCatching { tracksApi.getMemberPublicKeys(circleId) } }.getOrThrow()
             if (!pubKeysResponse.isSuccessful || pubKeysResponse.body()?.data == null) {
                 Log.w(TAG, "member list for $circleId not read: HTTP ${pubKeysResponse.code()}")
-                return Result.failure(Exception(ApiErrors.plainLine(pubKeysResponse.code(), null, "Couldn't load the member list just now.")))
+                return Result.failure(Exception(ApiErrors.plainLine(pubKeysResponse.code(), null, words.get(R.string.circle_repo_member_list_not_loaded))))
             }
             val all = pubKeysResponse.body()!!.data!!
             val survivors = all.filter { it.userId != targetUserId }
             if (survivors.isEmpty()) {
-                return Result.failure(Exception("Cannot eject the only member"))
+                return Result.failure(Exception(words.get(R.string.circle_repo_only_member)))
             }
 
             val circle = circleDao.getById(circleId)
-                ?: return Result.failure(Exception("Circle $circleId not found locally"))
+                ?: return Result.failure(Exception(words.get(R.string.circle_repo_circle_not_here)))
             // The new key carries the name only as [sealableName] gives it, else none, and the
             // circle keeps its own: the name never stops an eject. From below it is always none:
             // this device then seals under a version below the circle's, which is not the version
@@ -8263,7 +8478,7 @@ class CircleRepository @Inject constructor(
                     cause = RotationPlanner.CAUSE_MEMBER_REMOVED,
                     leaving = targetUserId,
                 )
-            } ?: return Result.failure(Exception("Couldn't check this circle's member list just now."))
+            } ?: return Result.failure(Exception(words.get(R.string.circle_repo_member_list_not_checked)))
 
             // On a circle with records the eject's record names them removed; an owner's or
             // admin's eject of a record-less circle writes its first record, without them.
@@ -8272,7 +8487,7 @@ class CircleRepository @Inject constructor(
                 buildOrImportOnce { recordedRotationFor(circle, plan, canRotate, senderUserId, circleName, removing = targetUserId, change = change) }
             } catch (e: RecordsNotImportedYet) {
                 notImportedYet(circleId, "ejectMember")
-                return Result.failure(KeyNotCurrentException())
+                return Result.failure(currentKeyGate.notCurrent())
             }
             val bundle = send?.bundle ?: cryptoManager.prepareKeyRotation(
                 circleId,
@@ -8286,7 +8501,9 @@ class CircleRepository @Inject constructor(
 
             // The X-Wing keys from the list read above: no second request.
             val kems = kemKeysOf(all)
-            val wraps = bundle.memberKeys.map { entry ->
+            /** Members the rule gives no copy: named pending, with those the plan already left pending. */
+            val sealless = mutableListOf<String>()
+            val wraps = bundle.memberKeys.mapNotNull { entry ->
                 val seal = sealFor(circleId, bundle.newKeyVersion, senderUserId, entry.userId, ROTATION_WRAP_DOMAIN, kems)
                 com.pingolin.track.data.remote.dto.EjectMemberWrap(
                     userId = entry.userId,
@@ -8297,7 +8514,14 @@ class CircleRepository @Inject constructor(
                     pqWrap = seal?.pqWrapHex,
                     pqWrapSignature = seal?.pqWrapSignatureHex,
                     pqWrapSignatureMldsa = seal?.pqWrapSignatureMldsaHex,
-                ).sealAloneIf(readsAlone(kems, entry.userId))
+                ).ruled(copyForm(kems, circleId, senderUserId, entry.userId, seal)).also { if (it == null) sealless += entry.userId }
+            }
+            if (sealless.any { it.equals(senderUserId, ignoreCase = true) }) {
+                // This account's own copy has to go: without it the change is not sent (the catch below drops its key).
+                throw IllegalStateException(memberNotRemoved)
+            }
+            if (sealless.isNotEmpty()) {
+                Log.i(TAG, "ejectMember: $circleId leaves ${sealless.size} member(s) pending; only a seal may go and none could be made")
             }
 
             // Carry the two things that keep pre-rotation data readable: an eject
@@ -8329,7 +8553,7 @@ class CircleRepository @Inject constructor(
                         ciphertext = bundle.encryptedName.ciphertext,
                     ).takeIf { sealable != null },
                     keyChainLink = keyChainLink,
-                    pendingMembers = pending.takeIf { it.isNotEmpty() },
+                    pendingMembers = (pending + sealless).takeIf { it.isNotEmpty() },
                     refreshRecord = send?.record?.let { RefreshRecordPayload(it.recordHex, it.signatureHex, it.signatureMldsaHex) },
                 )
             )
@@ -8374,13 +8598,13 @@ class CircleRepository @Inject constructor(
                 val refused = ApiErrors.parse(errorBody)?.errorCode
                 // Records this device hasn't read, or read too late: read them now, for the next try.
                 if (refused == "key_refresh_record_stale" || refused == "key_refresh_record_required") syncRefreshRecords()
-                Result.failure(Exception(ApiErrors.plainLine(response.code(), refused, "Couldn't remove them just now.")))
+                Result.failure(Exception(ApiErrors.plainLine(response.code(), refused, memberNotRemoved)))
             }
         } catch (e: Exception) {
             Log.e(TAG, "ejectMember exception for $circleId/$targetUserId", e)
             discardMinted(circleId, change)
             // Its removals or role changes unreadable here, it waits: nothing was sent.
-            Result.failure(if (e is com.pingolin.track.util.StoreUnreadable) Exception("Couldn't remove them just now.") else e)
+            Result.failure(if (e is com.pingolin.track.util.StoreUnreadable) Exception(memberNotRemoved) else e)
         }
     }
 }

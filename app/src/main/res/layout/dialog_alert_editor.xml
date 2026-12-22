@@ -15,7 +15,7 @@
             android:id="@+id/labelType"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Alert type"
+            android:text="@string/alert_editor_type"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -31,14 +31,14 @@
                 android:id="@+id/rbBattery"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="🔋 Battery"
+                android:text="@string/alert_editor_battery"
                 android:checked="true" />
 
             <RadioButton
                 android:id="@+id/rbInactivity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="⏰ Inactivity" />
+                android:text="@string/alert_editor_inactivity" />
 
             <!-- An inactivity rule that watches check-ins instead of location updates. -->
             <RadioButton
@@ -54,7 +54,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Circle"
+            android:text="@string/place_alert_circle"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -85,7 +85,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Battery threshold"
+                android:text="@string/alert_editor_battery_threshold"
                 android:textSize="12sp"
                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -110,7 +110,7 @@
                     android:layout_width="48dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="20%"
+                    tools:text="20%"
                     android:textAlignment="center" />
             </LinearLayout>
         </LinearLayout>
@@ -172,7 +172,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Inactivity timeout"
+                    android:text="@string/alert_editor_inactivity_timeout"
                     android:textSize="12sp"
                     android:textColor="?android:attr/textColorSecondary" />
 
@@ -197,7 +197,7 @@
                         android:layout_width="64dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:text="4 hours"
+                        tools:text="4 hours"
                         android:textAlignment="center" />
                 </LinearLayout>
 
@@ -395,7 +395,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Alert me about my own inactivity" />
+                android:text="@string/alert_editor_self_inactivity" />
 
         </LinearLayout>
 
@@ -407,7 +407,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Who to watch"
+            android:text="@string/alert_editor_who_to_watch"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -423,7 +423,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Notifications"
+            android:text="@string/place_alert_notifications"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -432,7 +432,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Push notification"
+            android:text="@string/place_alert_push"
             android:checked="true" />
 
     </LinearLayout>

@@ -19,11 +19,9 @@
 package com.pingolin.track.service
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Binder
 import android.util.Log
-import androidx.core.content.ContextCompat
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import com.google.gson.JsonSyntaxException
@@ -360,10 +358,10 @@ class TrackUnifiedPushReceiver : MessagingReceiver() {
             return
         }
         try {
-            val intent = Intent(context, LocationTrackingService::class.java)
-                .apply { action = LocationTrackingService.ACTION_START }
-            ContextCompat.startForegroundService(context, intent)
-            Log.i(TAG, "wake_location: started LocationTrackingService via UnifiedPush")
+            // As FCM's (PushSignals.wake). Anyone holding the endpoint can send this: the service
+            // takes one asked-for check-in per quarter hour at most.
+            val outcome = PushSignals.wake(context, "UnifiedPush")
+            Log.i(TAG, "wake_location: $outcome via UnifiedPush")
         } catch (e: Exception) {
             // ForegroundServiceStartNotAllowedException on Android 12+ when the app
             // isn't in an allowed state; best-effort, same caveat as the FCM path.

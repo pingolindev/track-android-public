@@ -125,8 +125,9 @@ class NamedNotificationRowsTest {
             sessionManager = session,
             circleRepository = dagger.Lazy { circleRepository },
             sosRepository = dagger.Lazy { sosRepository },
+            words = com.pingolin.track.testutil.EnglishWords,
         )
-        repository = NotificationRepository(api, notificationDao, placeDao, mockk(relaxed = true), names, session)
+        repository = NotificationRepository(api, notificationDao, placeDao, mockk(relaxed = true), names, session, com.pingolin.track.testutil.EnglishWords)
     }
 
     @After

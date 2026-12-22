@@ -107,7 +107,7 @@ class StorageRefusalNeverCrashesTest {
     fun `a request with the session store refused fails as a lost connection would, never on OkHttp's thread`() {
         val session = mockk<SessionManager>(relaxed = true)
         every { session.getAccessToken() } throws SecurityException("Cannot initialize secure session storage.", down)
-        val client = AppModule.provideOkHttpClient(session, mockk(relaxed = true), RateLimitInterceptor(), CircuitBreakerInterceptor(), okhttp3.ConnectionPool(), com.pingolin.track.testutil.plainTrust())
+        val client = AppModule.provideOkHttpClient(session, mockk(relaxed = true), RateLimitInterceptor(), CircuitBreakerInterceptor(), okhttp3.ConnectionPool(), com.pingolin.track.testutil.plainTrust(), context = mockk(relaxed = true))
         val server = okhttp3.mockwebserver.MockWebServer().apply { start() }
         try {
             val call = client.newCall(okhttp3.Request.Builder().url(server.url("/api/v1/circles")).build())

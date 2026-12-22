@@ -25,6 +25,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.pingolin.track.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.crypto.Cipher
 import javax.inject.Inject
@@ -75,9 +76,9 @@ class BiometricAuthManager @Inject constructor(
      */
     fun authenticate(
         activity: FragmentActivity,
-        title: String = "Authenticate",
-        subtitle: String = "Use your biometric credential to continue",
-        negativeButtonText: String = "Cancel",
+        title: String = activity.getString(R.string.app_lock_prompt_title),
+        subtitle: String = activity.getString(R.string.app_lock_prompt_subtitle),
+        negativeButtonText: String = activity.getString(R.string.cancel),
         allowDeviceCredential: Boolean = true,
         cryptoObject: BiometricPrompt.CryptoObject? = null,
         onSuccess: () -> Unit,
@@ -146,8 +147,8 @@ class BiometricAuthManager @Inject constructor(
     ) {
         authenticate(
             activity = activity,
-            title = "Unlock Pingolin Track",
-            subtitle = "Authenticate to access your location data",
+            title = activity.getString(R.string.app_lock_prompt_unlock_title),
+            subtitle = activity.getString(R.string.app_lock_prompt_unlock_subtitle),
             allowDeviceCredential = true,
             onSuccess = onSuccess,
             onError = onError
@@ -163,7 +164,7 @@ class BiometricAuthManager @Inject constructor(
     ) {
         authenticate(
             activity = activity,
-            title = "Confirm Your Identity",
+            title = activity.getString(R.string.app_lock_prompt_confirm_identity),
             subtitle = operationDescription,
             allowDeviceCredential = true,
             onSuccess = onSuccess,
@@ -185,8 +186,8 @@ class BiometricAuthManager @Inject constructor(
     fun authenticateWithCrypto(
         activity: FragmentActivity,
         cipher: Cipher,
-        title: String = "Authenticate",
-        subtitle: String = "Use your biometric credential",
+        title: String = activity.getString(R.string.app_lock_prompt_title),
+        subtitle: String = activity.getString(R.string.app_lock_prompt_crypto_subtitle),
         onSuccess: (Cipher) -> Unit,
         onError: (errorCode: Int, errorMessage: String) -> Unit
     ) {
@@ -227,7 +228,7 @@ class BiometricAuthManager @Inject constructor(
             .setTitle(title)
             .setSubtitle(subtitle)
             .setAllowedAuthenticators(BIOMETRIC_STRONG)
-            .setNegativeButtonText("Cancel")
+            .setNegativeButtonText(activity.getString(R.string.cancel))
             .build()
 
         biometricPrompt.authenticate(promptInfo, cryptoObject)
@@ -247,7 +248,7 @@ class BiometricAuthManager @Inject constructor(
         authenticateWithCrypto(
             activity = activity,
             cipher = cipher,
-            title = "Confirm Your Identity",
+            title = activity.getString(R.string.app_lock_prompt_confirm_identity),
             subtitle = operationDescription,
             onSuccess = onSuccess,
             onError = onError

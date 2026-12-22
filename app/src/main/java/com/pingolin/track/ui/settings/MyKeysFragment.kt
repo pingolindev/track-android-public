@@ -106,7 +106,7 @@ class MyKeysFragment : Fragment() {
             }
             val clipboard = requireContext()
                 .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("security details", text).apply {
+            val clip = ClipData.newPlainText(getString(R.string.my_keys_title), text).apply {
                 // Public material, but still identity-bearing: keep it out of the
                 // Android 13+ clipboard preview and clipboard history. Mirrors
                 // MemberDetailFragment's safety-number copy.
@@ -115,7 +115,7 @@ class MyKeysFragment : Fragment() {
                 }
             }
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(requireContext(), "Copied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.settings_security_details_copied, Toast.LENGTH_SHORT).show()
         }
     }
 

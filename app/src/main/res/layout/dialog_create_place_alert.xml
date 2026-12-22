@@ -350,7 +350,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="08:00"
+                    tools:text="08:00"
                     style="@style/Widget.Material3.Button.OutlinedButton" />
 
                 <TextView
@@ -365,7 +365,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="18:00"
+                    tools:text="18:00"
                     style="@style/Widget.Material3.Button.OutlinedButton" />
 
             </LinearLayout>

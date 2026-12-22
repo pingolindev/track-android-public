@@ -138,7 +138,7 @@ class TopLeftStackTest {
         val map = source("java/com/pingolin/track/ui/map/MapFragment.kt")
         // The location line goes under the sign too, and the sign is placed again whenever it changes.
         assertTrue(map.contains("val above = listOf(b.btnWhoCanSee, b.tvGuardianManaged, b.tvSyncError)"))
-        assertTrue(map.contains("WhoCanSeeYouPill.show(b.btnWhoCanSee, sign.state)\n                    topLeftStack?.place()"))
+        assertTrue(map.contains("WhoCanSeeYouPill.show(b.btnWhoCanSee, sign.state, sign.notificationsOff)\n                    topLeftStack?.place()"))
         // It says "Not sending" exactly while the sharing line has something to say.
         assertTrue(map.contains("whoCanSeeYou.setCanSend(line == null)"))
     }

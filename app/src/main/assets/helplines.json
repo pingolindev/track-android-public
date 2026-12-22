@@ -1,0 +1,78 @@
+{
+  "about": [
+    "Child helplines for the report screens, by region (CE17). Rules and sources: l10n/helplines.md.",
+    "One table for Note web, Track web, Track Android and Track iOS, the same bytes in each repo. Each app's test pins its SHA-256 and runs `checks`.",
+    "Region: the device's own region setting, never its location or IP address. Nothing is sent or stored. A web page takes the region subtag of the first navigator.languages entry that has one (`webRegions`); inside an app's WebView, the region the app hands the page comes first. Codes are read in upper case.",
+    "A listed region shows its first variant whose `languages` has the shown language's primary subtag (fr for fr-CA), else its variant without `languages`. Any other region, or none, shows `default`.",
+    "`line` names the words, kept in each app's translations; `values` fill them. A string is shown as it is (a service's name or keyword, never translated). An object shows `shown`, as a link when it has one: `tel` is the number as dialled in that country, `sms` the number to text with `body` as the message, `web` the address. Korea's 1388 has none: from a mobile phone it needs the caller's area code.",
+    "Numbers keep no-break spaces (U+00A0) and are never split over two lines.",
+    "Not listed, so they show the default until the helpline's own site confirms a line (helplines.md section 2): SG, BE, ES and every other EU country."
+  ],
+  "regions": {
+    "AU": [
+      {"line": "au", "values": {"name": "Kids Helpline", "call": {"shown": "1800 55 1800", "tel": "1800551800"}}}
+    ],
+    "CA": [
+      {"languages": ["fr"], "line": "ca", "values": {"name": "Jeunesse, J'écoute", "call": {"shown": "1 800 668-6868", "tel": "18006686868"}, "keyword": "PARLER", "text": {"shown": "686868", "sms": "686868", "body": "PARLER"}}},
+      {"line": "ca", "values": {"name": "Kids Help Phone", "call": {"shown": "1-800-668-6868", "tel": "18006686868"}, "keyword": "CONNECT", "text": {"shown": "686868", "sms": "686868", "body": "CONNECT"}}}
+    ],
+    "GB": [
+      {"line": "gb", "values": {"name": "Childline", "call": {"shown": "0800 1111", "tel": "08001111"}, "site": {"shown": "childline.org.uk", "web": "https://www.childline.org.uk"}}}
+    ],
+    "JP": [
+      {"line": "jp", "values": {"name": "24時間子供SOSダイヤル", "call": {"shown": "0120-0-78310", "tel": "0120078310"}}}
+    ],
+    "KR": [
+      {"line": "kr", "values": {"call": {"shown": "1388"}, "site": {"shown": "1388.go.kr", "web": "https://www.1388.go.kr"}}}
+    ],
+    "NZ": [
+      {"line": "nz", "values": {"name": "Youthline", "call": {"shown": "0800 376 633", "tel": "0800376633"}, "text": {"shown": "234", "sms": "234"}}}
+    ],
+    "US": [
+      {"languages": ["es"], "line": "us_es", "values": {"lifeline": {"shown": "988", "tel": "988"}, "keyword": "AYUDA", "text": {"shown": "988", "sms": "988", "body": "AYUDA"}, "name": "Childhelp", "call": {"shown": "1-800-422-4453", "tel": "18004224453"}}},
+      {"line": "us", "values": {"lifeline": {"shown": "988", "tel": "988"}, "name": "Childhelp", "call": {"shown": "1-800-422-4453", "tel": "18004224453"}}}
+    ]
+  },
+  "default": {"line": "default", "values": {"site": {"shown": "childhelplineinternational.org/helplines", "web": "https://childhelplineinternational.org/helplines/"}}},
+  "checks": [
+    {"region": "CA", "language": "fr", "line": "ca", "name": "Jeunesse, J'écoute", "keyword": "PARLER"},
+    {"region": "CA", "language": "fr-CA", "line": "ca", "name": "Jeunesse, J'écoute", "keyword": "PARLER"},
+    {"region": "CA", "language": "en", "line": "ca", "name": "Kids Help Phone", "keyword": "CONNECT"},
+    {"region": "CA", "language": "de", "line": "ca", "name": "Kids Help Phone", "keyword": "CONNECT"},
+    {"region": "ca", "language": "en", "line": "ca", "name": "Kids Help Phone", "keyword": "CONNECT"},
+    {"region": "US", "language": "en", "line": "us", "name": "Childhelp"},
+    {"region": "US", "language": "fr", "line": "us", "name": "Childhelp"},
+    {"region": "US", "language": "es", "line": "us_es", "name": "Childhelp", "keyword": "AYUDA"},
+    {"region": "US", "language": "es-US", "line": "us_es", "name": "Childhelp", "keyword": "AYUDA"},
+    {"region": "GB", "language": "en", "line": "gb", "name": "Childline"},
+    {"region": "GB", "language": "fr", "line": "gb", "name": "Childline"},
+    {"region": "NZ", "language": "en", "line": "nz", "name": "Youthline"},
+    {"region": "AU", "language": "en", "line": "au", "name": "Kids Helpline"},
+    {"region": "JP", "language": "ja", "line": "jp", "name": "24時間子供SOSダイヤル"},
+    {"region": "JP", "language": "en", "line": "jp", "name": "24時間子供SOSダイヤル"},
+    {"region": "KR", "language": "ko", "line": "kr"},
+    {"region": "KR", "language": "en", "line": "kr"},
+    {"region": "SG", "language": "en", "line": "default"},
+    {"region": "BE", "language": "fr", "line": "default"},
+    {"region": "FR", "language": "fr", "line": "default"},
+    {"region": "DE", "language": "de", "line": "default"},
+    {"region": "ES", "language": "es", "line": "default"},
+    {"region": "IE", "language": "en", "line": "default"},
+    {"region": "ZZ", "language": "en", "line": "default"},
+    {"region": "419", "language": "es", "line": "default"},
+    {"region": "", "language": "en", "line": "default"},
+    {"region": null, "language": "en", "line": "default"}
+  ],
+  "webRegions": [
+    {"languages": ["fr-CA", "fr"], "region": "CA"},
+    {"languages": ["en-US"], "region": "US"},
+    {"languages": ["en-us"], "region": "US"},
+    {"languages": ["en", "en-GB"], "region": "GB"},
+    {"languages": ["zh-Hans-CN", "zh"], "region": "CN"},
+    {"languages": ["sr-Latn-RS"], "region": "RS"},
+    {"languages": ["es-419"], "region": "419"},
+    {"languages": ["en"], "region": null},
+    {"languages": ["ja", "ko"], "region": null},
+    {"languages": [], "region": null}
+  ]
+}

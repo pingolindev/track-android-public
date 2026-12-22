@@ -49,6 +49,11 @@ object DistributionModule {
     @Singleton
     fun provideLocationProvider(impl: FusedLocationProvider): LocationProvider = impl
 
+    /** Store age checks: Google Play's age range. */
+    @Provides
+    @Singleton
+    fun provideStoreAgeSignals(impl: com.pingolin.track.domain.storeage.PlayStoreAgeSignals): com.pingolin.track.domain.storeage.StoreAgeSignals = impl
+
     @Provides
     @Singleton
     fun provideFcmTokenProvider(impl: FirebaseFcmTokenProvider): FcmTokenProvider = impl

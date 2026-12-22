@@ -12,7 +12,7 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:title="Settings" />
+        app:title="@string/nav_settings" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -188,7 +188,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Account"
+                android:text="@string/settings_account"
                 android:textSize="14sp"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold" />
@@ -304,7 +304,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Display Name"
+                                android:text="@string/settings_display_name"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -312,7 +312,7 @@
                                 android:id="@+id/tvDisplayName"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Display Name"
+                                tools:text="Display Name"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
@@ -322,7 +322,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_edit"
-                            android:contentDescription="Edit display name"
+                            android:contentDescription="@string/settings_display_name_edit_cd"
                             app:tint="?android:attr/textColorSecondary" />
 
                     </LinearLayout>
@@ -332,7 +332,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="email@example.com"
+                        tools:text="email@example.com"
                         android:textColor="?android:attr/textColorSecondary" />
 
                     <LinearLayout
@@ -347,7 +347,7 @@
                             android:id="@+id/tvSubscriptionTier"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Free"
+                            tools:text="Free"
                             android:textSize="12sp"
                             android:textStyle="bold"
                             android:textColor="#FFFFFF"
@@ -362,7 +362,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="DEV"
+                            tools:text="DEV"
                             android:textSize="12sp"
                             android:padding="4dp"
                             android:background="?attr/colorSurfaceVariant" />
@@ -384,7 +384,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="Distance units"
+                        android:text="@string/settings_distance_units"
                         android:textSize="16sp" />
 
                     <com.google.android.material.chip.ChipGroup
@@ -399,14 +399,14 @@
                             android:id="@+id/chipUnitKm"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Kilometres (km)"
+                            android:text="@string/settings_unit_km"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipUnitMi"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Miles (mi)"
+                            android:text="@string/settings_unit_mi"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                     </com.google.android.material.chip.ChipGroup>
@@ -454,7 +454,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Appearance"
+                android:text="@string/settings_appearance"
                 android:textSize="14sp"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold" />
@@ -474,7 +474,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Theme"
+                        android:text="@string/settings_theme"
                         android:textSize="16sp" />
 
                     <com.google.android.material.chip.ChipGroup
@@ -489,21 +489,21 @@
                             android:id="@+id/chipThemeSystem"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="System"
+                            android:text="@string/settings_theme_system"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipThemeLight"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Light"
+                            android:text="@string/settings_theme_light"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipThemeDark"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Dark"
+                            android:text="@string/settings_theme_dark"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                     </com.google.android.material.chip.ChipGroup>
@@ -691,13 +691,13 @@
                                 android:labelFor="@id/switchBlockScreenshots"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Block Screenshots"
+                                android:text="@string/settings_block_screenshots"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Prevent screenshots and hide app in task switcher"
+                                android:text="@string/settings_block_screenshots_hint"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -718,7 +718,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Push Notifications"
+                android:text="@string/settings_push"
                 android:textSize="14sp"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold" />
@@ -740,7 +740,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Primary Delivery"
+                        android:text="@string/settings_push_primary"
                         android:textSize="14sp"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -757,14 +757,14 @@
                             android:id="@+id/chipPushFcm"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Google (FCM)"
+                            android:text="@string/settings_push_fcm"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chipPushUnifiedPush"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="UnifiedPush"
+                            android:text="@string/settings_push_unifiedpush"
                             style="@style/Widget.Material3.Chip.Filter" />
 
                     </com.google.android.material.chip.ChipGroup>
@@ -774,7 +774,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Battery efficient. Requires Google Play Services."
+                        tools:text="Battery efficient. Requires Google Play Services."
                         android:textSize="12sp"
                         android:maxLines="3"
                         android:textColor="?android:attr/textColorSecondary" />
@@ -791,7 +791,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Select Distributor"
+                            android:text="@string/settings_push_distributor"
                             android:textSize="14sp"
                             android:textColor="?android:attr/textColorSecondary" />
 
@@ -800,7 +800,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Select distributor app"
+                            android:text="@string/settings_push_distributor_app"
                             style="@style/Widget.Material3.Button.OutlinedButton" />
 
                         <TextView
@@ -808,7 +808,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="No distributor selected"
+                            tools:text="No distributor selected"
                             android:textSize="12sp"
                             android:textColor="?android:attr/textColorSecondary" />
 
@@ -819,7 +819,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Status: Not configured"
+                        tools:text="Status: Not configured"
                         android:textSize="12sp"
                         android:textColor="?android:attr/textColorSecondary"
                         android:maxLines="3"
@@ -837,7 +837,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="Backup Delivery"
+                        android:text="@string/settings_push_backup"
                         android:textSize="14sp"
                         android:textColor="?attr/colorPrimary"
                         android:textStyle="bold" />
@@ -860,13 +860,13 @@
                                 android:labelFor="@id/switchEmailNotifications"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Email notifications"
+                                android:text="@string/settings_email_notifications"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Receive notifications by email."
+                                android:text="@string/settings_email_notifications_hint"
                                 android:textSize="12sp"
                                 android:maxLines="3"
                                 android:textColor="?android:attr/textColorSecondary" />
@@ -888,11 +888,37 @@
                         android:layout_marginVertical="12dp"
                         android:background="?android:attr/listDivider" />
 
+                    <!-- A minor whose phone is in Vermont: one switch per kind,
+                         each off until they turn it on, in place of the categories. Rows added by SettingsFragment. -->
+                    <LinearLayout
+                        android:id="@+id/layoutVermontKinds"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="4dp"
+                            android:text="@string/vermont_kinds_hint"
+                            android:textSize="14sp"
+                            android:textColor="?android:attr/textColorSecondary" />
+
+                        <LinearLayout
+                            android:id="@+id/layoutVermontKindRows"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:orientation="vertical" />
+
+                    </LinearLayout>
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnNotificationCategories"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Notification categories"
+                        android:text="@string/settings_notification_categories"
                         android:textAllCaps="false"
                         style="@style/Widget.Material3.Button.OutlinedButton" />
 
@@ -900,7 +926,16 @@
                         android:id="@+id/btnNotificationDetail"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Notification detail"
+                        android:text="@string/settings_notification_detail"
+                        android:textAllCaps="false"
+                        style="@style/Widget.Material3.Button.OutlinedButton" />
+
+                    <!-- Sounds: how "Notify my circle" reaches this phone, and each kind's sound (SoundsFragment). -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSounds"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/sounds_title"
                         android:textAllCaps="false"
                         style="@style/Widget.Material3.Button.OutlinedButton" />
 
@@ -912,7 +947,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Location Tracking"
+                android:text="@string/settings_location_tracking"
                 android:textSize="14sp"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold" />
@@ -994,13 +1029,13 @@
                                 android:labelFor="@id/switchTimeBased"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Send on time interval"
+                                android:text="@string/settings_send_on_interval"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Send location at a regular time interval"
+                                android:text="@string/settings_send_on_interval_hint"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -1023,7 +1058,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Interval"
+                            android:text="@string/settings_interval"
                             android:textSize="13sp"
                             android:textColor="?android:attr/textColorSecondary" />
 
@@ -1038,42 +1073,42 @@
                                 android:id="@+id/chipTracking10"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="10s"
+                                android:text="@string/duration_10_s"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipTracking30"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="30s"
+                                android:text="@string/duration_30_s"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipTracking60"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="1 min"
+                                android:text="@string/duration_1_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipTracking300"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="5 min"
+                                android:text="@string/duration_5_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipTracking600"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="10 min"
+                                android:text="@string/duration_10_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipTracking900"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="15 min"
+                                android:text="@string/duration_15_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                         </com.google.android.material.chip.ChipGroup>
@@ -1099,13 +1134,13 @@
                                 android:labelFor="@id/switchAlsoSendOnDistance"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Send on distance"
+                                android:text="@string/settings_send_on_distance"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Send when you move beyond a distance threshold"
+                                android:text="@string/settings_send_on_distance_hint"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -1130,7 +1165,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Movement Threshold"
+                            android:text="@string/settings_movement_threshold"
                             android:textSize="13sp"
                             android:textColor="?android:attr/textColorSecondary" />
 
@@ -1145,28 +1180,28 @@
                                 android:id="@+id/chipAlsoDistance50"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="50m"
+                                android:text="@string/distance_50_m"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipAlsoDistance100"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="100m"
+                                android:text="@string/distance_100_m"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipAlsoDistance250"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="250m"
+                                android:text="@string/distance_250_m"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipAlsoDistance500"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="500m"
+                                android:text="@string/distance_500_m"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                         </com.google.android.material.chip.ChipGroup>
@@ -1196,13 +1231,13 @@
                                 android:labelFor="@id/switchBatterySaver"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Battery Saver"
+                                android:text="@string/settings_battery_saver"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Reduce battery usage from location tracking"
+                                android:text="@string/settings_battery_saver_hint"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -1227,7 +1262,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Update Interval"
+                            android:text="@string/settings_update_interval"
                             android:textSize="14sp"
                             android:textColor="?android:attr/textColorSecondary" />
 
@@ -1243,28 +1278,21 @@
                                 android:id="@+id/chipInterval5"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="5 min"
+                                android:text="@string/duration_5_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipInterval15"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="15 min"
+                                android:text="@string/duration_15_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/chipInterval30"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="30 min"
-                                style="@style/Widget.Material3.Chip.Filter" />
-
-                            <com.google.android.material.chip.Chip
-                                android:id="@+id/chipInterval60"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="1 hour"
+                                android:text="@string/duration_30_min"
                                 style="@style/Widget.Material3.Chip.Filter" />
 
                         </com.google.android.material.chip.ChipGroup>
@@ -1692,7 +1720,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Data Export"
+                android:text="@string/settings_data_export"
                 android:textSize="14sp"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold" />
@@ -1724,13 +1752,13 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Export My Data"
+                                android:text="@string/settings_export_my_data"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Download your location history and data"
+                                android:text="@string/settings_export_hint"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -1740,7 +1768,7 @@
                             android:id="@+id/btnExportData"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Export"
+                            android:text="@string/settings_export"
                             style="@style/Widget.Material3.Button.TonalButton" />
 
                     </LinearLayout>
@@ -1761,13 +1789,13 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Restore From Backup"
+                                android:text="@string/settings_restore_backup"
                                 android:textSize="16sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Put back places and settings from an export file"
+                                android:text="@string/settings_restore_hint"
                                 android:textSize="12sp"
                                 android:textColor="?android:attr/textColorSecondary" />
 
@@ -1777,7 +1805,7 @@
                             android:id="@+id/btnRestoreData"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Restore"
+                            android:text="@string/settings_restore"
                             style="@style/Widget.Material3.Button.TonalButton" />
 
                     </LinearLayout>
@@ -1816,12 +1844,22 @@
                 android:textColor="?attr/colorError"
                 android:visibility="gone" />
 
+            <!-- Dev builds only (StoreAgeScenario): what the store answers instead of Google Play. -->
+            <Button
+                android:id="@+id/btnStoreAgeScenario"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/store_age_dev_setting"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/btnLogout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="32dp"
-                android:text="Logout"
+                android:text="@string/settings_sign_out"
                 android:textColor="?attr/colorError"
                 style="@style/Widget.Material3.Button.OutlinedButton" />
 
@@ -1830,7 +1868,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Delete Account"
+                android:text="@string/settings_delete_account"
                 android:textColor="?attr/colorOnErrorContainer"
                 app:backgroundTint="?attr/colorErrorContainer"
                 style="@style/Widget.Material3.Button.TonalButton" />
@@ -1844,7 +1882,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="40dp"
-                android:text="Support"
+                android:text="@string/settings_support"
                 android:textSize="14sp"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold" />
@@ -2140,6 +2178,102 @@
                         android:layout_height="24dp"
                         android:src="@drawable/ic_chevron_right"
                         android:contentDescription="@string/settings_terms"
+                        app:tint="?android:attr/textColorSecondary" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <!-- The legal notice (Impressum, DDG section 5): one page, the same for every reader. -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardLegalNotice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardCornerRadius="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_legal_notice"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_opens_in_browser"
+                            android:textSize="12sp"
+                            android:textColor="?android:attr/textColorSecondary" />
+
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_chevron_right"
+                        android:contentDescription="@string/settings_legal_notice"
+                        app:tint="?android:attr/textColorSecondary" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <!-- Regional information: what a country's own rules ask to be reachable from the app (Australia's
+                 online safety codes, India's Grievance Officer), in the screen's language where the
+                 website has the page. -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardRegionalInformation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardCornerRadius="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_regional_information"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_opens_in_browser"
+                            android:textSize="12sp"
+                            android:textColor="?android:attr/textColorSecondary" />
+
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_chevron_right"
+                        android:contentDescription="@string/settings_regional_information"
                         app:tint="?android:attr/textColorSecondary" />
 
                 </LinearLayout>

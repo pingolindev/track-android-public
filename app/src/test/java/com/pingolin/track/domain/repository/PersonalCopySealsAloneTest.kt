@@ -25,6 +25,7 @@ import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.PersonalCopySealAloneRequest
 import com.pingolin.track.data.remote.dto.PersonalCopySealAloneResponse
 import com.pingolin.track.data.remote.dto.StoreSelfKeyRequest
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -90,6 +91,10 @@ class PersonalCopySealsAloneTest {
     @Before
     fun setUp() {
         every { sessionManager.getUserId() } returns "me"
+        // No post-quantum-only statement is kept here: a
+        // relaxed stand-in would answer "kept", and the writers' rule would then hold this account to pairs.
+        every { cryptoManager.ownPqOnly(any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
+        every { cryptoManager.memberPqOnly(any(), any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
         every { cryptoManager.prepareCircleCreation() } returns creation
         every { cryptoManager.publishablePersonalKey("temp_1", "me") } returns uniffi.pingolin_mobile.PublishablePersonalKey(
             EncryptedData("n0", "c0"), "eph0", 1, "publish-sig", "pseudo-0", pqWrapHex = "seal", pqWrapSignatureHex = "seal-sig",
@@ -123,12 +128,13 @@ class PersonalCopySealsAloneTest {
             circleRepository = mockk(relaxed = true),
             boundaryRepository = mockk(relaxed = true),
             placeAlertEvaluator = mockk(relaxed = true),
-            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             queuedCircleLocationDao = mockk(relaxed = true),
             approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
             newestOwnFix = com.pingolin.track.location.NewestOwnFix(sessionManager),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
         repository.pqSealWritersEnabled = { true }
         repository.wallNow = { now }

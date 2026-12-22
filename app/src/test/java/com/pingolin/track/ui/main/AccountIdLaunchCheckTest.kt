@@ -62,6 +62,6 @@ class AccountIdLaunchCheckTest {
             assertTrue("the block ends the session: $step", step in block)
         }
         // Recorded as a key store that doesn't read is: a sync error.
-        assertEquals("sync error", com.pingolin.track.util.TrackingJournalFormatter.reasonText(com.pingolin.track.util.TrackingStopReason.ACCOUNT_ID_INVALID))
+        assertEquals("sync error", com.pingolin.track.util.TrackingJournalFormatter.reasonText(com.pingolin.track.util.TrackingStopReason.ACCOUNT_ID_INVALID, com.pingolin.track.testutil.EnglishWords))
     }
 }

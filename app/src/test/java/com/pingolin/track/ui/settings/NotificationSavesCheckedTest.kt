@@ -37,7 +37,7 @@ class NotificationSavesCheckedTest {
         for (save in saves) {
             val answer = save.groupValues[1]
             assertTrue("${save.value}: its answer is kept", answer.isNotEmpty())
-            val saidAt = source.indexOf("\"Preferences saved\"", save.range.last)
+            val saidAt = source.indexOf("R.string.settings_preferences_saved", save.range.last)
             assertTrue("${save.value}: says it saved", saidAt > 0)
             assertTrue(
                 "${save.value}: checked before it says so",

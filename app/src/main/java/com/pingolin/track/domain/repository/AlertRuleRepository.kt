@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.AlertRuleDao
 import com.pingolin.track.data.local.entity.AlertRuleEntity
 import com.pingolin.track.data.remote.api.TrackApi
@@ -28,6 +29,7 @@ import com.pingolin.track.domain.pending.PendingKind
 import com.pingolin.track.domain.pending.PendingRun
 import com.pingolin.track.util.AccountIds
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +47,8 @@ class AlertRuleRepository @Inject constructor(
     private val currentKeyGate: CurrentKeyGate,
     /** Where an alert set up or changed while this phone is behind waits. */
     private val pendingChanges: PendingChanges,
+    /** What a refusal says, in the phone's language. */
+    private val words: Words,
 ) {
     companion object {
         const val RULE_TYPE_LOW_BATTERY = "low_battery"
@@ -142,7 +146,7 @@ class AlertRuleRepository @Inject constructor(
 
             // The circle to use for encryption, use the first active circle if null
             val encryptionCircleId = circleId
-                ?: return Result.failure(Exception("Circle ID is required for E2EE"))
+                ?: return Result.failure(IllegalStateException("Circle ID is required for E2EE"))
             // Nothing is sealed under a key a removed member may hold. The person's new
             // low-battery alert ([keepIfBehind]) is kept while this phone is behind.
             try {
@@ -210,10 +214,10 @@ class AlertRuleRepository @Inject constructor(
                 // Surface the real reason instead of a generic failure. No subscription is
                 // needed: alert rules are free for everyone (the server applies no gate), so
                 // nothing here says otherwise.
-                Result.failure(RefusedException(when (response.code()) {
-                    403 -> "You can only create alerts for members of your circle."
-                    else -> "Failed to create alert rule"
-                }, response.code(), ApiErrors.codeOf(response)))
+                Result.failure(RefusedException(words.get(when (response.code()) {
+                    403 -> R.string.alerts_repo_members_only
+                    else -> R.string.alerts_repo_rule_create_failed
+                }), response.code(), ApiErrors.codeOf(response)))
             }
         } catch (e: Exception) {
             android.util.Log.e("AlertRuleRepo", "createAlertRule threw (likely encryptData)", e)
@@ -327,7 +331,7 @@ class AlertRuleRepository @Inject constructor(
                 }
                 Result.success(Unit)
             } else {
-                Result.failure(RefusedException("Failed to update alert rule", response.code(), ApiErrors.codeOf(response)))
+                Result.failure(RefusedException(words.get(R.string.alerts_repo_rule_update_failed), response.code(), ApiErrors.codeOf(response)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -372,7 +376,7 @@ class AlertRuleRepository @Inject constructor(
                 alertRuleDao.deleteById(ruleId)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception("Failed to delete alert rule"))
+                Result.failure(Exception(words.get(R.string.alerts_repo_rule_delete_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -454,7 +458,7 @@ class AlertRuleRepository @Inject constructor(
                 }
                 Result.success(RefreshedRules(listed, rules, whole))
             } else {
-                Result.failure(Exception("Failed to fetch alert rules"))
+                Result.failure(Exception(words.get(R.string.alerts_repo_rule_load_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -526,7 +530,7 @@ class AlertRuleRepository @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 Result.success(response.body()!!.data!!.items)
             } else {
-                Result.failure(Exception("Failed to fetch alert events"))
+                Result.failure(IllegalStateException("Failed to fetch alert events"))
             }
         } catch (e: Exception) {
             Result.failure(e)

@@ -68,6 +68,7 @@ class BoundaryAccuracyWiringTest {
             circleRepository = mockk<CircleRepository>(relaxed = true),
             pendingCrossingDao = mockk<com.pingolin.track.data.local.dao.PendingCrossingDao>(relaxed = true),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 

@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.AccessRequestResponse
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.CircleKeyBundleResponse
@@ -29,6 +30,7 @@ import com.pingolin.track.data.remote.dto.OwnWrapSignatureResponse
 import com.pingolin.track.data.remote.dto.PutHeadResponse
 import com.pingolin.track.data.remote.dto.RefreshRecordsResponse
 import com.pingolin.track.data.remote.dto.ServedRefreshRecord
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -256,7 +258,7 @@ class OwnKeyChangeTest {
         assertTrue(repository.ejectMember("c-1", "eve").isSuccess)
         val handOver = repository.transferOwnership("c-1", "alice")
 
-        assertEquals(CircleRepository.HAND_OVER_NOT_DONE, handOver.exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.circle_repo_hand_over_not_done), handOver.exceptionOrNull()?.message)
         verify(exactly = 1) { h.cryptoManager.prepareRecordedRotation("c-1", any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { h.tracksApi.rotateCircleKeys(any(), any()) }
         verify(exactly = 0) { h.cryptoManager.discardUnconfirmedRotation(any()) }

@@ -24,6 +24,7 @@ import com.pingolin.track.data.remote.dto.CircleKeyBundleResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.SelfKeyUnreadableResponse
 import com.pingolin.track.data.remote.dto.StoreSelfKeyRequest
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -75,6 +76,10 @@ class PersonalKeyAdoptionTest {
     @Before
     fun setUp() {
         every { sessionManager.getUserId() } returns "me"
+        // No post-quantum-only statement is kept here: a
+        // relaxed stand-in would answer "kept", and the writers' rule would then hold this account to pairs.
+        every { cryptoManager.ownPqOnly(any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
+        every { cryptoManager.memberPqOnly(any(), any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
         every { sessionManager.getUnusableSelfKeyCopy() } answers { unusableCopy }
         every { sessionManager.setUnusableSelfKeyCopy(any()) } answers { unusableCopy = firstArg() }
         every { cryptoManager.hasCircleKey(self) } returns true
@@ -102,12 +107,13 @@ class PersonalKeyAdoptionTest {
             circleRepository = mockk(relaxed = true),
             boundaryRepository = mockk(relaxed = true),
             placeAlertEvaluator = mockk(relaxed = true),
-            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager),
+            currentKeyGate = CurrentKeyGate(mockk(relaxed = true), cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
             queuedCircleLocationDao = mockk(relaxed = true),
             approximateMembers = com.pingolin.track.util.ApproximateMembersStore.inMemory(),
             newestOwnFix = com.pingolin.track.location.NewestOwnFix(sessionManager),
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+            words = EnglishWords,
         )
     }
 
@@ -433,5 +439,24 @@ class PersonalKeyAdoptionTest {
         coEvery { tracksApi.getSelfKey() } returns Response.success(ApiResponse(success = true, data = served.copy(republishRequested = true), error = null))
         repository.onSilentWake()
         verify(exactly = 2) { cryptoManager.checkPublishedPersonalCopy(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a wake after another device replaced the key adopts it at once, not at the next hourly check`() = runTest {
+        // The hourly check runs while the record names the key this phone holds.
+        slots("mine", "mine")
+        coEvery { tracksApi.getSelfKey() } returns Response.success(ApiResponse(success = true, data = served.copy(userPseudonym = "mine"), error = null))
+        holderSees(uniffi.pingolin_mobile.PublishedCopyStatus.OPENS)
+        repository.ensurePersonalKeyExists()
+        verify(exactly = 0) { cryptoManager.adoptPersonalKey(any(), any(), any(), any(), any(), any()) }
+
+        // Another device publishes a new key (a reset): the record names it, and the
+        // server wakes this phone. No republish request is set.
+        coEvery { tracksApi.getSelfKey() } returns Response.success(ApiResponse(success = true, data = served, error = null))
+        sdkSays(PersonalKeyVerdict.ADOPT)
+        repository.onSilentWake()
+
+        verify(exactly = 1) { cryptoManager.adoptPersonalKey("me", "n9c9", "eph9", 1, "sig9", "recorded") }
+        coVerify(exactly = 0) { tracksApi.storeSelfKey(any()) }
     }
 }

@@ -30,13 +30,32 @@ import com.pingolin.track.R
 import com.pingolin.track.domain.whocansee.SignState
 
 /**
- * The map's sign (who can see you) as one of its five looks: lit while anyone gets this account's location (a
+ * The map's sign (who can see you) as one of its looks: lit while anyone gets this account's location (a
  * shield instead of the dot while it goes as a privacy zone's center), grey while paused, amber while the phone
- * can't send, outlined with nobody else. Its words say the count; its description says the rest.
+ * can't send or sends only while Track runs, outlined with nobody else. Its words say the count; its description
+ * says the rest.
  */
 internal object WhoCanSeeYouPill {
 
-    fun show(button: MaterialButton, state: SignState) {
+    /**
+     * [notificationsOff]: a known minor whose notifications are off. "Notifications off" goes under the state, on a
+     * smaller second line, and first in what is read out: their phone shows no notice of sharing meanwhile.
+     */
+    fun show(button: MaterialButton, state: SignState, notificationsOff: Boolean = false) {
+        showState(button, state)
+        if (notificationsOff) {
+            val off = button.context.getString(R.string.sign_notifications_off)
+            button.text = android.text.SpannableStringBuilder(button.text)
+                .append("\n")
+                .append(off, android.text.style.RelativeSizeSpan(NOTIFICATIONS_OFF_SIZE), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            button.contentDescription = listOf(off, button.contentDescription).joinToString(". ")
+        }
+    }
+
+    /** The second line's size against the pill's 14sp. */
+    internal const val NOTIFICATIONS_OFF_SIZE = 0.86f
+
+    private fun showState(button: MaterialButton, state: SignState) {
         val context = button.context
         val res = context.resources
         fun color(id: Int) = ContextCompat.getColor(context, id)
@@ -52,6 +71,16 @@ internal object WhoCanSeeYouPill {
                     icon = if (zone) R.drawable.ic_sign_shield else R.drawable.ic_sign_dot,
                     // The dot keeps its own white and halo; the shield takes the text's white.
                     iconTint = if (zone) Color.WHITE else null,
+                )
+            }
+            is SignState.Limited -> {
+                // The count, in Not sending's amber look: it reaches them only while Track runs.
+                button.text = res.getQuantityString(R.plurals.sign_count, state.count, state.count)
+                button.contentDescription = res.getQuantityString(R.plurals.sign_cd_limited, state.count, state.count)
+                val text = color(R.color.sign_alert_text)
+                paint(
+                    button, background = color(R.color.sign_alert_bg), text = text, stroke = color(R.color.sign_alert_stroke),
+                    icon = R.drawable.ic_warning, iconTint = text,
                 )
             }
             SignState.Paused -> {

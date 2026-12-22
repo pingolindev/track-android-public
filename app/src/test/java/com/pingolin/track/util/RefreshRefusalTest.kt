@@ -22,6 +22,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.domain.repository.AuthRepository
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.mockk
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -143,6 +144,7 @@ class RefreshRefusalTest {
                 keyStoreRecovery = mockk(relaxed = true),
                 alertRulesReload = mockk(relaxed = true),
                 avatarRepository = dagger.Lazy { mockk<com.pingolin.track.domain.repository.AvatarRepository>(relaxed = true) },
+                words = EnglishWords,
             )
             refresher = TokenRefresher(session) { authRepository }
             // The app's client in miniature: the stored token on every request, and the

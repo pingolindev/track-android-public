@@ -173,7 +173,7 @@ class SecretFieldsTest {
         // Each eye made in code: keepHidden on that layout, once its field has joined it (the layout
         // sets its own delegate then, over any set before).
         val inCode = main.filter { (_, text) -> text.contains("END_ICON_PASSWORD_TOGGLE") }
-        assertEquals(setOf("SettingsFragment.kt", "PasswordInPlacePrompt.kt"), inCode.keys.map { it.name }.toSet())
+        assertEquals(setOf("SettingsFragment.kt", "PasswordInPlacePrompt.kt", "StoreAgeActivity.kt"), inCode.keys.map { it.name }.toSet())
         for ((file, text) in inCode) {
             for (at in Regex("END_ICON_PASSWORD_TOGGLE").findAll(text)) {
                 val after = text.substring(at.range.last).lines().take(6).joinToString("\n")

@@ -32,6 +32,8 @@ import com.pingolin.track.data.remote.dto.CircleResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.PaginatedResponse
 import com.pingolin.track.data.remote.dto.PrivacySettingsResponse
+import com.pingolin.track.testutil.BACKGROUND_WAIT_MS
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.UxEventBus
 import io.mockk.*
@@ -131,13 +133,14 @@ class CircleRepositoryTest {
         locationRepository = locationRepositoryLazy,
         previousIdentityLoader = previousIdentityLoader,
         uxEventBus = UxEventBus(),
-        currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), sessionManager),
+        currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), sessionManager, EnglishWords),
         keyStoreRecovery = keyStoreRecovery,
         pendingChanges = pendingChanges,
         sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
         pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
         approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
         avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
+        words = EnglishWords,
     )
 
     @Test
@@ -895,8 +898,8 @@ class CircleRepositoryTest {
         repository.refreshCircles()
 
         // The fallback is a fire-and-forget sync on IO, hence the timeout.
-        coVerify(timeout = 5_000, exactly = 1) { tracksApi.getPrivacySettings("c-1") }
-        coVerify(timeout = 5_000) { privacySettingDao.insert(match { it.circleId == "c-1" && it.sharingMode == "exact" }) }
+        coVerify(timeout = BACKGROUND_WAIT_MS, exactly = 1) { tracksApi.getPrivacySettings("c-1") }
+        coVerify(timeout = BACKGROUND_WAIT_MS) { privacySettingDao.insert(match { it.circleId == "c-1" && it.sharingMode == "exact" }) }
     }
 
     @Test

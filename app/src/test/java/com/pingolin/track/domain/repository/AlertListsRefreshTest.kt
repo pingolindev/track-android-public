@@ -28,6 +28,7 @@ import com.pingolin.track.data.local.entity.InactivityAlertEntity
 import com.pingolin.track.data.remote.api.CanonicalIdsTrackApi
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.domain.pending.PendingInputs
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.pendingChangesIn
 import com.pingolin.track.testutil.startOnIpv4Loopback
@@ -108,10 +109,11 @@ class AlertListsRefreshTest {
             .allowMainThreadQueries()
             .build()
         val changes = pendingChangesIn(pending, account = ME)
-        rules = AlertRuleRepository(api, db.alertRuleDao(), session, crypto, mockk(relaxed = true), changes)
+        rules = AlertRuleRepository(api, db.alertRuleDao(), session, crypto, mockk(relaxed = true), changes, words = EnglishWords)
         inactivity = InactivityAlertRepository(
             api, db.inactivityAlertDao(), db.localInactivityEventDao(), db.circleMemberDao(), session, crypto,
             mockk(relaxed = true), changes,
+            words = EnglishWords,
         )
     }
 
@@ -246,9 +248,10 @@ class AlertListsRefreshTest {
         val ruleTable = Recording(db.alertRuleDao())
         val alertTable = RecordingAlerts(db.inactivityAlertDao())
         val changes = pendingChangesIn(pending, account = ME)
-        val rules = AlertRuleRepository(api, ruleTable, session, crypto, mockk(relaxed = true), changes)
+        val rules = AlertRuleRepository(api, ruleTable, session, crypto, mockk(relaxed = true), changes, words = EnglishWords)
         val inactivity = InactivityAlertRepository(
             api, alertTable, db.localInactivityEventDao(), db.circleMemberDao(), session, crypto, mockk(relaxed = true), changes,
+            words = EnglishWords,
         )
         repeat(2) {
             server.enqueue(rulePage(ruleJson("r-1")))

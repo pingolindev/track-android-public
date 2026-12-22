@@ -36,6 +36,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,7 +65,8 @@ class AlertHandler @Inject constructor(
     // Lazy for the same reason: SosRepository pulls in the crypto manager, and
     // building that eagerly on the notification path would put key work in front
     // of showing an alert.
-    private val sosRepository: dagger.Lazy<com.pingolin.track.domain.repository.SosRepository>
+    private val sosRepository: dagger.Lazy<com.pingolin.track.domain.repository.SosRepository>,
+    private val words: Words,
 ) {
     companion object {
         private const val TAG = "AlertHandler"
@@ -155,6 +157,12 @@ class AlertHandler @Inject constructor(
          * a key a row or a push can carry (NotificationTickleFetcher.SERVER_METADATA_KEYS).
          */
         internal const val KEY_REPLACES_SHOWN = "replaces_shown"
+
+        /**
+         * "true": the member a local place-alert copy is about is this account, so its words say "You arrived
+         * at a place". Put by PlaceAlertEvaluator; never a key a row or a push can carry (SERVER_METADATA_KEYS).
+         */
+        internal const val KEY_MEMBER_IS_ME = "member_is_me"
         /** Local-only types, raised by this device's own subscriber-side evaluator
          * (PlaceAlertEvaluator). The backend does not emit these; see below. */
         const val TYPE_PLACE_ARRIVAL = "place_arrival"
@@ -232,13 +240,19 @@ class AlertHandler @Inject constructor(
         /** InboxStyle's own limit. */
         private const val GROUP_SUMMARY_MAX_LINES = 5
 
-        /** Body shown at the "generic" detail level: no names, places,
-         *  or message content. Matches the server's privacy-generic copy. */
-        internal const val GENERIC_MESSAGE = "Tap to view"
+        /**
+         * On a place crossing this device found itself (PlaceAlertEvaluator), true. The server's push of a crossing
+         * and the local copy share the place alerts' channel, so this extra is what tells them apart from outside
+         * the app: `adb shell dumpsys notification --noredact` prints it.
+         */
+        const val EXTRA_LOCAL_EVALUATED = "com.pingolin.track.extra.LOCAL_EVALUATED"
 
-        /** Who and where a place notification says when this device can't name them: the local copy's stand-ins. */
-        internal const val UNNAMED_MEMBER = "A member"
-        internal const val UNNAMED_PLACE = "a place"
+        /**
+         * Whom an alert is about, for its sound (SoundTarget): set only by this app's own code from its own reading
+         * of the alert (NotificationTickleFetcher, the monitors, PlaceAlertEvaluator), never copied from a server's
+         * metadata (NotificationTickleFetcher.SERVER_METADATA_KEYS does not hold it).
+         */
+        internal const val KEY_SOUND_PERSON = "sound_person"
 
         /**
          * Ids of group summaries with no children left, given everything currently
@@ -268,6 +282,10 @@ class AlertHandler @Inject constructor(
     )
 
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Whether work this handler started in the background is still running, for tests that wait until it is done. */
+    @VisibleForTesting
+    internal fun backgroundBusy(): Boolean = backgroundScope.coroutineContext[Job]?.children?.any { it.isActive } == true
 
     /**
      * Wake-retry schedule, overridable so tests do not spend the real ~58 seconds.
@@ -348,17 +366,19 @@ class AlertHandler @Inject constructor(
         // A tap goes where [destinationTapIntent] says: the map when the
         // coordinates came along, else the in-app notifications list,
         // which holds the matching personalised record.
-        val userName = data["actor_name"] ?: "A circle member"
+        val userName = data["actor_name"] ?: words.get(R.string.notif_unnamed_circle_member)
         val destLabel = data["dest_label"]
         val intent = destinationTapIntent(data)
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.DESTINATION,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Destination shared",
+            sound = soundFor(TYPE_DESTINATION_SHARED, data),
+            title = words.get(R.string.notif_destination_shared_title),
             message = withEventStamp(
                 if (destLabel != null) {
-                    "$userName created a destination for $destLabel"
+                    words.get(R.string.notif_destination_created_for, userName, destLabel)
                 } else {
-                    "$userName shared a new destination"
+                    words.get(R.string.notif_destination_shared_new, userName)
                 },
                 data,
             ),
@@ -366,7 +386,7 @@ class AlertHandler @Inject constructor(
             priority = NotificationCompat.PRIORITY_DEFAULT,
             group = statusGroup(),
             dedupeKey = dedupeKey,
-            namesOnlyMessage = withEventStamp("$userName shared a new destination", data),
+            namesOnlyMessage = withEventStamp(words.get(R.string.notif_destination_shared_new, userName), data),
         )
     }
 
@@ -383,16 +403,18 @@ class AlertHandler @Inject constructor(
             return
         }
 
-        val userName = data["actor_name"] ?: "A circle member"
+        val userName = data["actor_name"] ?: words.get(R.string.notif_unnamed_circle_member)
         val intent = destinationTapIntent(data)
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.DESTINATION,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Arrived",
+            sound = soundFor(TYPE_DESTINATION_ARRIVAL, data),
+            title = words.get(R.string.notif_destination_arrived_title),
             message = withEventStamp(
                 if (destLabel != null) {
-                    "$userName arrived at $destLabel"
+                    words.get(R.string.notif_destination_arrived, userName, destLabel)
                 } else {
-                    "$userName arrived at their destination"
+                    words.get(R.string.notif_destination_arrived_theirs, userName)
                 },
                 data,
             ),
@@ -400,7 +422,7 @@ class AlertHandler @Inject constructor(
             priority = NotificationCompat.PRIORITY_DEFAULT,
             group = statusGroup(),
             dedupeKey = dedupeKey,
-            namesOnlyMessage = withEventStamp("$userName arrived at their destination", data),
+            namesOnlyMessage = withEventStamp(words.get(R.string.notif_destination_arrived_theirs, userName), data),
         )
     }
 
@@ -417,12 +439,16 @@ class AlertHandler @Inject constructor(
             putExtra("navigate_to", "notifications")
         }
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.DESTINATION,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "You've arrived!",
+            // This account's own arrival: the kind's choice only.
+            sound = com.pingolin.track.domain.sounds.SoundTarget(TYPE_DESTINATION_ARRIVAL),
+            title = words.get(R.string.notif_self_arrived_title),
             // Local event: LocationTrackingService posts this the moment arrival is
             // accepted, so an empty map (stamp = now) is the accurate time.
             message = withEventStamp(
-                if (destLabel != null) "You arrived at $destLabel" else "You arrived at your destination",
+                if (destLabel != null) words.get(R.string.notif_self_arrived_at, destLabel)
+                else words.get(R.string.notif_self_arrived),
                 emptyMap(),
             ),
             intent = intent,
@@ -432,7 +458,7 @@ class AlertHandler @Inject constructor(
             // re-entrant across service restarts, and a second post must
             // replace rather than stack.
             dedupeKey = "self-arrival-$destinationId",
-            namesOnlyMessage = withEventStamp("You arrived at your destination", emptyMap()),
+            namesOnlyMessage = withEventStamp(words.get(R.string.notif_self_arrived), emptyMap()),
         )
     }
 
@@ -498,13 +524,13 @@ class AlertHandler @Inject constructor(
         circleName: String?,
         silent: Boolean,
     ) {
-        val userName = raiserName ?: "A circle member"
-        val circle = circleName ?: "your circle"
+        val unnamed = words.get(R.string.notif_sos_title_unnamed)
+        val named = raiserName?.let { words.get(R.string.notif_sos_title, it) } ?: unnamed
         // No name at the "generic" detail level, the title's included.
         val title = if (sessionManager.getNotificationDetailLevel() == SessionManager.NOTIF_DETAIL_GENERIC) {
-            "A circle member needs attention"
+            unnamed
         } else {
-            "$userName needs attention"
+            named
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -518,14 +544,18 @@ class AlertHandler @Inject constructor(
         }
 
         showNotification(
-            channelId = TrackApplication.SOS_CHANNEL_ID,
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.SOS,
+            // Its own channel once made, with Track's circle sound (SoundChannels.ensureCircleChannel).
+            channelId = com.pingolin.track.domain.sounds.CircleNotifications.channelId(context),
+            sound = com.pingolin.track.domain.sounds.SoundTarget(TYPE_SOS_ALERT),
             title = title,
-            message = "Asked their circle to check on them in $circle",
+            message = circleName?.let { words.get(R.string.notif_sos_body, it) }
+                ?: words.get(R.string.notif_sos_body_unnamed_circle),
             intent = intent,
             priority = NotificationCompat.PRIORITY_MAX,
             group = sosGroup(),
             dedupeKey = key,
-            namesOnlyMessage = "$userName needs attention",
+            namesOnlyMessage = named,
             silent = silent,
         )
     }
@@ -552,8 +582,9 @@ class AlertHandler @Inject constructor(
      */
     private fun handleSosAcknowledged(data: Map<String, String>, dedupeKey: String?) {
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.SOS,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Acknowledged",
+            title = words.get(R.string.notif_sos_acknowledged_title),
             message = sosAcknowledgedCopy(data),
             group = sosGroup(),
             dedupeKey = dedupeKey,
@@ -564,7 +595,8 @@ class AlertHandler @Inject constructor(
     /** Who is responding, with how many others ([KEY_OTHERS_RESPONDING]); "Someone" when unnamed. */
     internal fun sosAcknowledgedCopy(data: Map<String, String>): String =
         NamedNotificationCopy.respondingCopy(
-            data["user_name"]?.takeIf { it.isNotBlank() } ?: "Someone",
+            words,
+            data["user_name"]?.takeIf { it.isNotBlank() } ?: words.get(R.string.notif_someone),
             data[KEY_OTHERS_RESPONDING]?.toIntOrNull() ?: 0,
         )
 
@@ -596,8 +628,9 @@ class AlertHandler @Inject constructor(
      */
     private fun handleSosResolved(data: Map<String, String>, dedupeKey: String?) {
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.SOS,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Resolved",
+            title = words.get(R.string.notif_sos_resolved_title),
             message = sosResolvedCopy(data),
             group = sosGroup(),
             dedupeKey = dedupeKey,
@@ -612,8 +645,8 @@ class AlertHandler @Inject constructor(
      * path reads alike.
      */
     internal fun sosResolvedCopy(data: Map<String, String>): String =
-        data[KEY_CLOSER_NAME]?.takeIf { it.isNotBlank() }?.let { NamedNotificationCopy.closedCopy(it) }
-            ?: serverCopy(data, "A circle member marked the request to check on them resolved")
+        data[KEY_CLOSER_NAME]?.takeIf { it.isNotBlank() }?.let { NamedNotificationCopy.closedCopy(words, it) }
+            ?: serverCopy(data, words.get(R.string.notif_sos_resolved_body))
 
     /**
      * Prefer a finished body someone else already wrote over anything assembled
@@ -651,26 +684,24 @@ class AlertHandler @Inject constructor(
      * doze): a notification read at 9pm about a 7:25pm arrival must not imply it
      * just happened.
      *
-     * Locale- and settings-aware rather than a hardcoded "M/d, h:mm a": the date
-     * skeleton reorders to d/M where that is the convention, and getTimeFormat
-     * honours the device's 24-hour setting (so this reads "28/07, 19:25" in the
-     * places that expect it).
+     * Locale- and settings-aware rather than a hardcoded "M/d, h:mm a": one date-and-time
+     * skeleton, so the date reorders to d/M where that is the convention and the two are
+     * joined as the language joins them, and the hour follows the device's 24-hour setting
+     * (so this reads "28/07, 19:25" in the places that expect it).
      */
     private fun eventStamp(data: Map<String, String>): String {
         val millis = ServerTime.epochMs(data["created_at"]) ?: System.currentTimeMillis()
         val locale = java.util.Locale.getDefault()
-        val date = java.text.SimpleDateFormat(
-            android.text.format.DateFormat.getBestDateTimePattern(locale, "Md"),
+        val skeleton = if (android.text.format.DateFormat.is24HourFormat(context)) "MdHm" else "Mdhm"
+        return java.text.SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton),
             locale,
         ).format(java.util.Date(millis))
-        val time = android.text.format.DateFormat.getTimeFormat(context)
-            .format(java.util.Date(millis))
-        return "$date, $time"
     }
 
     /** Appends [eventStamp] to a notification body. */
     private fun withEventStamp(text: String, data: Map<String, String>): String =
-        "$text · ${eventStamp(data)}"
+        words.get(R.string.notif_with_time, text, eventStamp(data))
 
     /**
      * Show a place crossing once, whichever path delivered it, and never not at all.
@@ -695,40 +726,33 @@ class AlertHandler @Inject constructor(
             )
             return
         }
-        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: UNNAMED_MEMBER
-        val placeName = data["place_name"]?.takeIf { it.isNotBlank() } ?: UNNAMED_PLACE
-        val detailed = serverCopy(
-            data,
-            if (isArrival) "$userName arrived at $placeName" else "$userName left $placeName"
-        )
+        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: words.get(R.string.notif_unnamed_member)
+        val placeName = data["place_name"]?.takeIf { it.isNotBlank() }
+        val isMe = data[KEY_MEMBER_IS_ME] == "true"
+        val detailed = serverCopy(data, crossingCopy(isArrival, isMe, userName, placeName))
         showNotification(
-            // Locally-evaluated crossings get their own channel so a crossing
-            // this device detected itself is distinguishable from a
-            // server-routed push of the same crossing, from outside the app
-            // (`dumpsys notification` exposes `channel=`) as well as in the
-            // user's per-channel notification settings. Same importance, so
-            // where detection happened never changes how loudly it arrives.
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.PLACE_ALERT,
+            // The place alerts' channel, the server's push of the same crossing included: where detection
+            // happened never changes how it sounds.
             channelId = TrackApplication.PLACE_ALERTS_LOCAL_CHANNEL_ID,
+            // The same circle and member as the server's push of it, so both take the same sound.
+            sound = soundFor(TYPE_PLACE_ALERT, data),
+            // Marked as found on this device: the server's push of the same crossing shares the channel (one sound
+            // for place alerts), and `dumpsys notification --noredact` shows this extra instead.
+            localEvaluated = true,
             // Title stays event-type-only on purpose: titles bypass
             // resolveDisplayMessage, so putting the place name here would leak
             // it on the lock screen even at the "generic" detail level the user
             // explicitly chose. The place name lives in the body, which is
             // redacted per that setting.
             title = data["title"]?.takeIf { it.isNotBlank() }
-                ?: if (isArrival) "Arrival" else "Departure",
+                ?: words.get(if (isArrival) R.string.notif_place_arrival_title else R.string.notif_place_departure_title),
             message = withEventStamp(detailed, data),
             group = placesLocalGroup(),
             dedupeKey = dedupeKey,
             // Stamped at every detail level: a time says nothing about who or
             // where, so it survives redaction that removes the place name.
-            namesOnlyMessage = withEventStamp(
-                if (isArrival) {
-                    "$userName arrived at a place"
-                } else {
-                    "$userName left a place"
-                },
-                data,
-            ),
+            namesOnlyMessage = withEventStamp(crossingCopy(isArrival, isMe, userName, place = null), data),
             onlyAlertOnce = data[KEY_REPLACES_SHOWN] == "true",
         )
     }
@@ -741,7 +765,7 @@ class AlertHandler @Inject constructor(
      * device can often read it back (PlaceAlertEvaluator.resolveServerPushCopy,
      * from its own alert's hashes); when it can't, the row's title says which, as it
      * does for the Alerts list (NamedNotificationCopy.placeRowIsArrival). A title
-     * that doesn't either has nothing guessed from it: the push says "Place Alert",
+     * that doesn't either has nothing guessed from it: the push says "Place alert",
      * and "A member · a place" (detailedPlaceCopy's no-direction shape).
      */
     private fun handleDirectionlessPlaceAlert(data: Map<String, String>, dedupeKey: String?) =
@@ -796,23 +820,30 @@ class AlertHandler @Inject constructor(
             // local copy's shape ("A member arrived at a place"): never the server's, whose
             // row says "Member {} a place" and whose direct push "A family member arrived at
             // a saved location".
-            val words = (copy ?: PlaceAlertEvaluator.ServerPushCopy(UNNAMED_MEMBER, UNNAMED_PLACE, transition = null))
+            val said = (copy ?: PlaceAlertEvaluator.ServerPushCopy(words.get(R.string.notif_unnamed_member), placeName = null, transition = null))
                 .copy(transition = transition)
             showNotification(
-                channelId = TrackApplication.ALERTS_CHANNEL_ID,
+                kind = com.pingolin.track.domain.vermont.MinorPushKinds.PLACE_ALERT,
+                // The place alerts' channel, as the local copy that replaces it: the first post is the one heard, so
+                // the sound a person picks for place alerts must be on it.
+                channelId = TrackApplication.PLACE_ALERTS_LOCAL_CHANNEL_ID,
+                // Who crossed is the member the push names, as the copy's name is.
+                sound = com.pingolin.track.domain.sounds.SoundTarget(TYPE_PLACE_ALERT, circleIdOf(data), AccountIds.canonical(userId)),
                 // Event-type only, named or not, as the local copy's: the push and the copy that replaces
                 // it carry the same title, and a title never contradicts its body. Never the server's row
                 // title ("Member arrived at a place" over "Alice arrived at Home").
-                title = when (transition) {
-                    PlaceAlertRules.Transition.ENTER -> "Arrival"
-                    PlaceAlertRules.Transition.EXIT -> "Departure"
-                    null -> "Place Alert"
-                },
-                message = withEventStamp(detailedPlaceCopy(words), data),
+                title = words.get(
+                    when (transition) {
+                        PlaceAlertRules.Transition.ENTER -> R.string.notif_place_arrival_title
+                        PlaceAlertRules.Transition.EXIT -> R.string.notif_place_departure_title
+                        null -> R.string.notif_place_alert_title
+                    },
+                ),
+                message = withEventStamp(detailedPlaceCopy(said), data),
                 // The bundle its local copy will be in, so replacing it never moves it (GROUP_PLACES_LOCAL).
                 group = placesLocalGroup(),
                 dedupeKey = dedupeKey,
-                namesOnlyMessage = withEventStamp(namesOnlyPlaceCopy(words), data),
+                namesOnlyMessage = withEventStamp(namesOnlyPlaceCopy(said), data),
             )
             driveLocalEvaluation(placeId, userId, dedupeKey)
         }
@@ -868,24 +899,35 @@ class AlertHandler @Inject constructor(
      * paths do not read as two different features.
      *
      * A direction neither the hash nor the row's title gives up drops the verb rather
-     * than inventing one, and the title says "Place Alert". The server's own title
+     * than inventing one, and the title says "Place alert". The server's own title
      * ("Member arrived at a place") is read but not shown: every place push is titled
      * by its event type, as its local copy is.
      */
     internal fun detailedPlaceCopy(copy: PlaceAlertEvaluator.ServerPushCopy): String =
         when (copy.transition) {
-            PlaceAlertRules.Transition.ENTER -> "${copy.memberName} arrived at ${copy.placeName}"
-            PlaceAlertRules.Transition.EXIT -> "${copy.memberName} left ${copy.placeName}"
-            null -> "${copy.memberName} · ${copy.placeName}"
+            PlaceAlertRules.Transition.ENTER -> crossingCopy(true, copy.memberIsMe, copy.memberName, copy.placeName)
+            PlaceAlertRules.Transition.EXIT -> crossingCopy(false, copy.memberIsMe, copy.memberName, copy.placeName)
+            null -> copy.placeName?.let { words.get(R.string.notif_place_no_direction, copy.memberName, it) }
+                ?: words.get(R.string.notif_place_no_direction_somewhere, copy.memberName)
         }
 
     /** The same at "Names only": who, never where. */
     internal fun namesOnlyPlaceCopy(copy: PlaceAlertEvaluator.ServerPushCopy): String =
         when (copy.transition) {
-            PlaceAlertRules.Transition.ENTER -> "${copy.memberName} arrived at a place"
-            PlaceAlertRules.Transition.EXIT -> "${copy.memberName} left a place"
+            PlaceAlertRules.Transition.ENTER -> crossingCopy(true, copy.memberIsMe, copy.memberName, place = null)
+            PlaceAlertRules.Transition.EXIT -> crossingCopy(false, copy.memberIsMe, copy.memberName, place = null)
             null -> copy.memberName
         }
+
+    /**
+     * A crossing in a direction: "Alice arrived at Home", "Alice left a place" with no [place], and in the
+     * second person when [me] ("You arrived at Home"), whose verbs differ in most languages.
+     */
+    private fun crossingCopy(arrival: Boolean, me: Boolean, member: String, place: String?): String = when {
+        !me -> NamedNotificationCopy.crossingCopy(words, arrival, member, place)
+        place != null -> words.get(if (arrival) R.string.notif_place_you_arrived else R.string.notif_place_you_left, place)
+        else -> words.get(if (arrival) R.string.notif_place_you_arrived_somewhere else R.string.notif_place_you_left_somewhere)
+    }
 
     private fun handlePlaceArrival(data: Map<String, String>, dedupeKey: String?) =
         handlePlaceCrossing(data, dedupeKey, isArrival = true)
@@ -894,40 +936,44 @@ class AlertHandler @Inject constructor(
         handlePlaceCrossing(data, dedupeKey, isArrival = false)
 
     private fun handleCheckIn(data: Map<String, String>, dedupeKey: String?) {
-        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: "A member"
+        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: words.get(R.string.notif_unnamed_member)
         val checkInType = data["check_in_type"] ?: "general"
         val message = data["message"]
         // Where they checked in: a place this device holds (NotificationTickleFetcher), shown
         // only at full detail: names-only says who, never where.
         val placeName = data["place_name"]?.takeIf { it.isNotBlank() }
 
-        val title = when (checkInType) {
-            "safe_arrival" -> "Safe Arrival"
-            "emergency_ok" -> "All Clear"
-            else -> "Check-in"
-        }
+        val title = words.get(
+            when (checkInType) {
+                "safe_arrival" -> R.string.notif_check_in_safe_arrival_title
+                "emergency_ok" -> R.string.notif_check_in_all_clear_title
+                else -> R.string.notif_check_in_title
+            },
+        )
 
         val text = when {
-            message != null -> "$userName: $message"
-            placeName != null -> "$userName checked in at $placeName"
-            else -> "$userName checked in"
+            message != null -> words.get(R.string.notif_check_in_message, userName, message)
+            placeName != null -> words.get(R.string.notif_checked_in_at, userName, placeName)
+            else -> words.get(R.string.notif_checked_in, userName)
         }
 
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.CHECK_IN,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
+            sound = soundFor(TYPE_CHECK_IN, data),
             title = title,
             message = text,
             group = messagesGroup(),
             dedupeKey = dedupeKey,
             // Names-only drops the free-text check-in message: it's the
             // closest thing Track has to chat content.
-            namesOnlyMessage = "$userName checked in",
+            namesOnlyMessage = words.get(R.string.notif_checked_in, userName),
         )
     }
 
     private fun handleCircleInvite(data: Map<String, String>, dedupeKey: String?) {
-        val inviterName = data["inviter_name"] ?: "Someone"
-        val circleName = data["circle_name"] ?: "a circle"
+        val inviterName = data["inviter_name"] ?: words.get(R.string.notif_someone)
+        val circleName = data["circle_name"]
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -935,15 +981,24 @@ class AlertHandler @Inject constructor(
         }
 
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.CIRCLE_INVITE,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Circle Invitation",
-            message = "$inviterName invited you to join $circleName",
+            sound = com.pingolin.track.domain.sounds.SoundTarget(TYPE_CIRCLE_INVITE),
+            title = words.get(R.string.notif_invite_title),
+            message = circleName?.let {
+                words.get(
+                    R.string.notif_invite_body,
+                    inviterName,
+                    com.pingolin.track.ui.circles.circleNameIn(words, R.string.notif_invite_body, 2, it),
+                )
+            }
+                ?: words.get(R.string.notif_invite_body_unnamed_circle, inviterName),
             intent = intent,
             group = messagesGroup(),
             // One banner per circle's invitation, however often it's sent, so the answer can
             // take it down: [cancelInvite].
             dedupeKey = circleIdOf(data)?.let { inviteNotificationKey(it) } ?: dedupeKey,
-            namesOnlyMessage = "$inviterName invited you to a circle",
+            namesOnlyMessage = words.get(R.string.notif_invite_body_names_only, inviterName),
         )
     }
 
@@ -985,8 +1040,9 @@ class AlertHandler @Inject constructor(
         }
 
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.ACCOUNT,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Someone asked to take over your circle",
+            title = words.get(R.string.ownership_claim_title),
             message = ownershipClaimNamedCopy(data, withCircle = true) ?: ownershipClaimCopy(data),
             intent = intent,
             group = messagesGroup(),
@@ -1003,12 +1059,15 @@ class AlertHandler @Inject constructor(
      */
     internal fun ownershipClaimNamedCopy(data: Map<String, String>, withCircle: Boolean): String? {
         val who = data["user_name"]?.takeIf { it.isNotBlank() } ?: return null
-        val circle = data["circle_name"]?.takeIf { withCircle && it.isNotBlank() } ?: "one of your circles"
-        val deadline = OwnershipClaimFormat.parseTimestamp(data["resolves_at"])
-            ?.let { " If you do nothing, it transfers to them on ${OwnershipClaimFormat.deadlineText(it)}." }
-            .orEmpty()
-        // The app by its own name, as the e-mails say it.
-        return "$who asked to take over $circle.$deadline Open Pingolin Track to refuse."
+        val circle = data["circle_name"]?.takeIf { withCircle && it.isNotBlank() }
+        val deadline = OwnershipClaimFormat.parseTimestamp(data["resolves_at"])?.let { OwnershipClaimFormat.deadlineText(it) }
+        // The app by its own name, as the e-mails say it; "one of your circles" with no [circle].
+        return when {
+            circle != null && deadline != null -> words.get(R.string.ownership_claim_named_deadline, who, circle, deadline)
+            circle != null -> words.get(R.string.ownership_claim_named, who, circle)
+            deadline != null -> words.get(R.string.ownership_claim_named_any_deadline, who, deadline)
+            else -> words.get(R.string.ownership_claim_named_any, who)
+        }
     }
 
     /**
@@ -1031,12 +1090,10 @@ class AlertHandler @Inject constructor(
 
     private fun ownershipClaimFallback(data: Map<String, String>): String {
         val deadline = OwnershipClaimFormat.parseTimestamp(data["resolves_at"])
-        val opening = "An admin has asked to take over one of your circles."
         return if (deadline != null) {
-            "$opening If you do nothing, it transfers to them on " +
-                "${OwnershipClaimFormat.deadlineText(deadline)}. Open Pingolin Track to refuse."
+            words.get(R.string.ownership_claim_body_deadline, OwnershipClaimFormat.deadlineText(deadline))
         } else {
-            "$opening Open Pingolin Track to refuse."
+            words.get(R.string.ownership_claim_body)
         }
     }
 
@@ -1061,8 +1118,9 @@ class AlertHandler @Inject constructor(
         }
 
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.OTHER,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Your request to take over was refused",
+            title = words.get(R.string.ownership_refused_title),
             message = ownershipRefusedNamedCopy(data) ?: ownershipRefusedCopy(data),
             intent = intent,
             // News, not a deadline: nothing is asked of them.
@@ -1077,12 +1135,12 @@ class AlertHandler @Inject constructor(
     /** The refusal naming its circle, when this phone could (NotificationNames, the tickle path); else null. */
     internal fun ownershipRefusedNamedCopy(data: Map<String, String>): String? {
         val circle = data["circle_name"]?.takeIf { it.isNotBlank() } ?: return null
-        return "The owner refused your request to take over $circle. It stays theirs."
+        return words.get(R.string.ownership_refused_in, circle)
     }
 
     /** The refusal's body: the server's, else the same words. */
     internal fun ownershipRefusedCopy(data: Map<String, String>): String =
-        serverCopy(data, "The owner refused your request to take over the circle. It stays theirs.")
+        serverCopy(data, words.get(R.string.ownership_refused))
 
     /**
      * The claim completed and the circle changed hands.
@@ -1099,8 +1157,9 @@ class AlertHandler @Inject constructor(
         }
 
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.OTHER,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Circle ownership changed",
+            title = words.get(R.string.ownership_transferred_title),
             message = ownershipTransferredCopy(data),
             intent = intent,
             group = messagesGroup(),
@@ -1122,8 +1181,9 @@ class AlertHandler @Inject constructor(
             putExtra("navigate_to", "circles")
         }
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.OTHER,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Location sharing resumed",
+            title = words.get(R.string.notif_privacy_resumed_title),
             // Stamped with the row's time: fetched late, it must not read as just now.
             message = withEventStamp(detailed, data),
             intent = intent,
@@ -1137,8 +1197,8 @@ class AlertHandler @Inject constructor(
     /** The resumed notice at full detail, naming the circle when this device knows its name, and with no names. */
     internal fun privacyResumedCopy(data: Map<String, String>): Pair<String, String> {
         val circle = data["circle_name"]?.takeIf { it.isNotBlank() }
-        val anyCircle = "Your pause has ended, and your circle can see your location again."
-        return (if (circle != null) "Your pause in $circle has ended, and $circle can see your location again." else anyCircle) to anyCircle
+        val anyCircle = words.get(R.string.notif_privacy_resumed)
+        return (circle?.let { words.get(R.string.notif_privacy_resumed_in, it) } ?: anyCircle) to anyCircle
     }
 
     /** Read the circle list again, quietly ([com.pingolin.track.worker.PrivacyCheckWorker]); tests watch it. */
@@ -1156,7 +1216,7 @@ class AlertHandler @Inject constructor(
      * the new owner nor the former one, and the payload identifies neither anyway.
      */
     internal fun ownershipTransferredCopy(data: Map<String, String>): String =
-        serverCopy(data, "A circle you are in has a new owner.")
+        serverCopy(data, words.get(R.string.ownership_transferred))
 
     /**
      * A new member joining makes any member's app hand them the circle
@@ -1190,8 +1250,10 @@ class AlertHandler @Inject constructor(
         if (data[KEY_MEMBER_JOINED_SHOWN] == "1") {
             val (detailed, namesOnly) = memberJoinedCopy(data)
             showNotification(
+                kind = com.pingolin.track.domain.vermont.MinorPushKinds.MEMBER_JOINED,
                 channelId = TrackApplication.ALERTS_CHANNEL_ID,
-                title = "New circle member",
+                sound = com.pingolin.track.domain.sounds.SoundTarget(TYPE_MEMBER_JOINED, circleIdOf(data)),
+                title = words.get(R.string.notif_member_joined_title),
                 message = detailed,
                 group = messagesGroup(),
                 dedupeKey = dedupeKey,
@@ -1206,11 +1268,11 @@ class AlertHandler @Inject constructor(
      * (`circle_name`).
      */
     internal fun memberJoinedCopy(data: Map<String, String>): Pair<String, String> {
-        val who = data["user_name"]?.takeIf { it.isNotBlank() } ?: "Someone"
+        val who = data["user_name"]?.takeIf { it.isNotBlank() } ?: words.get(R.string.notif_someone)
         val circle = data["circle_name"]?.takeIf { it.isNotBlank() }
         // What the newcomer is shown, as the server's notice says it (`data["body"]`, the row's).
-        val history = com.pingolin.track.domain.repository.NamedNotificationCopy.joinedSecondSentence(data["body"])
-        return "$who joined ${circle ?: "a circle you are in"}. $history" to "$who joined a circle you are in. $history"
+        return NamedNotificationCopy.joinedCopy(words, who, circle, data["body"]) to
+            NamedNotificationCopy.joinedCopy(words, who, circle = null, body = data["body"])
     }
 
     /** Where member_joined's work goes ([performMemberJoined]); tests run it in place. */
@@ -1261,13 +1323,22 @@ class AlertHandler @Inject constructor(
     }
 
     private fun handleLowBattery(data: Map<String, String>, dedupeKey: String?) {
-        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: "A member"
-        val batteryLevel = data["battery_level"] ?: "low"
+        val userName = data["user_name"]?.takeIf { it.isNotBlank() }
+        val batteryLevel = data["battery_level"]
+        // Unnamed and with no level, each its own sentence: "A member's phone…", "…battery is low".
+        val message = when {
+            userName != null && batteryLevel != null -> words.get(R.string.notif_low_battery_body, userName, batteryLevel)
+            userName != null -> words.get(R.string.notif_low_battery_body_no_level, userName)
+            batteryLevel != null -> words.get(R.string.notif_low_battery_body_unnamed, batteryLevel)
+            else -> words.get(R.string.notif_low_battery_body_unnamed_no_level)
+        }
 
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.SAFETY_ALERT,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Low Battery",
-            message = "$userName's phone is at $batteryLevel%",
+            sound = soundFor(TYPE_LOW_BATTERY, data),
+            title = words.get(R.string.notif_low_battery_title),
+            message = message,
             group = statusGroup(),
             dedupeKey = dedupeKey,
         )
@@ -1275,10 +1346,12 @@ class AlertHandler @Inject constructor(
 
     private fun handleOffline(data: Map<String, String>, dedupeKey: String?) {
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.SAFETY_ALERT,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
+            sound = soundFor(TYPE_OFFLINE, data),
             // As the bell, the list and the history name it: what was seen, not a cause.
-            title = "Inactivity",
-            message = inactivityMessage(context, data),
+            title = words.get(R.string.notif_inactivity_title),
+            message = inactivityMessage(words, data),
             group = statusGroup(),
             dedupeKey = dedupeKey,
         )
@@ -1291,9 +1364,11 @@ class AlertHandler @Inject constructor(
      * notice, the check-in itself tells the circle.
      */
     private fun handleMissedCheckIn(data: Map<String, String>, dedupeKey: String?) {
-        val title = context.getString(R.string.missed_check_in_title)
+        val title = words.get(R.string.missed_check_in_title)
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.CHECK_IN,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
+            sound = soundFor(TYPE_MISSED_CHECK_IN, data),
             title = title,
             message = data[KEY_MISSED_CHECK_IN]?.takeIf { it.isNotBlank() } ?: title,
             group = statusGroup(),
@@ -1305,11 +1380,13 @@ class AlertHandler @Inject constructor(
      *  The inverse of [handleOffline]; fired locally by the inactivity evaluator
      *  and by the server's `inactivity_recovered` push. */
     private fun handleBackOnline(data: Map<String, String>, dedupeKey: String?) {
-        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: "A member"
+        val userName = data["user_name"]?.takeIf { it.isNotBlank() } ?: words.get(R.string.notif_unnamed_member)
         showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.SAFETY_ALERT,
             channelId = TrackApplication.ALERTS_CHANNEL_ID,
-            title = "Back Online",
-            message = "$userName is sharing location again",
+            sound = soundFor(TYPE_BACK_ONLINE, data),
+            title = words.get(R.string.notif_back_online_title),
+            message = words.get(R.string.notif_back_online_body, userName),
             group = statusGroup(),
             dedupeKey = dedupeKey,
         )
@@ -1321,6 +1398,28 @@ class AlertHandler @Inject constructor(
         val summaryTitle: String
     )
 
+    /** The account's sound choices on this phone; tests put their own. Read on every post, never cached. */
+    internal var soundSettings: com.pingolin.track.domain.sounds.SoundSettingsStore? = null
+
+    private fun soundSettings(): com.pingolin.track.domain.sounds.SoundSettingsStore? =
+        soundSettings ?: com.pingolin.track.domain.sounds.NotificationSounds.store(context)
+
+    /** [type]'s sound target from [data]: its circle, and the person this app read it is about. */
+    private fun soundFor(type: String, data: Map<String, String>) = com.pingolin.track.domain.sounds.SoundTarget(
+        type,
+        circleId = circleIdOf(data),
+        personId = AccountIds.canonical(data[KEY_SOUND_PERSON]),
+    )
+
+    /** Where [target]'s post goes (SoundRouter); where the code says when the choices can't be read. */
+    private fun soundRoute(target: com.pingolin.track.domain.sounds.SoundTarget, channelId: String, silent: Boolean) = runCatching {
+        val settings = runCatching { soundSettings()?.read() }.getOrNull()
+        com.pingolin.track.domain.sounds.SoundRouter.route(context, target, settings, sessionManager.getUserId(), channelId, silent)
+    }.getOrElse {
+        Log.w(TAG, "Sound route failed: ${it.javaClass.simpleName}")
+        com.pingolin.track.domain.sounds.SoundRouter.Route(channelId, silent)
+    }
+
     /**
      * Show a notification, optionally bundled into a group.
      *
@@ -1331,12 +1430,18 @@ class AlertHandler @Inject constructor(
      *   don't have a stable server id).
      * @param namesOnlyMessage Variant of [message] for the "names only"
      *   detail level: keeps who but drops places/locations/message content.
-     *   Callers whose message contains no place or content can omit it:
+     *   Callers whose message contains no place or content can omit it;
      *   the detailed message is reused.
      * @param silent Shown with no sound or vibration, whatever its channel's
      *   (NotificationCompat's setSilent).
+     * @param localEvaluated A place crossing this device found itself ([EXTRA_LOCAL_EVALUATED]).
      */
     private fun showNotification(
+        /**
+         * What it is about, for a minor's phone in Vermont: nothing of a kind the
+         * minor hasn't turned on, and nothing in [00:00, 06:01) America/New_York.
+         */
+        kind: String,
         channelId: String,
         title: String,
         message: String,
@@ -1348,6 +1453,9 @@ class AlertHandler @Inject constructor(
         silent: Boolean = false,
         /** An update of a notification the user already heard: replaced, not sounded again. */
         onlyAlertOnce: Boolean = false,
+        localEvaluated: Boolean = false,
+        /** What the alert is about, for its sound; null keeps [channelId] and [silent]. */
+        sound: com.pingolin.track.domain.sounds.SoundTarget? = null,
     ) {
         // Display-verbosity is a per-device, render-time choice (mirrors
         // Signal's Settings → Notifications → Show). Titles stay as passed:
@@ -1356,6 +1464,17 @@ class AlertHandler @Inject constructor(
         // "Notification" would bury exactly the alert that must never be
         // ignored. The in-app bell list is untouched; it sits behind the
         // app lock and always shows full detail.
+        if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, kind)) {
+            Log.i(TAG, "Not posted: held")
+            return
+        }
+        val route = sound?.let { soundRoute(it, channelId, silent) }
+        val postChannel = if (route == null) channelId else route.channelId ?: run {
+            // The person turned this kind's channel off: it stays their switch, whatever sound was picked.
+            Log.i(TAG, "Not posted: its channel is off")
+            return
+        }
+        val postSilent = route?.silent ?: silent
         val displayMessage = resolveDisplayMessage(message, namesOnlyMessage ?: message)
         val pendingIntent = if (intent != null) {
             PendingIntent.getActivity(
@@ -1370,18 +1489,21 @@ class AlertHandler @Inject constructor(
             )
         }
 
-        val notificationBuilder = NotificationCompat.Builder(context, channelId)
+        val notificationBuilder = NotificationCompat.Builder(context, postChannel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(displayMessage)
             .setPriority(priority)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .setSilent(silent)
+            .setSilent(postSilent)
             .setOnlyAlertOnce(onlyAlertOnce)
 
         if (group != null) {
             notificationBuilder.setGroup(group.key)
+        }
+        if (localEvaluated) {
+            notificationBuilder.addExtras(android.os.Bundle().apply { putBoolean(EXTRA_LOCAL_EVALUATED, true) })
         }
 
         val notification = notificationBuilder.build()
@@ -1397,7 +1519,7 @@ class AlertHandler @Inject constructor(
         notificationManager.notify(notificationId, notification)
 
         if (group != null) {
-            showGroupSummary(notificationManager, channelId, group, priority, displayMessage)
+            showGroupSummary(notificationManager, postChannel, group, priority, displayMessage)
         }
         pruneEmptyGroupSummaries(notificationManager)
     }
@@ -1451,7 +1573,8 @@ class AlertHandler @Inject constructor(
     internal fun resolveDisplayMessage(detailed: String, namesOnly: String): String =
         when (sessionManager.getNotificationDetailLevel()) {
             SessionManager.NOTIF_DETAIL_NAMES -> namesOnly
-            SessionManager.NOTIF_DETAIL_GENERIC -> GENERIC_MESSAGE
+            // No names, places or message content: as the server's generic words.
+            SessionManager.NOTIF_DETAIL_GENERIC -> words.get(R.string.notif_generic_body)
             else -> detailed
         }
 
@@ -1553,11 +1676,11 @@ class AlertHandler @Inject constructor(
     }
 
     // Convenience methods for creating notification groups
-    private fun sosGroup() = NotificationGroup(GROUP_SOS, SUMMARY_ID_SOS, "Circle notifications")
+    private fun sosGroup() = NotificationGroup(GROUP_SOS, SUMMARY_ID_SOS, words.get(R.string.notif_circle_notifications))
     private fun placesLocalGroup() =
-        NotificationGroup(GROUP_PLACES_LOCAL, SUMMARY_ID_PLACES_LOCAL, "Place Alerts")
-    private fun statusGroup() = NotificationGroup(GROUP_STATUS, SUMMARY_ID_STATUS, "Status Updates")
-    private fun messagesGroup() = NotificationGroup(GROUP_MESSAGES, SUMMARY_ID_MESSAGES, "Messages")
+        NotificationGroup(GROUP_PLACES_LOCAL, SUMMARY_ID_PLACES_LOCAL, words.get(R.string.notification_channel_places))
+    private fun statusGroup() = NotificationGroup(GROUP_STATUS, SUMMARY_ID_STATUS, words.get(R.string.notif_group_status))
+    private fun messagesGroup() = NotificationGroup(GROUP_MESSAGES, SUMMARY_ID_MESSAGES, words.get(R.string.notif_group_messages))
 }
 
 /**
@@ -1567,6 +1690,6 @@ class AlertHandler @Inject constructor(
  * (NotificationTickleFetcher.alertDataFor), and an inactivity alert says only what this app
  * itself knows. A name not readable yet is "A member".
  */
-internal fun inactivityMessage(context: Context, data: Map<String, String>): String =
+internal fun inactivityMessage(words: Words, data: Map<String, String>): String =
     data[AlertHandler.KEY_INACTIVE_SINCE]?.takeIf { it.isNotBlank() }
-        ?: context.getString(R.string.inactivity_no_time, data["user_name"]?.takeIf { it.isNotBlank() } ?: "A member")
+        ?: words.get(R.string.inactivity_no_time, data["user_name"]?.takeIf { it.isNotBlank() } ?: words.get(R.string.notif_unnamed_member))

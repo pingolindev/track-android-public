@@ -18,6 +18,10 @@
 
 package com.pingolin.track.ui.settings
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.pingolin.track.R
+
 /**
  * The rows of the notification-categories dialog, and (the point of this file)
  * which of them are actually preferences.
@@ -52,8 +56,8 @@ package com.pingolin.track.ui.settings
 object NotificationCategories {
 
     data class Category(
-        /** The row's name on its own, without any lock wording. */
-        val label: String,
+        /** The row's name on its own, without any lock wording: the same words as a Vermont minor's row for it. */
+        @StringRes val label: Int,
         /** Server column for the push opt-out. Null means there is nothing to opt out of. */
         val pushKey: String?,
         /** Server column for the email opt-out. Null means the category has no email channel. */
@@ -63,7 +67,9 @@ object NotificationCategories {
         val isLocked: Boolean get() = pushKey == null
 
         /** What the push list shows. A locked row says so where the user is reading. */
-        val pushRowLabel: String get() = if (isLocked) "$label: always on" else label
+        fun pushRowLabel(resources: Resources): String =
+            if (isLocked) resources.getString(R.string.settings_notif_always_on, resources.getString(label))
+            else resources.getString(label)
     }
 
     /**
@@ -78,7 +84,7 @@ object NotificationCategories {
      * It is still listed, still explained, and still in the dialog the user opened
      * looking for it.
      */
-    val lockedStatement: String get() = ALL.single { it.isLocked }.pushRowLabel
+    fun lockedStatement(resources: Resources): String = ALL.single { it.isLocked }.pushRowLabel(resources)
 
     /**
      * Shown above the push list, so the reason is on screen before the user goes
@@ -92,21 +98,20 @@ object NotificationCategories {
      * and what arrives is a circle notification; the guarantee the app can make is
      * about delivery, not about rescue. See [BANNED_COPY].
      */
-    const val LOCKED_NOTE: String =
-        "Circle notifications can't be turned off and ignore quiet hours, so you always " +
-            "see when someone in your circle asks for attention."
+    @StringRes
+    val LOCKED_NOTE: Int = R.string.settings_notif_locked_note
 
     /**
      * The e-mail step's line beside the locked row. Circle notifications are e-mailed to every
      * member with an address whatever is set here: `sos_email` governs nothing, as `sos_push`
      * doesn't. Shown, as on the web, rather than left a silent gap.
      */
-    const val EMAIL_LOCKED_NOTE: String =
-        "When someone in your circle asks for attention, you are always emailed too, " +
-            "whatever is set here."
+    @StringRes
+    val EMAIL_LOCKED_NOTE: Int = R.string.settings_notif_email_locked_note
 
     /** Said on the spot if someone taps the locked row anyway. */
-    const val LOCKED_TOAST: String = "Circle notifications can't be turned off."
+    @StringRes
+    val LOCKED_TOAST: Int = R.string.settings_notif_locked_toast
 
     /**
      * Words this screen must never use, checked by
@@ -132,16 +137,16 @@ object NotificationCategories {
      * has just been given control of.
      */
     val ALL: List<Category> = listOf(
-        Category("Circle invites", "circle_invite_push", "circle_invite_email"),
-        Category("Member joined", "member_joined_push", "member_joined_email"),
-        Category("Place alerts", "place_alert_push", "place_alert_email"),
+        Category(R.string.vermont_kind_circle_invite, "circle_invite_push", "circle_invite_email"),
+        Category(R.string.vermont_kind_member_joined, "member_joined_push", "member_joined_email"),
+        Category(R.string.vermont_kind_place_alert, "place_alert_push", "place_alert_email"),
         // Push only: low battery and inactivity are judged on the watcher's own phone, so the
         // server never learns who watches whom, and an e-mail would hand it every firing. Nothing
         // sends them by e-mail, so there is no e-mail switch for them.
-        Category("Safety alerts", "safety_alert_push", null),
-        Category("Circle notifications", null, null),
-        Category("Check-ins", "check_in_push", null),
-        Category("Destinations", "destination_push", null),
+        Category(R.string.vermont_kind_safety_alert, "safety_alert_push", null),
+        Category(R.string.vermont_kind_sos, null, null),
+        Category(R.string.vermont_kind_check_in, "check_in_push", null),
+        Category(R.string.vermont_kind_destination, "destination_push", null),
     )
 
     /** Rows the user can actually change. */

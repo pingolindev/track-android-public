@@ -28,6 +28,7 @@ import com.pingolin.track.domain.repository.AlertRuleRepository
 import com.pingolin.track.domain.repository.CheckInRepository
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.InactivityAlertRepository
+import com.pingolin.track.testutil.BACKGROUND_WAIT_MS
 import com.pingolin.track.util.InactivityWatches
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -128,8 +129,23 @@ class AlertHistoryCheckInsTest {
         val history = AlertEventsViewModel(alertRules, inactivity, circles, checkIns, session)
         backgroundScope.launch(dispatcher) { history.checkInItems.collect {} }
         backgroundScope.launch(dispatcher) { history.checkInsFailed.collect {} }
-        advanceUntilIdle()
+        settle(history)
         return history
+    }
+
+    /**
+     * Runs the test dispatcher until [history]'s load is done. The alerts open on Dispatchers.Default, a real thread
+     * advanceUntilIdle doesn't wait for: one still running when a test ended came back to the Main that tearDown had
+     * reset, and failed the next test ("Dispatchers.Main was accessed when ... the test dispatcher was unset").
+     */
+    private fun TestScope.settle(history: AlertEventsViewModel) {
+        val until = System.currentTimeMillis() + BACKGROUND_WAIT_MS
+        advanceUntilIdle()
+        while (history.uiState.value != AlertEventsUiState.Idle && System.currentTimeMillis() < until) {
+            Thread.sleep(5)
+            advanceUntilIdle()
+        }
+        assertEquals("the load ended", AlertEventsUiState.Idle, history.uiState.value)
     }
 
     @Test
@@ -209,7 +225,7 @@ class AlertHistoryCheckInsTest {
         onServer[C1] = listOf(checkIn("k-1", C1, ALICE, 1), checkIn("k-5", C1, ALICE, 0))
 
         history.refreshEvents()
-        advanceUntilIdle()
+        settle(history)
 
         assertEquals(setOf("check-in:k-1", "check-in:k-5"), history.checkInItems.value.map { it.id }.toSet())
     }

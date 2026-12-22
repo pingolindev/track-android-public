@@ -18,6 +18,9 @@
 
 package com.pingolin.track.util
 
+import android.content.Context
+import com.pingolin.track.R
+
 /**
  * The App Lock PIN's tries, one count for everything that checks it: the unlock, and Settings before
  * it turns the lock off or replaces it. Five wrong in a row lock it for 30 seconds,
@@ -62,12 +65,15 @@ object PinAttempts {
     }
 
     /** The unlock's own words for a refused try. */
-    fun refusal(outcome: Outcome): String? = when (outcome) {
+    fun refusal(context: Context, outcome: Outcome): String? = when (outcome) {
         Outcome.Right -> null
-        is Outcome.Wrong -> "Incorrect PIN. ${outcome.remaining} attempt${if (outcome.remaining != 1) "s" else ""} remaining."
-        Outcome.LockedNow -> "Too many failed attempts. Locked for 30 seconds."
+        is Outcome.Wrong -> context.resources.getQuantityString(R.plurals.app_lock_pin_wrong, outcome.remaining, outcome.remaining)
+        Outcome.LockedNow -> (LOCKOUT_MS / 1000).toInt().let {
+            context.resources.getQuantityString(R.plurals.app_lock_pin_locked_now, it, it)
+        }
     }
 
     /** The unlock's words while a lockout lasts. */
-    fun lockedOut(seconds: Long): String = "Too many failed attempts. Try again in $seconds seconds."
+    fun lockedOut(context: Context, seconds: Long): String =
+        seconds.toInt().let { context.resources.getQuantityString(R.plurals.app_lock_pin_locked_out, it, it) }
 }

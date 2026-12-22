@@ -97,6 +97,17 @@ class CrashReporter @Inject constructor(
         private const val CRASH_LOG_EXPIRY_DAYS = 7L
         private const val REMOTE_REPORT_ENDPOINT = "/api/v1/diagnostics/crash-report"
 
+        /**
+         * A report as it goes out: anonymous (X-Pingolin-Anon), so the shared client adds no Authorization and only
+         * the generic User-Agent, never the phone's model. A report says nothing about who sent it.
+         */
+        internal fun reportRequest(metadata: String, baseUrl: String = BuildConfig.API_BASE_URL): Request =
+            Request.Builder()
+                .url(baseUrl + REMOTE_REPORT_ENDPOINT)
+                .post(metadata.toRequestBody("application/json".toMediaType()))
+                .header("X-Pingolin-Anon", "1")
+                .build()
+
         // Singleton reference for the exception handler
         @Volatile
         private var instance: CrashReporter? = null
@@ -354,12 +365,7 @@ class CrashReporter @Inject constructor(
                     append("}")
                 }
 
-                val request = Request.Builder()
-                    .url(BuildConfig.API_BASE_URL + REMOTE_REPORT_ENDPOINT)
-                    .post(metadata.toRequestBody("application/json".toMediaType()))
-                    .header("User-Agent", "Track/${BuildConfig.VERSION_NAME} CrashReporter")
-                    // Explicitly no Authorization header: anonymous endpoint
-                    .build()
+                val request = reportRequest(metadata)
 
                 httpClient.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
@@ -512,11 +518,7 @@ class CrashReporter @Inject constructor(
                 append("}")
             }
 
-            val request = Request.Builder()
-                .url(BuildConfig.API_BASE_URL + REMOTE_REPORT_ENDPOINT)
-                .post(metadata.toRequestBody("application/json".toMediaType()))
-                .header("User-Agent", "Track/${BuildConfig.VERSION_NAME} CrashReporter")
-                .build()
+            val request = reportRequest(metadata)
 
             // Tighter timeouts than the shared client: the process is about to die, and a
             // slow endpoint must not hold it open long enough to look like a hang.

@@ -47,6 +47,12 @@ object MemberSharing {
     const val PAUSED = "paused"
     const val APPROXIMATE = "approximate"
 
+    /**
+     * The members an alert may be about: not a minor who hasn't shared their location with this account (the
+     * server refuses one: "They haven't shared their location with you.").
+     */
+    fun alertTargets(members: List<CircleMemberEntity>): List<CircleMemberEntity> = members.filterNot { it.locationHiddenFromYou }
+
     /** [member]'s state at [nowMs]. A timed pause whose end has passed is [SharingStatus.On], as the server reads it. */
     fun status(member: CircleMemberEntity, nowMs: Long): SharingStatus =
         status(member.locationSharing, member.sharingPausedUntil, nowMs)
@@ -109,11 +115,13 @@ object MemberSharing {
 
     /**
      * The (circle, member) pairs whose markers the map leaves out. By circle as well as member:
-     * someone paused in one circle is still on the map of another. Never [selfId]: this phone
-     * knows where it is.
+     * someone paused in one circle is still on the map of another. A minor who hasn't shared their
+     * location with this account is left out too. Never [selfId]: this
+     * phone knows where it is.
      */
     fun hiddenOnMap(members: List<CircleMemberEntity>, selfId: String?, nowMs: Long): Set<Pair<String, String>> =
-        members.filter { it.userId != selfId && hidesMarker(status(it, nowMs)) }.mapTo(mutableSetOf()) { it.circleId to it.userId }
+        members.filter { it.userId != selfId && (it.locationHiddenFromYou || hidesMarker(status(it, nowMs))) }
+            .mapTo(mutableSetOf()) { it.circleId to it.userId }
 
     /**
      * The frozen rows the map draws: of [frozen], the server's `last_known` rows, those of members
@@ -175,12 +183,13 @@ object MemberSharing {
     /**
      * The same, with this account's location history in the circle: with real-time sharing off as well,
      * one sentence for both; history off alone, its own; else as the other [ownSentence]. A pause is said
-     * as a pause.
+     * as a pause. [minor]: this account is a minor's, whose history shows only from the moment they turn
+     * it on, so history off alone says that.
      */
-    fun ownSentence(context: Context, status: SharingStatus, shareHistory: Boolean, nowMs: Long): String? = when {
+    fun ownSentence(context: Context, status: SharingStatus, shareHistory: Boolean, nowMs: Long, minor: Boolean = false): String? = when {
         shareHistory -> ownSentence(context, status, nowMs)
         status == SharingStatus.Off -> context.getString(R.string.own_sharing_and_history_off)
-        status == SharingStatus.On -> context.getString(R.string.own_history_off)
+        status == SharingStatus.On -> context.getString(if (minor) R.string.own_history_off_minor else R.string.own_history_off)
         else -> ownSentence(context, status, nowMs)
     }
 

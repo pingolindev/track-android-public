@@ -31,6 +31,7 @@ import com.pingolin.track.domain.pending.PendingInputs
 import com.pingolin.track.domain.repository.MembershipStatements.Kind
 import com.pingolin.track.domain.repository.TrustHarness.Companion.sharing
 import com.pingolin.track.domain.repository.TrustHarness.Companion.signing
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.testutil.InMemoryPendingChangeDao
 import com.pingolin.track.testutil.InMemoryPrefs
 import com.pingolin.track.testutil.pendingChangesIn
@@ -216,7 +217,9 @@ class LateJoinerResetTest {
         PendingExecutors(
             mockk(), mockk(), mockk(), mockk(), mockk(), { h.repository }, mockk(), mockk(), h.sessionManager,
             { mockk<AuthRepository> { every { signingKeyMissing() } returns false } },
+            EnglishWords,
         ),
+        EnglishWords,
     )
 
     private fun later() {

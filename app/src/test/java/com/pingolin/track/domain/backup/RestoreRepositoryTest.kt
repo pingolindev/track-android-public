@@ -28,6 +28,7 @@ import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.PrivacySettingsResponse
 import com.pingolin.track.data.remote.dto.UpdatePrivacyRequest
 import com.pingolin.track.domain.repository.PlaceRepository
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -59,7 +60,7 @@ class RestoreRepositoryTest {
 
     @Before
     fun setUp() {
-        repo = RestoreRepository(api, places)
+        repo = RestoreRepository(api, places, EnglishWords)
         coEvery { places.refreshPlaces(any()) } returns Result.success(emptyList())
         coEvery { places.getAllPlaces() } returns emptyList()
         coEvery { places.refreshPlaceAlerts() } returns Result.success(emptyList())
@@ -173,7 +174,7 @@ class RestoreRepositoryTest {
         // this device to hold its key. Guess wrong and the place is one nobody
         // can decrypt; a personal place the user can re-share is strictly better.
         assertEquals(1, summary.placesRestored)
-        assertTrue(summary.notes.any { it.contains("personal places") })
+        assertTrue(summary.notes.any { it.contains("restored as a personal place") })
     }
 
     @Test
@@ -641,8 +642,8 @@ class RestoreRepositoryTest {
         // in the file came back. Each of these is data the user can see in
         // their backup and would otherwise expect to find in the account.
         val notes = summary.notes.joinToString("\n")
-        assertTrue(notes.contains("2 alert rule(s) in the backup were not restored here"))
-        assertTrue(notes.contains("2 location(s) in the backup were not restored here"))
+        assertTrue(notes.contains("2 alert rules in the backup were not restored here"))
+        assertTrue(notes.contains("2 locations in the backup were not restored here"))
         assertTrue(notes.contains("Check-ins"))
         assertTrue(notes.contains("Circle membership"))
     }
@@ -667,7 +668,7 @@ class RestoreRepositoryTest {
         )) {
             // As text, as a picked file is read.
             val with = without.deepCopy().apply { add("avatar", JsonParser.parseString(photo)) }.toString()
-            val read = TrackBackupFile.read(with) as TrackBackupFile.ReadResult.Ok
+            val read = TrackBackupFile.read(with, EnglishWords) as TrackBackupFile.ReadResult.Ok
             assertTrue(photo, read.file.has("avatar"))
             assertEquals(photo, expected, repo.restore(read.file))
         }

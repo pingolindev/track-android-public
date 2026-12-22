@@ -1,0 +1,12 @@
+{
+  "_comment": "Media files the APK carries that are not code dependencies, listed on the licences page by generateThirdPartyLicenses. The sounds' SHA-256 are pinned in BundledSoundsTest.",
+  "media": [
+    {
+      "title": "Track notification sounds",
+      "files": "res/raw/track_sound_chime.wav, track_sound_bell.wav, track_sound_pulse.wav, track_sound_drop.wav, track_sound_knock.wav, track_sound_rise.wav, track_sound_circle.wav",
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "Made for Pingolin by a script, from arithmetic alone: no recordings or samples. The script and the files are dedicated to the public domain."
+    }
+  ]
+}

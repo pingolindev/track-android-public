@@ -238,7 +238,7 @@ class CheckInCountdownScreenTest {
         )
         coEvery { checkIns.newestOwnCheckIn(CIRCLE, any(), any()) } returns Result.success(null)
         coEvery { checkIns.newestOwnCheckIn(OTHER, any(), any()) } returns Result.failure(java.io.IOException("offline"))
-        val list = InactivityAlertsViewModel(alerts, circles, checkIns)
+        val list = InactivityAlertsViewModel(alerts, circles, checkIns, words = com.pingolin.track.testutil.EnglishWords)
         backgroundScope.launch(dispatcher) { list.selfCheckInCountdowns.collect {} }
         advanceUntilIdle()
         list.readSelfCheckIns()

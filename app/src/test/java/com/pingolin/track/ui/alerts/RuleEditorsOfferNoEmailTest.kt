@@ -51,7 +51,7 @@ class RuleEditorsOfferNoEmailTest {
     @Test
     fun `the battery and inactivity rule editors offer push, and no email`() {
         val context = ContextThemeWrapper(ApplicationProvider.getApplicationContext<Application>(), R.style.Theme_Track)
-        for (layout in listOf(R.layout.dialog_alert_editor, R.layout.dialog_create_inactivity_alert)) {
+        for (layout in listOf(R.layout.dialog_alert_editor)) {
             val labels = checkBoxes(LayoutInflater.from(context).inflate(layout, null)).map { it.text.toString() }
             assertTrue("push stays: $labels", "Push notification" in labels)
             assertTrue("no email box: $labels", labels.none { it.contains("mail", ignoreCase = true) })

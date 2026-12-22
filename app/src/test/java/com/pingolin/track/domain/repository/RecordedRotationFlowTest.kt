@@ -18,11 +18,13 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.RefreshRecordPayload
 import com.pingolin.track.data.remote.dto.RefreshRecordsResponse
 import com.pingolin.track.data.remote.dto.RotateKeysRequest
 import com.pingolin.track.data.remote.dto.RotateKeysResponse
+import com.pingolin.track.testutil.EnglishWords
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -864,7 +866,7 @@ class RecordedRotationFlowTest {
                 assertEquals("Couldn't remove them just now.", h.repository.revokeMemberAccess("c-1", "bob").exceptionOrNull()?.message)
                 coVerify(exactly = 0) { h.tracksApi.revokeMemberAccess(any(), any()) }
             } else {
-                assertEquals(CircleRepository.PROMOTION_NOT_DONE, h.repository.updateMemberRole("c-1", "bob", "member").exceptionOrNull()?.message)
+                assertEquals(EnglishWords.get(R.string.circle_repo_promotion_not_done), h.repository.updateMemberRole("c-1", "bob", "member").exceptionOrNull()?.message)
                 coVerify(exactly = 0) { h.tracksApi.updateMemberRole(any(), any(), any()) }
             }
             assertEquals("nothing written over them ($unreadable)", stored, prefs.data)

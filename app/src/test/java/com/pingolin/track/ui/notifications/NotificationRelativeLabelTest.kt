@@ -18,8 +18,12 @@
 
 package com.pingolin.track.ui.notifications
 
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -29,7 +33,11 @@ import java.time.ZoneId
  * as UTC day buckets, which would label something that happened today
  * "Yesterday".
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class NotificationRelativeLabelTest {
+
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     // UTC-7 in summer (PDT): a zone where the UTC day rolls over in the
     // evening.
@@ -48,56 +56,63 @@ class NotificationRelativeLabelTest {
         // produce "Today".
         val now = LocalDateTime.of(2026, 6, 14, 20, 12).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 6, 14, 9, 0, pacific)
-        assertEquals("Today", notificationRelativeLabel(event, pacific, now))
+        assertEquals("Today", notificationRelativeLabel(context, event, pacific, now))
     }
 
     @Test
     fun `event late yesterday in PDT shows Yesterday`() {
         val now = LocalDateTime.of(2026, 6, 14, 20, 12).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 6, 13, 22, 0, pacific)
-        assertEquals("Yesterday", notificationRelativeLabel(event, pacific, now))
+        assertEquals("Yesterday", notificationRelativeLabel(context, event, pacific, now))
     }
 
     @Test
     fun `same instant shows Today`() {
         val now = LocalDateTime.of(2026, 6, 14, 12, 0).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 6, 14, 12, 0, pacific)
-        assertEquals("Today", notificationRelativeLabel(event, pacific, now))
+        assertEquals("Today", notificationRelativeLabel(context, event, pacific, now))
     }
 
     @Test
     fun `future timestamp from clock skew shows Today`() {
         val now = LocalDateTime.of(2026, 6, 14, 12, 0).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 6, 14, 12, 5, pacific) // 5 min ahead of now
-        assertEquals("Today", notificationRelativeLabel(event, pacific, now))
+        assertEquals("Today", notificationRelativeLabel(context, event, pacific, now))
     }
 
     @Test
     fun `three days ago`() {
         val now = LocalDateTime.of(2026, 6, 14, 12, 0).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 6, 11, 12, 0, pacific)
-        assertEquals("3 days ago", notificationRelativeLabel(event, pacific, now))
+        assertEquals("3 days ago", notificationRelativeLabel(context, event, pacific, now))
     }
 
     @Test
     fun `two weeks ago`() {
         val now = LocalDateTime.of(2026, 6, 14, 12, 0).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 5, 31, 12, 0, pacific) // 14 local days back
-        assertEquals("2 weeks ago", notificationRelativeLabel(event, pacific, now))
+        assertEquals("2 weeks ago", notificationRelativeLabel(context, event, pacific, now))
+    }
+
+    @Test
+    fun `one week and one month ago`() {
+        val now = LocalDateTime.of(2026, 6, 14, 12, 0).atZone(pacific).toInstant()
+        assertEquals("1 week ago", notificationRelativeLabel(context, epochMillisAt(2026, 6, 7, 12, 0, pacific), pacific, now))
+        assertEquals("1 month ago", notificationRelativeLabel(context, epochMillisAt(2026, 5, 15, 12, 0, pacific), pacific, now))
     }
 
     @Test
     fun `two months ago`() {
         val now = LocalDateTime.of(2026, 6, 14, 12, 0).atZone(pacific).toInstant()
         val event = epochMillisAt(2026, 4, 14, 12, 0, pacific) // 61 local days back
-        assertEquals("2 months ago", notificationRelativeLabel(event, pacific, now))
+        assertEquals("2 months ago", notificationRelativeLabel(context, event, pacific, now))
     }
 
     @Test
     fun `UTC user earlier today still shows Today`() {
         val now = LocalDateTime.of(2026, 6, 14, 23, 0).atZone(utc).toInstant()
         val event = epochMillisAt(2026, 6, 14, 1, 0, utc)
-        assertEquals("Today", notificationRelativeLabel(event, utc, now))
+        assertEquals("Today", notificationRelativeLabel(context, event, utc, now))
     }
 
     // ===== notificationTimestampLabel: day + clock time =====
@@ -116,6 +131,7 @@ class NotificationRelativeLabelTest {
         }
 
         val label = notificationTimestampLabel(
+            context,
             event,
             formatTime = { "7:25 PM" },
             zone = pacific,
@@ -133,7 +149,7 @@ class NotificationRelativeLabelTest {
 
         assertEquals(
             "Yesterday, 11:30 PM",
-            notificationTimestampLabel(event, { "11:30 PM" }, pacific, now),
+            notificationTimestampLabel(context, event, { "11:30 PM" }, pacific, now),
         )
     }
 
@@ -148,7 +164,7 @@ class NotificationRelativeLabelTest {
 
         assertEquals(
             "Today, 19:25",
-            notificationTimestampLabel(event, { "19:25" }, pacific, now),
+            notificationTimestampLabel(context, event, { "19:25" }, pacific, now),
         )
     }
 }

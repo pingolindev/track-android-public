@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sounds_title">提示音</string>
+    <string name="sound_row">提示音</string>
+    <string name="sound_default">默认</string>
+    <string name="sound_silent">静音</string>
+    <string name="sound_more">更多提示音</string>
+    <string name="sound_name_chime">叮咚</string>
+    <string name="sound_name_bell">铃铛</string>
+    <string name="sound_name_pulse">脉冲</string>
+    <string name="sound_name_drop">水滴</string>
+    <string name="sound_name_knock">敲门</string>
+    <string name="sound_name_rise">上扬</string>
+    <string name="sound_name_circle">圈子提示音</string>
+    <string name="sound_circle_hint">用于此圈子的提醒，圈子通知除外。</string>
+    <string name="sound_person_hint">用于与此人有关的提醒，圈子通知除外。</string>
+    <string name="sound_person_nearby">附近的人可能会听出是谁。</string>
+    <string name="sounds_on">开启</string>
+    <string name="sounds_off">关闭</string>
+    <string name="sounds_dnd_row">勿扰模式下也响铃</string>
+    <string name="sounds_dnd_ask_title">勿扰模式下也响铃？</string>
+    <string name="sounds_dnd_ask_body">开启勿扰模式时，圈子通知也可以响铃。请在下一个界面中允许 Track。</string>
+    <string name="sounds_dnd_ask_continue">继续</string>
+    <string name="sounds_dnd_ask_not_now">暂不</string>
+    <string name="sounds_warn_notifications_off">Track 的通知已关闭。</string>
+    <string name="sounds_warn_circle_off">此手机已关闭圈子通知。</string>
+    <string name="sounds_warn_circle_silent">此手机上的圈子通知已静音。</string>
+    <string name="sounds_warn_dnd">勿扰模式下，圈子通知不会响铃。</string>
+    <string name="sounds_open_settings">打开设置</string>
+    <string name="notif_channel_other_name">其他通知</string>
+    <string name="notif_channel_other_desc">圈子变更和其他通知</string>
+    <string name="notif_channel_place_desc">到达和离开你的地点</string>
+    <string name="notif_channel_check_ins_desc">当你的圈子中有人签到时</string>
+    <string name="notif_channel_alert_rules_desc">低电量、无更新和未签到</string>
+    <string name="notif_channel_destinations_desc">共享的目的地和到达</string>
+    <string name="notif_channel_invites_desc">加入圈子的邀请</string>
+    <string name="notif_channel_member_joined_desc">有人加入你的圈子时</string>
+    <string name="notif_channel_sounds_group">Track 提示音</string>
+    <string name="notif_channel_sound_desc">你选择了此提示音的提醒</string>
+</resources>

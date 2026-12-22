@@ -341,7 +341,7 @@ class CanonicalIdsTrackApi(
     }
 
     /** A reply whose ids can't be taken at all: no answer. [why] says so in the log where no count does. */
-    private class Refused(val why: String? = null) : RuntimeException()
+    private class Refused(val why: String? = null) : RuntimeException(), com.pingolin.track.util.ForLogsOnly
 
     /**
      * This reply with [map] applied to its data, and its refusals logged. An error, or a reply

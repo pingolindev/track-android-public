@@ -19,9 +19,6 @@
 package com.pingolin.track
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorkerFactory
@@ -137,17 +134,12 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
         const val SOS_CHANNEL_ID = "sos_emergency"
 
         /**
-         * Place crossings this device detected itself, by evaluating locations it
-         * already holds against a private place (see PlaceAlertEvaluator).
-         *
-         * Deliberately separate from [ALERTS_CHANNEL_ID], which carries
-         * server-routed pushes: a locally-evaluated crossing and a server push of
-         * the same crossing would otherwise be indistinguishable from outside the
-         * app. The channel id makes the difference observable, it shows up as
-         * `channel=place_alerts_local` in `adb shell dumpsys notification
-         * --noredact`, which is how a test can prove an alert came from local
-         * evaluation and not from the blind server. User-visible benefit too:
-         * these can be silenced independently.
+         * Place crossings, whichever path found them: the server's push, and the named copy this device
+         * makes from its own evaluation (PlaceAlertEvaluator), which replaces the push in place. One channel,
+         * so the sound a person picks for place alerts is the one they hear first. The
+         * id keeps its old name: a channel's id never changes, or the person's settings
+         * are lost. Which path posted is in the notification's extras, `AlertHandler.EXTRA_LOCAL_EVALUATED`,
+         * which `adb shell dumpsys notification --noredact` shows.
          */
         const val PLACE_ALERTS_LOCAL_CHANNEL_ID = "place_alerts_local"
 
@@ -174,6 +166,8 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
     }
 
     override fun onCreate() {
+        // The words PlainText and ApiErrors say, in the phone's language, before anything can fail.
+        com.pingolin.track.util.AppWords.install(com.pingolin.track.util.ContextWords(this))
         // super.onCreate() is where Hilt builds the graph and populates the
         // @Inject fields above, not a formality, and the reason those
         // fields are Lazy.
@@ -276,6 +270,11 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
                 runCatching { sosDispatcher.get().forgetAccount() }
                 //  - The opened profile pictures: in memory only, so there is nothing to keep.
                 runCatching { avatarRepository.get().wipeInMemory() }
+                //  - A store check's younger-age hold: the sign-in that follows asks the store again. A change
+                //    awaiting a parent stays (the Google account's consent).
+                runCatching { com.pingolin.track.domain.storeage.StoreAgeMarks.of(this@TrackApplication).releaseYounger() }
+                //  - Whether this phone is in Vermont, and the kinds turned on.
+                runCatching { com.pingolin.track.domain.vermont.VermontStatus.forget(this@TrackApplication) }
                 // Posted notifications: alert/check-in/emergency/destination pushes
                 // render decrypted title and body into the status bar. They are stale
                 // the moment the session ends, and a notification tapped after a
@@ -343,66 +342,6 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
     }
 
     private fun createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager = getSystemService(NotificationManager::class.java)
-
-            // IMPORTANCE_LOW: notification stays in the shade, no heads-up
-            // popup, no sound or vibration. Matches the standard pattern
-            // for foreground-service "process is running" notifications.
-            // Note: existing installs that already have this channel keep
-            // whatever importance the OS recorded (channel settings are
-            // sticky). Clear app data or set it manually to re-pick this.
-            val locationChannel = NotificationChannel(
-                LOCATION_CHANNEL_ID,
-                "Location Tracking",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Shows when location tracking is active"
-                setShowBadge(false)
-                setSound(null, null)
-                enableVibration(false)
-            }
-
-            val alertsChannel = NotificationChannel(
-                ALERTS_CHANNEL_ID,
-                "Alerts & Notifications",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Place alerts, check-ins, and other notifications"
-                enableVibration(true)
-            }
-
-            val sosChannel = NotificationChannel(
-                // The ID must never change, a new one is a new channel, and the
-                // user's importance and Do-Not-Disturb choices do not follow it.
-                // The name is what they read in system Settings, and it must not
-                // say "SOS": nothing else in the app does.
-                SOS_CHANNEL_ID,
-                "Circle emergency alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Emergency alerts from circle members"
-                enableVibration(true)
-                setBypassDnd(true)
-            }
-
-            // Locally-evaluated place crossings. Same importance as the general
-            // alerts channel, the user asked to be told when someone reaches their
-            // place, and where the detection happened must not change how loudly it
-            // arrives. Separate only so the two sources are distinguishable (and
-            // independently silenceable).
-            val placeAlertsLocalChannel = NotificationChannel(
-                PLACE_ALERTS_LOCAL_CHANNEL_ID,
-                "Place Alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Arrivals and departures at your places, detected on this device"
-                enableVibration(true)
-            }
-
-            notificationManager.createNotificationChannels(
-                listOf(locationChannel, alertsChannel, sosChannel, placeAlertsLocalChannel)
-            )
-        }
+        com.pingolin.track.domain.sounds.NotificationChannelSetup.ensure(this)
     }
 }

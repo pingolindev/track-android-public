@@ -26,6 +26,7 @@ import com.pingolin.track.data.remote.dto.KdfParamsResponse
 import com.pingolin.track.data.remote.dto.SrpUserResponse
 import com.pingolin.track.data.remote.dto.TwoFactorVerifyRequest
 import com.pingolin.track.data.remote.dto.TwoFactorVerifyResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.AuthRateLimiter
 import com.pingolin.track.util.RetainedTrust
 import com.pingolin.track.util.SessionManager
@@ -144,6 +145,7 @@ class TwoFactorSignInTest {
             keyStoreRecovery = keyStoreRecovery,
             alertRulesReload = mockk(relaxed = true),
             avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
+            words = EnglishWords,
         )
     }
 

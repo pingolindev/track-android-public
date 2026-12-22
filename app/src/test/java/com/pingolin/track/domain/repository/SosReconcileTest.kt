@@ -100,6 +100,7 @@ class SosReconcileTest {
             circleDao = io.mockk.mockk(relaxed = true),
             circleMemberDao = io.mockk.mockk(relaxed = true),
             positions = com.pingolin.track.testutil.quietPositions(sessionManager),
+            words = com.pingolin.track.testutil.EnglishWords,
         )
     }
 

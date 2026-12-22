@@ -22,6 +22,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -246,5 +247,42 @@ class MotionDetectionTest {
         // stop() on something that never started must be a no-op, not a throw:
         // LocationTrackingService calls it from onDestroy unconditionally.
         manager.stop()
+    }
+
+    /**
+     * What the re-send rule asks (StillResend): has the phone moved since a fix? No only for a time this process
+     * has watched the sensors since, with no motion recorded after it; a time before the watch, or a stopped
+     * watch, is "don't know", so a gap with nobody watching is never read as stillness.
+     */
+    @Test
+    fun `movedSince says no only for a time watched since with no motion after it`() {
+        val context = mockk<android.content.Context>(relaxed = true)
+        val sensors = mockk<android.hardware.SensorManager>(relaxed = true)
+        every { context.getSystemService(android.content.Context.SENSOR_SERVICE) } returns sensors
+        every { sensors.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION) } returns mockk(relaxed = true)
+        every { sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) } returns mockk(relaxed = true)
+        every { sensors.getDefaultSensor(android.hardware.Sensor.TYPE_STATIONARY_DETECT) } returns null
+        every { sensors.requestTriggerSensor(any(), any()) } returns true
+        val sessionManager = mockk<SessionManager>(relaxed = true)
+        every { sessionManager.getLastMotionState() } returns MotionState.STILL
+        var now = 5_000_000L
+        val manager = MotionDetectionManager(context, sessionManager).apply { elapsedNow = { now } }
+
+        assertNull("not watching", manager.movedSince(now - 1))
+        manager.start()
+        assertNull("a fix from before the watch began", manager.movedSince(now - 1))
+        now += 60_000
+        assertEquals("watched since, nothing moved", false, manager.movedSince(now - 30_000))
+
+        manager.updateState(MotionState.MOVING)
+        assertEquals("moving", true, manager.movedSince(now - 30_000))
+        now += 120_000
+        manager.updateState(MotionState.STILL)
+        assertEquals("came to rest after the fix", true, manager.movedSince(now - 1))
+        now += 60_000
+        assertEquals("a fix after it came to rest", false, manager.movedSince(now - 30_000))
+
+        manager.stop()
+        assertNull("stopped", manager.movedSince(now - 30_000))
     }
 }

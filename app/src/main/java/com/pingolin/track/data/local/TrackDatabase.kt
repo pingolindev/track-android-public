@@ -55,7 +55,7 @@ import com.pingolin.track.data.local.entity.*
         MemberNotSharingSeenEntity::class,
         PlaceAlertShownEntity::class
     ],
-    version = 52,
+    version = 54,
     exportSchema = false
 )
 abstract class TrackDatabase : RoomDatabase() {
@@ -1034,6 +1034,29 @@ abstract class TrackDatabase : RoomDatabase() {
         val MIGRATION_51_52 = object : Migration(51, 52) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `locations` ADD COLUMN `zoneLocked` INTEGER")
+            }
+        }
+
+        /**
+         * A minor's location choices: whether a member hides their location from this
+         * account, and whether this account (a minor) hides theirs from the member. NOT NULL DEFAULT 0, as the
+         * entity declares them (@ColumnInfo defaultValue): every member kept from before reads as neither until the
+         * next member refresh.
+         */
+        val MIGRATION_52_53 = object : Migration(52, 53) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `circle_members` ADD COLUMN `locationHiddenFromYou` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `circle_members` ADD COLUMN `yourLocationHidden` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * A minor's history from the moment they turn it on: the members list's `history_shown_from`. Nullable
+         * with no default, as Room makes it: every member kept from before has none until the next member refresh.
+         */
+        val MIGRATION_53_54 = object : Migration(53, 54) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `circle_members` ADD COLUMN `historyShownFrom` TEXT")
             }
         }
     }

@@ -114,6 +114,7 @@ class PlaceAlertNotificationTest {
             locationProvider = mockk(relaxed = true),
             placeAlertEvaluator = { placeAlertEvaluator },
             sosRepository = { mockk(relaxed = true) },
+            words = com.pingolin.track.util.ContextWords(context),
         )
     }
 

@@ -26,6 +26,7 @@ import com.pingolin.track.data.remote.dto.CircleResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.OwnWrapSignatureRequest
 import com.pingolin.track.data.remote.dto.OwnWrapSignatureResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.UxEventBus
 import io.mockk.Runs
@@ -66,6 +67,10 @@ class OwnWrapSigningTest {
     @Before
     fun setUp() {
         every { sessionManager.getUserId() } returns "me"
+        // No post-quantum-only statement is kept here: a
+        // relaxed stand-in would answer "kept", and the writers' rule would then hold this account to pairs.
+        every { cryptoManager.ownPqOnly(any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
+        every { cryptoManager.memberPqOnly(any(), any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
         coEvery { tracksApi.signOwnWrap(any(), capture(signed)) } returns
             Response.success(ApiResponse(success = true, data = OwnWrapSignatureResponse(signed = true), error = null))
         repository = CircleRepository(
@@ -84,13 +89,14 @@ class OwnWrapSigningTest {
             locationRepository = dagger.Lazy<LocationRepository> { mockk(relaxed = true) },
             previousIdentityLoader = mockk(relaxed = true),
             uxEventBus = UxEventBus(),
-            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), mockk(relaxed = true)),
+            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), mockk(relaxed = true), EnglishWords),
             keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
             avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
+            words = EnglishWords,
         )
     }
 

@@ -18,6 +18,7 @@
 
 package com.pingolin.track.ui.circles
 
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -44,14 +45,14 @@ class CircleMembersAdapter(
     /** Tap on any member row shows that member on the map. Null (the
      * default) does nothing, for callers that don't wire the navigation. */
     private val onMemberTap: ((CircleMemberEntity) -> Unit)? = null,
+    /**
+     * A minor's switch on a member's row turned: whether that member sees this account's
+     * location. [done] gets whether it went through, so a refusal puts the switch back.
+     */
+    private val onLocationChoice: ((CircleMemberEntity, Boolean, (Boolean) -> Unit) -> Unit)? = null,
 ) : ListAdapter<CircleMemberEntity, CircleMembersAdapter.ViewHolder>(DIFF) {
 
     companion object {
-        // Menu titles double as the click-dispatch keys below, so they have to
-        // be the same strings in both places.
-        private const val CHANGE_ROLE = "Change Role"
-        private const val REMOVE = "Remove"
-
         private val DIFF = object : DiffUtil.ItemCallback<CircleMemberEntity>() {
             override fun areItemsTheSame(a: CircleMemberEntity, b: CircleMemberEntity) = a.userId == b.userId
             override fun areContentsTheSame(a: CircleMemberEntity, b: CircleMemberEntity) = a == b
@@ -93,6 +94,19 @@ class CircleMembersAdapter(
         notifyDataSetChanged()
     }
 
+    /**
+     * Whether each other member's row shows "Sees your location": for a minor's account, and for one that has
+     * choices left from when it was a minor (a member it hides from). Never pointed at.
+     */
+    private var locationChoices = false
+
+    fun setLocationChoices(on: Boolean) {
+        if (on == locationChoices) return
+        locationChoices = on
+        @Suppress("NotifyDataSetChanged") // a handful of rows, and every row's switch may change
+        notifyDataSetChanged()
+    }
+
     /** The pictures drawn in place of initials, by user id. */
     private var pictures: Map<String, AvatarRepository.HeldPicture> = emptyMap()
 
@@ -114,13 +128,13 @@ class CircleMembersAdapter(
         val isMe = member.userId == currentUserId
         val isOwner = member.role == "owner"
 
-        val shownName = member.displayName.ifBlank { "Unknown" }
+        val shownName = member.displayName.ifBlank { b.root.context.getString(R.string.member_unknown) }
         b.tvMemberName.text = when (member.userId) {
             in askedToUpdate -> b.root.context.getString(R.string.member_name_asked_to_update, shownName)
             in joining -> b.root.context.getString(R.string.member_name_joining, shownName)
             else -> shownName
         }
-        b.tvMemberRole.text = member.role.replaceFirstChar { it.uppercase() }
+        b.tvMemberRole.text = roleLabel(b.root.context, member.role)
 
         // The same bubble the map draws: MapViewModel.MEMBER_COLORS indexed by
         // the member's position in this roster. The adapter's list IS the
@@ -131,7 +145,7 @@ class CircleMembersAdapter(
         // initials fail WCAG AA on all eight bubbles (worst 1.44:1 on amber).
         val now = System.currentTimeMillis()
         val status = MemberSharing.status(member, now)
-        val name = member.displayName.ifBlank { "Unknown" }
+        val name = member.displayName.ifBlank { b.root.context.getString(R.string.member_unknown) }
         MemberPicture.bind(
             view = b.tvMemberAvatar,
             initials = name.split(" ")
@@ -141,17 +155,22 @@ class CircleMembersAdapter(
                 .uppercase(),
             color = MapViewModel.MEMBER_COLORS[position % MapViewModel.MEMBER_COLORS.size],
             picture = pictures[member.userId],
-            // The list holds nobody's position: here someone isn't live who has it off or paused.
-            live = status == SharingStatus.On,
+            // The list holds nobody's position: here someone isn't live who has it off or paused, or hides it.
+            live = status == SharingStatus.On && (isMe || !member.locationHiddenFromYou),
             ringDp = 2f,
         )
 
         // "You" badge
         b.chipYou.visibility = if (isMe) View.VISIBLE else View.GONE
 
-        // Why their location isn't updating, under the role: "Location sharing off",
-        // "Paused until 5:00 PM", "Paused". Nothing while sharing.
-        val sharing = MemberSharing.rowLabel(b.root.context, status, now)
+        // Why their location isn't updating, under the role: "Not sharing with you yet" for a minor who hasn't
+        // shared it with this account, else "Location sharing off", "Paused until 5:00 PM", "Paused". Nothing while
+        // sharing.
+        val sharing = if (!isMe && member.locationHiddenFromYou) {
+            b.root.context.getString(R.string.minor_not_sharing_with_you)
+        } else {
+            MemberSharing.rowLabel(b.root.context, status, now)
+        }
         b.tvMemberSharing.text = sharing
         b.tvMemberSharing.visibility = if (sharing != null) View.VISIBLE else View.GONE
         // One spoken label for the row, the sharing line included.
@@ -161,6 +180,31 @@ class CircleMembersAdapter(
             b.tvMemberRole.text,
             sharing,
         ).joinToString(", ")
+
+        // A minor's own choice about this member: whether they see this account's location here.
+        val choice = onLocationChoice
+        b.switchSeesLocation.setOnCheckedChangeListener(null)
+        if (locationChoices && !isMe && choice != null) {
+            b.switchSeesLocation.visibility = View.VISIBLE
+            b.switchSeesLocation.isEnabled = true
+            b.switchSeesLocation.isChecked = !member.yourLocationHidden
+            // Said with the member's name: every row has the same switch.
+            b.switchSeesLocation.contentDescription = listOf(b.root.context.getString(R.string.minor_sees_your_location), shownName).joinToString(", ")
+            b.switchSeesLocation.setOnCheckedChangeListener { view, checked ->
+                view.isEnabled = false
+                choice(member, checked) { done ->
+                    view.isEnabled = true
+                    if (!done) {
+                        b.switchSeesLocation.setOnCheckedChangeListener(null)
+                        b.switchSeesLocation.isChecked = !checked
+                        // Bound again, so the next turn is taken.
+                        holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let { notifyItemChanged(it) }
+                    }
+                }
+            }
+        } else {
+            b.switchSeesLocation.visibility = View.GONE
+        }
 
         // Role changes and removal, as this account may make them, and never on the owner or on
         // self.
@@ -179,15 +223,18 @@ class CircleMembersAdapter(
         if (hasMenu) {
             b.btnMemberActions.setOnClickListener { view ->
                 val popup = PopupMenu(view.context, view)
+                // The titles double as the click-dispatch keys below.
                 val securityDetails = view.context.getString(R.string.member_security_details)
+                val changeRole = view.context.getString(R.string.circles_change_role)
+                val remove = view.context.getString(R.string.remove)
                 if (canSeeSecurity) popup.menu.add(securityDetails)
-                if (mayChangeRole) popup.menu.add(CHANGE_ROLE)
-                if (mayRemove) popup.menu.add(REMOVE)
+                if (mayChangeRole) popup.menu.add(changeRole)
+                if (mayRemove) popup.menu.add(remove)
                 popup.setOnMenuItemClickListener { item ->
                     when (item.title) {
                         securityDetails -> { onSecurityDetails(member); true }
-                        CHANGE_ROLE -> { onChangeRole(member); true }
-                        REMOVE -> { onRemove(member); true }
+                        changeRole -> { onChangeRole(member); true }
+                        remove -> { onRemove(member); true }
                         else -> false
                     }
                 }
@@ -207,4 +254,12 @@ class CircleMembersAdapter(
             b.root.isClickable = false
         }
     }
+}
+
+/** A member's [role] as the screen names it: Owner, Admin or Member; a role this app doesn't know, as the server writes it. */
+internal fun roleLabel(context: Context, role: String): String = when (role) {
+    "owner" -> context.getString(R.string.places_circle_owner)
+    "admin" -> context.getString(R.string.member_role_admin)
+    "member" -> context.getString(R.string.member_role_member)
+    else -> role.replaceFirstChar { it.uppercase() }
 }

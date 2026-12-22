@@ -18,6 +18,9 @@
 
 package com.pingolin.track.util
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.dto.PushRegistration
 
 /**
@@ -38,7 +41,8 @@ import com.pingolin.track.data.remote.dto.PushRegistration
  *   ever be sent. That is the case worth an error colour.
  *
  * Pure by design (no Context, no I/O), so every combination below is unit
- * testable, which is the only way the local/server skew stays right.
+ * testable, which is the only way the local/server skew stays right. The
+ * words are string resources, read where the line is shown ([Status.text]).
  */
 object PushStatusResolver {
 
@@ -59,6 +63,7 @@ object PushStatusResolver {
         else -> null
     }
 
+    /** The service's own name, the same in every language. */
     private fun label(localPushType: String?): String? = when (localPushType) {
         SessionManager.PUSH_TYPE_FCM -> "Google FCM"
         SessionManager.PUSH_TYPE_UNIFIED_PUSH -> "UnifiedPush"
@@ -74,7 +79,10 @@ object PushStatusResolver {
     data class Restore(val pushType: String, val endpoint: String?)
 
     data class Status(
-        val text: String,
+        /** The line's words, with the service's name ([provider]) as their argument where they have one. */
+        @StringRes val line: Int,
+        /** The push service, by its own name; null for "Not configured". */
+        val provider: String?,
         val isError: Boolean,
         /**
          * A push provider is in play at all. False only for "Not configured",
@@ -101,7 +109,11 @@ object PushStatusResolver {
          * good.
          */
         val needsReregistration: Boolean = false,
-    )
+    ) {
+        /** The status line as Settings shows it. */
+        fun text(resources: Resources): String =
+            if (provider == null) resources.getString(line) else resources.getString(line, provider)
+    }
 
     /**
      * @param serverRegistrations what the server can deliver to this session,
@@ -122,7 +134,7 @@ object PushStatusResolver {
             ?: serverRegistrations?.firstNotNullOfOrNull { localPushType(it.pushType) }
 
         val label = label(effectiveType)
-            ?: return Status("Status: Not configured", isError = false, configured = false)
+            ?: return Status(R.string.settings_push_status_not_configured, provider = null, isError = false, configured = false)
 
         val localOk = when (effectiveType) {
             SessionManager.PUSH_TYPE_FCM -> pushToken != null
@@ -135,8 +147,8 @@ object PushStatusResolver {
 
         // Unknown server state: local-only behaviour.
         if (serverRegistrations == null) {
-            return if (localOk) Status("Status: $label", isError = false, configured = true)
-            else Status("Status: $label · registration pending", isError = false, configured = true)
+            return if (localOk) Status(R.string.settings_push_status, label, isError = false, configured = true)
+            else Status(R.string.settings_push_status_pending, label, isError = false, configured = true)
         }
 
         if (server == null) {
@@ -149,24 +161,25 @@ object PushStatusResolver {
                 // Reporting it is not enough: the user has
                 // no button that repairs this.
                 Status(
-                    "Status: $label · not synced to server",
+                    R.string.settings_push_status_not_synced,
+                    label,
                     isError = true,
                     configured = true,
                     needsReregistration = true,
                 )
             } else {
-                Status("Status: $label · registration pending", isError = false, configured = true)
+                Status(R.string.settings_push_status_pending, label, isError = false, configured = true)
             }
         }
 
         if (server.paused) {
-            return Status("Status: $label · paused", isError = false, configured = true)
+            return Status(R.string.settings_push_status_paused, label, isError = false, configured = true)
         }
 
         // Server has a live registration. If this install lost its copy, the
         // channel still works: say so, and hand back what to restore.
         val restore = if (!localOk) Restore(effectiveType!!, server.endpoint) else null
-        return Status("Status: $label", isError = false, configured = true, restore = restore)
+        return Status(R.string.settings_push_status, label, isError = false, configured = true, restore = restore)
     }
 
     /**
@@ -175,13 +188,13 @@ object PushStatusResolver {
      * registered rather than offering to set up something already set up.
      */
     fun distributorStatus(
+        resources: Resources,
         distributorCount: Int,
         localEndpoint: String?,
         serverEndpoint: String?,
     ): String = when {
-        distributorCount == 0 ->
-            "No UnifiedPush distributor apps installed. Install ntfy or another distributor."
-        localEndpoint != null || serverEndpoint != null -> "Registered (endpoint configured)"
-        else -> "$distributorCount distributor(s) available"
+        distributorCount == 0 -> resources.getString(R.string.settings_push_distributor_none)
+        localEndpoint != null || serverEndpoint != null -> resources.getString(R.string.settings_push_distributor_registered)
+        else -> resources.getQuantityString(R.plurals.settings_push_distributors_available, distributorCount, distributorCount)
     }
 }

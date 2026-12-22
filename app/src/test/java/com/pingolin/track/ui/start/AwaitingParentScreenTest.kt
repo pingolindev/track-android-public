@@ -69,6 +69,9 @@ class AwaitingParentScreenTest {
         private val component = object : GeneratedComponent, AwaitingParentActivity.Deps {
             override fun authRepository(): AuthRepository = auth
             override fun sessionManager(): SessionManager = session
+            // Asks nothing here: holds nobody.
+            override fun storeAgeCheck(): com.pingolin.track.domain.storeage.StoreAgeCheck =
+                mockk(relaxed = true) { coEvery { runDue(any()) } returns null }
         }
 
         override fun generatedComponent(): Any = component

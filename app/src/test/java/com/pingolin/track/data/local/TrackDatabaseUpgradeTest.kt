@@ -49,7 +49,7 @@ import org.robolectric.annotation.Config
 /**
  * A phone with a version 38 database updates to this build: MIGRATION_38_39, MIGRATION_39_40,
  * MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45,
- * MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51 and MIGRATION_51_52 open the database it
+ * MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51, MIGRATION_51_52, MIGRATION_52_53 and MIGRATION_53_54 open the database it
  * already has, data and all, the way the app opens it (AppModule: the migrations, and a
  * destructive fallback that would wipe everything without a word if the path were missing).
  * After migrating, Room checks every table against this build's entities and refuses to open on
@@ -152,13 +152,14 @@ class TrackDatabaseUpgradeTest {
                 TrackDatabase.MIGRATION_41_42, TrackDatabase.MIGRATION_42_43, TrackDatabase.MIGRATION_43_44,
                 TrackDatabase.MIGRATION_44_45, TrackDatabase.MIGRATION_45_46, TrackDatabase.MIGRATION_46_47,
                 TrackDatabase.MIGRATION_47_48, TrackDatabase.MIGRATION_48_49, TrackDatabase.MIGRATION_49_50,
-                TrackDatabase.MIGRATION_50_51, TrackDatabase.MIGRATION_51_52,
+                TrackDatabase.MIGRATION_50_51, TrackDatabase.MIGRATION_51_52, TrackDatabase.MIGRATION_52_53,
+                TrackDatabase.MIGRATION_53_54,
             )
             .allowMainThreadQueries()
             .build()
         try {
             // Opening migrates and validates: a table Room doesn't expect throws here.
-            assertEquals(52, db.openHelper.readableDatabase.version)
+            assertEquals(54, db.openHelper.readableDatabase.version)
             assertNotEquals("the schema is this build's now", "d0d02e95edc05ee70458dffa98010ebc", identityHash(db))
 
             // What the version 38 database kept is still there (a destructive
@@ -323,6 +324,35 @@ class TrackDatabaseUpgradeTest {
                 assertTrue(c.moveToNext())
                 assertTrue(c.isNull(0))
             }
+
+            // MIGRATION_52_53: a member kept from before is neither hidden from this account nor hidden from by it,
+            // until the next member refresh; a refreshed row keeps both.
+            db.openHelper.readableDatabase.query("SELECT locationHiddenFromYou, yourLocationHidden FROM circle_members").use { c ->
+                while (c.moveToNext()) {
+                    assertEquals(0, c.getInt(0))
+                    assertEquals(0, c.getInt(1))
+                }
+            }
+            db.circleMemberDao().insert(
+                com.pingolin.track.data.local.entity.CircleMemberEntity(
+                    circleId = "c-1", userId = OTHER, displayName = "Kid", role = "member", joinedAt = 0,
+                    locationHiddenFromYou = true, yourLocationHidden = false,
+                )
+            )
+            db.circleMemberDao().setYourLocationHidden("c-1", OTHER, true)
+            val kid = db.circleMemberDao().get("c-1", OTHER)!!
+            assertTrue(kid.locationHiddenFromYou)
+            assertTrue(kid.yourLocationHidden)
+
+            // MIGRATION_53_54: a member kept from before has no moment their history starts from until the
+            // next member refresh; a refreshed row keeps the one the server sent.
+            db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM circle_members WHERE historyShownFrom IS NOT NULL AND userId != '$OTHER'").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+            }
+            assertEquals(null, kid.historyShownFrom)
+            db.circleMemberDao().insert(kid.copy(historyShownFrom = "2026-12-13T09:14:05.120Z"))
+            assertEquals("2026-12-13T09:14:05.120Z", db.circleMemberDao().get("c-1", OTHER)!!.historyShownFrom)
         } finally {
             db.close()
         }
@@ -333,11 +363,11 @@ class TrackDatabaseUpgradeTest {
         // AppModule's list, read from its source: a migration left out of it is the destructive
         // fallback on every phone that updates.
         val module = java.io.File("src/main/java/com/pingolin/track/di/AppModule.kt").readText()
-        for (from in 38 until 52) {
+        for (from in 38 until 54) {
             assertTrue("MIGRATION_${from}_${from + 1}", module.contains("TrackDatabase.MIGRATION_${from}_${from + 1}"))
         }
         val database = java.io.File("src/main/java/com/pingolin/track/data/local/TrackDatabase.kt").readText()
-        assertTrue(database.contains("    version = 52,"))
+        assertTrue(database.contains("    version = 54,"))
     }
 
     private companion object {

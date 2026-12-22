@@ -117,7 +117,7 @@
                 android:id="@+id/destButtonsFlow"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                app:constraint_referenced_ids="btnArrive,btnCancel,btnDelete,btnHide"
+                app:constraint_referenced_ids="btnArrive,btnCancel,btnDelete,btnReport,btnHide"
                 app:flow_wrapMode="chain"
                 app:flow_horizontalStyle="packed"
                 app:flow_horizontalBias="1"
@@ -148,6 +148,15 @@
                 android:text="@string/delete"
                 android:visibility="gone"
                 style="@style/Widget.Material3.Button.OutlinedButton" />
+
+            <!-- Someone else's destination only: its name reaches every member of the circle. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReport"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/report_title"
+                android:visibility="gone"
+                style="@style/Widget.Material3.Button.TextButton" />
 
             <!-- Always available, unlike the three above: hiding is local, so it
                  works on a destination somebody else created and you cannot

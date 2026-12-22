@@ -31,6 +31,7 @@ import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.InactivityAlertResponse
 import com.pingolin.track.data.remote.dto.RefusedException
 import com.pingolin.track.data.remote.dto.UpdateInactivityAlertRequest
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.InactivityWatches
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
@@ -88,6 +89,7 @@ class CheckInRuleRepositoriesTest {
         pendingChanges = mockk(relaxed = true),
         pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
         approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
+        words = EnglishWords,
     )
 
     private fun row(id: String, day: Int, sealedTime: String = "${day * DAY}", user: String = ALICE) = CheckInResponse(
@@ -309,6 +311,7 @@ class CheckInRuleRepositoriesTest {
 
     private fun alertRepository() = InactivityAlertRepository(
         api, alertDao, mockk(relaxed = true), mockk(relaxed = true), session, alertCrypto, mockk(relaxed = true), mockk(relaxed = true),
+        words = EnglishWords,
     )
 
     private fun alertRow(id: String, watches: String?, armedAt: String?) = InactivityAlertResponse(

@@ -41,7 +41,9 @@ class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionManager: SessionManager,
     private val mapPrewarmer: MapPrewarmer,
-    private val attestationManager: AttestationManager
+    private val attestationManager: AttestationManager,
+    /** Its fallback lines, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
@@ -68,7 +70,7 @@ class AuthViewModel @Inject constructor(
     fun login(email: String, password: CharArray) {
         if (email.isBlank() || password.isEmpty()) {
             SrpClient.clearCharArray(password)
-            _uiState.value = AuthUiState.Error("Enter your email and password")
+            _uiState.value = AuthUiState.Error(words.get(com.pingolin.track.R.string.auth_enter_email_and_password))
             return
         }
 
@@ -122,12 +124,12 @@ class AuthViewModel @Inject constructor(
         val password = pending2faPassword
         if (token == null || email == null || password == null) {
             clearPending2fa()
-            _uiState.value = AuthUiState.Error("No pending 2FA verification")
+            _uiState.value = AuthUiState.Error(words.get(com.pingolin.track.R.string.auth_two_step_ended))
             return
         }
 
         if (code.isBlank()) {
-            _uiState.value = AuthUiState.Error("Enter the verification code")
+            _uiState.value = AuthUiState.Error(words.get(com.pingolin.track.R.string.auth_enter_code))
             return
         }
 
@@ -151,7 +153,7 @@ class AuthViewModel @Inject constructor(
                 }
                 is LoginResult.Requires2FA -> {
                     // Shouldn't happen after 2FA, but handle gracefully
-                    _uiState.value = AuthUiState.Error("Unexpected 2FA state")
+                    _uiState.value = AuthUiState.Error(words.get(com.pingolin.track.R.string.auth_two_step_ended))
                 }
                 is LoginResult.Error -> {
                     _uiState.value = AuthUiState.Error(result.message)
@@ -287,7 +289,7 @@ class AuthViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.value = AuthUiState.Error(e.plainText("Failed to resend verification email"))
+                    _uiState.value = AuthUiState.Error(e.plainText(words.get(com.pingolin.track.R.string.auth_email_not_sent)))
                 }
             )
         }

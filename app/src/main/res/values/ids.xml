@@ -2,4 +2,6 @@
 <resources>
     <!-- What UnreadableEmptyState hid while the database couldn't be opened, to put back. -->
     <item name="unreadable_hidden" type="id" />
+    <!-- The location notice's line for a known minor (LocationConsentDialog). -->
+    <item name="tvMinorChooses" type="id" />
 </resources>

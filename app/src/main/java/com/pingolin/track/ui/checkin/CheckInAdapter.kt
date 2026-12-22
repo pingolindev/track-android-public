@@ -57,7 +57,7 @@ class CheckInAdapter(
 
         fun bind(checkIn: CheckInEntity) {
             // Type icon and label
-            val (icon, label) = CheckInChoices.label(checkIn.type)
+            val (icon, label) = CheckInChoices.label(binding.root.context, checkIn.type)
             binding.tvTypeIcon.text = icon
             binding.tvType.text = label
 
@@ -79,7 +79,7 @@ class CheckInAdapter(
                 binding.ivLocation.visibility = View.VISIBLE
                 binding.tvLocation.visibility = View.VISIBLE
             } else if (checkIn.latitude != null && checkIn.longitude != null) {
-                binding.tvLocation.text = "Location shared"
+                binding.tvLocation.setText(com.pingolin.track.R.string.check_in_location_shared)
                 binding.ivLocation.visibility = View.VISIBLE
                 binding.tvLocation.visibility = View.VISIBLE
             } else {

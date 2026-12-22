@@ -26,6 +26,7 @@ import com.pingolin.track.data.remote.dto.InviteResponse
 import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.CirclesPaginationState
 import com.pingolin.track.domain.repository.PlaceRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import io.mockk.*
 import io.mockk.impl.annotations.MockK
@@ -117,6 +118,7 @@ class CirclesViewModelTest {
         coEvery { circleRepository.retryPendingAccepts(any()) } returns 0
         every { circleRepository.waitingToJoin() } returns emptySet()
         every { sessionManager.getUserId() } returns "current-user-id"
+        every { sessionManager.isMinor() } returns false
 
         viewModel = CirclesViewModel(circleRepository, placeRepository, tracksApi, sessionManager, locationConsentRepository, com.pingolin.track.testutil.quietPendingChanges())
     }
@@ -191,7 +193,8 @@ class CirclesViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue("State should be Error", state is CirclesUiState.Error)
-        assertEquals("Circle name cannot be empty", (state as CirclesUiState.Error).message)
+        assertNull((state as CirclesUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.circles_name_required, state.fallback)
     }
 
     @Test
@@ -201,7 +204,8 @@ class CirclesViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue("State should be Error", state is CirclesUiState.Error)
-        assertEquals("Circle name cannot be empty", (state as CirclesUiState.Error).message)
+        assertNull((state as CirclesUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.circles_name_required, state.fallback)
     }
 
     @Test
@@ -420,7 +424,8 @@ class CirclesViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue("a removal without a new key: $state", state is CirclesUiState.MemberRemovedWithoutRotation)
-        assertEquals("Sam was removed from ${testCircle.name}.", (state as CirclesUiState.MemberRemovedWithoutRotation).lead)
+        assertEquals("Sam", (state as CirclesUiState.MemberRemovedWithoutRotation).removedName)
+        assertEquals(testCircle.name, state.removedFrom)
     }
 
     /**
@@ -447,7 +452,7 @@ class CirclesViewModelTest {
         assertEquals("member-id", state.userId)
         assertTrue(
             "must carry the reason the eject failed, not a canned one: ${state.reason}",
-            state.reason.contains("unverified key change"),
+            state.reason.orEmpty().contains("unverified key change"),
         )
     }
 
@@ -547,7 +552,7 @@ class CirclesViewModelTest {
         advanceUntilIdle()
         assertEquals(CirclesUiState.Kept(waits), viewModel.uiState.value)
 
-        val tooMany = com.pingolin.track.domain.pending.PendingLines.tooMany("Test Circle")
+        val tooMany = com.pingolin.track.domain.pending.PendingLines.tooMany(EnglishWords, "Test Circle")
         coEvery { circleRepository.letIn(request) } returns Result.failure(Exception(tooMany))
         viewModel.grantKeyAccess(request)
         advanceUntilIdle()
@@ -663,7 +668,8 @@ class CirclesViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue("State should be Error", state is CirclesUiState.Error)
-        assertEquals("No places to share", (state as CirclesUiState.Error).message)
+        assertNull((state as CirclesUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.circles_no_places_to_share, state.fallback)
     }
 
     // =============================================================================
@@ -781,6 +787,24 @@ class CirclesViewModelTest {
         assertTrue(viewModel.uiState.value is CirclesUiState.InviteAccepted)
     }
 
+    /** A minor's own join asks who sees their location, once; an adult's doesn't. */
+    @Test
+    fun `a minor's own accept asks the sheet for that circle, an adult's doesn't`() = runTest(testDispatcher) {
+        coEvery { circleRepository.acceptInvite("invite-1", "circle-123", "v2") } returns Result.success(Unit)
+        val asks = io.mockk.mockk<JoinChoiceAsks>(relaxed = true)
+        val vm = CirclesViewModel(circleRepository, placeRepository, tracksApi, sessionManager, locationConsentRepository,
+            com.pingolin.track.testutil.quietPendingChanges(), dagger.Lazy { asks })
+
+        vm.acceptInviteAfterConsent("invite-1", "circle-123", "Test Circle", "v2")
+        advanceUntilIdle()
+        io.mockk.verify(exactly = 0) { asks.joined(any(), any(), any()) }
+
+        every { sessionManager.isMinor() } returns true
+        vm.acceptInviteAfterConsent("invite-1", "circle-123", "Test Circle", "v2")
+        advanceUntilIdle()
+        io.mockk.verify(exactly = 1) { asks.joined("circle-123", "Test Circle", "current-user-id") }
+    }
+
     /** A refused accept is not a membership: nothing to record, nothing to leave. */
     @Test
     fun `a refused accept leaves nothing behind`() = runTest(testDispatcher) {
@@ -797,19 +821,22 @@ class CirclesViewModelTest {
     /** A refused accept says so in this app's words: never the SDK's key talk, nor a refused certificate's. */
     @Test
     fun `a refused accept says it in this app's words, never the failure's own`() = runTest(testDispatcher) {
-        fun said(failure: Throwable): String? {
+        fun said(failure: Throwable): CirclesUiState.Error {
             coEvery { circleRepository.acceptInvite("invite-1", "circle-123", "v2") } returns Result.failure(failure)
             viewModel.acceptInviteAfterConsent("invite-1", "circle-123", "Test Circle", "v2")
             advanceUntilIdle()
-            return (viewModel.uiState.value as CirclesUiState.Error).message
+            return viewModel.uiState.value as CirclesUiState.Error
         }
         assertEquals(
             com.pingolin.track.util.UNREACHABLE_TEXT,
-            said(javax.net.ssl.SSLHandshakeException("A certificate on the path to api-track.pingolindev.com has a key known to be compromised")),
+            said(javax.net.ssl.SSLHandshakeException("A certificate on the path to api-track.pingolindev.com has a key known to be compromised")).message,
         )
-        assertEquals("Failed to accept invite", said(uniffi.pingolin_mobile.MobileException.KeyNotFound("Circle key not found: circle-123")))
+        // The SDK's words are never shown: the screen says its own line.
+        val keyTalk = said(uniffi.pingolin_mobile.MobileException.KeyNotFound("Circle key not found: circle-123"))
+        assertNull(keyTalk.message)
+        assertEquals(com.pingolin.track.R.string.circles_accept_failed, keyTalk.fallback)
         // What this app said itself still shows as it is.
-        assertEquals("Couldn't join just now.", said(Exception("Couldn't join just now.")))
+        assertEquals("Couldn't join just now.", said(Exception("Couldn't join just now.")).message)
     }
 
     @Test
@@ -1034,7 +1061,8 @@ class CirclesViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue("State should be Error", state is CirclesUiState.Error)
-        assertEquals("Failed to resume sharing", (state as CirclesUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.circles_resume_failed, (state as CirclesUiState.Error).fallback)
+        assertNull(state.message)
         assertNull(viewModel.privacySettings.value)
         coVerify(exactly = 0) { tracksApi.updatePrivacySettings(any(), any()) }
         coVerify(exactly = 0) { circleRepository.persistPrivacyLocally(any()) }
@@ -1122,7 +1150,7 @@ class CirclesViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { tracksApi.updatePrivacySettings(any(), any()) }
-        assertEquals(PRIVACY_NOT_LOADED, (viewModel.uiState.value as CirclesUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.circles_privacy_not_loaded, (viewModel.uiState.value as CirclesUiState.Error).fallback)
     }
 
     @Test
@@ -1161,7 +1189,7 @@ class CirclesViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { tracksApi.updatePrivacySettings(any(), any()) }
-        assertEquals(PRIVACY_NOT_LOADED, (viewModel.uiState.value as CirclesUiState.Error).message)
+        assertEquals(com.pingolin.track.R.string.circles_privacy_not_loaded, (viewModel.uiState.value as CirclesUiState.Error).fallback)
         assertEquals("circle-123's own copy is untouched", guarded(), viewModel.privacySettings.value)
     }
 
@@ -1278,7 +1306,7 @@ class CirclesViewModelTest {
         assertEquals(guarded(), viewModel.privacySettings.value)
     }
 
-    private class PrivacyWrite(val name: String, val failure: String, val send: () -> Unit)
+    private class PrivacyWrite(val name: String, val failure: Int, val send: () -> Unit)
 
     @Test
     fun `every write whose outcome isn't known says so, drops the copy at once and reads the row again`() = runTest {
@@ -1286,12 +1314,12 @@ class CirclesViewModelTest {
         every { circleRepository.resumedHere("circle-123") } just Runs
         val after = guarded().copy(shareBattery = true)
         val writes = listOf(
-            PrivacyWrite("a switch", "Failed to update privacy settings") { viewModel.updatePrivacySettings("circle-123", shareHistory = false) },
-            PrivacyWrite("approximate on", "Failed to enable bubble mode") { viewModel.enableBubble("circle-123", 3) },
-            PrivacyWrite("approximate off", "Failed to disable bubble mode") { viewModel.disableBubble("circle-123") },
-            PrivacyWrite("show all devices", "Failed to update device visibility") { viewModel.updateShowAllDevices("circle-123", true) },
-            PrivacyWrite("pause", "Failed to pause sharing") { viewModel.pauseSharing("circle-123", 60) },
-            PrivacyWrite("resume", "Failed to resume sharing") { viewModel.resumeSharing("circle-123") },
+            PrivacyWrite("a switch", com.pingolin.track.R.string.circles_privacy_update_failed) { viewModel.updatePrivacySettings("circle-123", shareHistory = false) },
+            PrivacyWrite("approximate on", com.pingolin.track.R.string.circles_bubble_enable_failed) { viewModel.enableBubble("circle-123", 3) },
+            PrivacyWrite("approximate off", com.pingolin.track.R.string.circles_bubble_disable_failed) { viewModel.disableBubble("circle-123") },
+            PrivacyWrite("show all devices", com.pingolin.track.R.string.circles_devices_update_failed) { viewModel.updateShowAllDevices("circle-123", true) },
+            PrivacyWrite("pause", com.pingolin.track.R.string.circles_pause_failed) { viewModel.pauseSharing("circle-123", 60) },
+            PrivacyWrite("resume", com.pingolin.track.R.string.circles_resume_failed) { viewModel.resumeSharing("circle-123") },
         )
         for (mode in listOf("no answer", "refused")) {
             if (mode == "no answer") {
@@ -1319,7 +1347,7 @@ class CirclesViewModelTest {
                 // Gone before the read answers: nothing can be saved from it meanwhile.
                 assertNull("$what: the copy from before it", viewModel.privacySettings.value)
                 assertEquals(what, PrivacyForm.LOADING, privacyForm("circle-123", viewModel.privacySettings.value, viewModel.privacyLoadFailed.value))
-                assertEquals(what, write.failure, (viewModel.uiState.value as? CirclesUiState.Error)?.message)
+                assertEquals(what, write.failure, (viewModel.uiState.value as? CirclesUiState.Error)?.fallback)
 
                 reread.complete(Unit)
                 advanceUntilIdle()

@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiResponse
@@ -26,6 +27,7 @@ import com.pingolin.track.data.remote.dto.CreateCircleRequest
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.RefreshRecordPayload
 import com.pingolin.track.data.remote.dto.ReservedCircleIdResponse
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.UxEventBus
 import io.mockk.Runs
@@ -85,6 +87,10 @@ class CircleCreationTest {
     @Before
     fun setUp() {
         every { sessionManager.getUserId() } returns "me"
+        // No post-quantum-only statement is kept here: a
+        // relaxed stand-in would answer "kept", and the writers' rule would then hold this account to pairs.
+        every { cryptoManager.ownPqOnly(any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
+        every { cryptoManager.memberPqOnly(any(), any()) } returns uniffi.pingolin_mobile.PqOnlyKept.NONE
         coEvery { tracksApi.reserveCircleId() } returns
             Response.success(ApiResponse(success = true, data = ReservedCircleIdResponse("c-new"), error = null))
         every { cryptoManager.prepareRecordedCircleCreation("me", "c-new") } returns
@@ -107,13 +113,14 @@ class CircleCreationTest {
             locationRepository = dagger.Lazy<LocationRepository> { mockk(relaxed = true) },
             previousIdentityLoader = mockk(relaxed = true),
             uxEventBus = UxEventBus(),
-            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), mockk(relaxed = true)),
+            currentKeyGate = CurrentKeyGate(circleDao, cryptoManager, mockk(relaxed = true), mockk(relaxed = true), EnglishWords),
             keyStoreRecovery = mockk(relaxed = true),
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             sosRepository = dagger.Lazy<SosRepository> { mockk(relaxed = true) },
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
             avatars = dagger.Lazy<AvatarRepository> { mockk(relaxed = true) },
+            words = EnglishWords,
         )
     }
 
@@ -125,8 +132,8 @@ class CircleCreationTest {
         with(sent.captured) {
             assertEquals("c-new", circleId)
             assertEquals(RefreshRecordPayload("genesis-hex", "genesis-sig", "genesis-half"), genesis)
-            assertEquals("kn", encryptedCircleKey.nonce)
-            assertEquals("kc", encryptedCircleKey.ciphertext)
+            assertEquals("kn", encryptedCircleKey?.nonce)
+            assertEquals("kc", encryptedCircleKey?.ciphertext)
             assertEquals("ke", ephemeralPublicKey)
             assertEquals("nn", encryptedName.nonce)
             assertEquals("v2", locationConsent?.clientNoticeVersion)
@@ -149,7 +156,7 @@ class CircleCreationTest {
 
         assertEquals("seal-me", sent.captured.pqWrap)
         assertEquals("seal-sig-me", sent.captured.pqWrapSignature)
-        assertEquals("kc", sent.captured.encryptedCircleKey.ciphertext)
+        assertEquals("kc", sent.captured.encryptedCircleKey?.ciphertext)
     }
 
     @Test
@@ -214,7 +221,7 @@ class CircleCreationTest {
 
         val made = repository.createCircle("Family", "v2")
 
-        assertEquals(CircleRepository.CIRCLE_NOT_CREATED, made.exceptionOrNull()?.message)
+        assertEquals(EnglishWords.get(R.string.circle_repo_circle_not_created), made.exceptionOrNull()?.message)
         verify(exactly = 1) { cryptoManager.discardCircleCreation("c-new") }
         coVerify(exactly = 0) { circleDao.insert(any()) }
     }

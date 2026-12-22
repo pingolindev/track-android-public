@@ -6,7 +6,7 @@ This inventory is generated — do not edit it by hand. Regenerate it with `./gr
 
 Pingolin Track itself is free software, licensed under the GNU General Public License, version 3 or later. The source code of every release is at https://github.com/pingolindev/track-android-public.
 
-160 components, under 7 distinct licences.
+162 components, under 7 distinct licences.
 
 ## Licence elections
 
@@ -28,8 +28,8 @@ JNA is used solely as the FFI bridge for the UniFFI-generated bindings to the Pi
 
 | Licence | Components |
 | --- | ---: |
-| Apache License 2.0 | 145 |
-| Android Software Development Kit License | 8 |
+| Apache License 2.0 | 146 |
+| Android Software Development Kit License | 9 |
 | BSD 2-Clause License | 2 |
 | BSD 3-Clause License | 2 |
 | ISC License | 1 |
@@ -389,6 +389,10 @@ Licence text: <http://www.apache.org/licenses/LICENSE-2.0.txt>
   Copyright Timothy Wall, Matthias Bläsing
   <https://github.com/java-native-access/jna>
   _Dual-licensed; Apache License 2.0 elected by Pingolin — see "Licence elections" above._
+- **org.conscrypt:conscrypt-android** — `org.conscrypt:conscrypt-android:2.10.0`
+  Copyright Conscrypt Contributors
+  <https://conscrypt.org/>
+  _The artifact carries native code: libconscrypt_jni.so is built from BoringSSL, Google's fork of OpenSSL, which is under the Apache License 2.0 as well (https://boringssl.googlesource.com/boringssl/+/refs/heads/main/LICENSE). Consumed unmodified as a published binary artifact._
 - **Kotlin Libraries bill-of-materials** — `org.jetbrains.kotlin:kotlin-bom:1.8.22`
   Copyright JetBrains Team
   <https://kotlinlang.org/>
@@ -445,6 +449,7 @@ Licence text: <https://developer.android.com/studio/terms.html>
 - **play-services-location** — `com.google.android.gms:play-services-location:21.3.0`
 - **play-services-stats** — `com.google.android.gms:play-services-stats:17.0.2`
 - **play-services-tasks** — `com.google.android.gms:play-services-tasks:18.4.0`
+- **age-signals** — `com.google.android.play:age-signals:0.0.6`
 - **firebase-iid-interop** — `com.google.firebase:firebase-iid-interop:17.1.0`
 - **firebase-measurement-connector** — `com.google.firebase:firebase-measurement-connector:19.0.0`
 
@@ -1372,4 +1377,10 @@ even WASM!
 - **tinyvec** 1.11.0
   `tinyvec` provides 100% safe vec-like data structures.
   <https://github.com/Lokathor/tinyvec>
+
+## Bundled sounds
+
+- **Track notification sounds** (res/raw/track_sound_chime.wav, track_sound_bell.wav, track_sound_pulse.wav, track_sound_drop.wav, track_sound_knock.wav, track_sound_rise.wav, track_sound_circle.wav)
+  CC0 1.0 Universal <https://creativecommons.org/publicdomain/zero/1.0/>
+  _Made for Pingolin by a script, from arithmetic alone: no recordings or samples. The script and the files are dedicated to the public domain._
 

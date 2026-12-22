@@ -18,8 +18,10 @@
 
 package com.pingolin.track.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.*
 import com.pingolin.track.domain.repository.AccountDeletionOutcome
@@ -30,7 +32,7 @@ import com.pingolin.track.domain.repository.ExportRepository
 import com.pingolin.track.util.AccountRecovery
 import com.pingolin.track.util.PremiumStatusRefresher
 import com.pingolin.track.util.SessionManager
-import com.pingolin.track.util.plainText
+import com.pingolin.track.util.plainTextOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -84,11 +86,12 @@ class SettingsViewModel @Inject constructor(
                 } else {
                     // In this app's words, never the server's.
                     _uiState.value = SettingsUiState.Error(
-                        com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "Couldn't change your name just now.")
+                        com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, "").ifEmpty { null },
+                        R.string.settings_name_change_failed,
                     )
                 }
             } catch (e: Exception) {
-                _uiState.value = SettingsUiState.Error(e.plainText("Failed to update display name"))
+                _uiState.value = SettingsUiState.Error(e.plainTextOrNull(), R.string.settings_display_name_update_failed)
             }
         }
     }
@@ -144,7 +147,7 @@ class SettingsViewModel @Inject constructor(
      * they won't be made. Information, not a question; null when none.
      */
     suspend fun signOutLine(): String? =
-        pendingChanges.waitingCount().takeIf { it > 0 }?.let { com.pingolin.track.domain.pending.PendingLines.signOut(it) }
+        pendingChanges.waitingCount().takeIf { it > 0 }?.let { com.pingolin.track.domain.pending.PendingLines.signOut(pendingChanges.words, it) }
 
     /**
      * Delete the user's account (GDPR compliant), collecting the pseudonyms the
@@ -166,17 +169,13 @@ class SettingsViewModel @Inject constructor(
                     when (val e = result.exceptionOrNull()) {
                         // A question, not a failure. Nothing has been deleted.
                         is com.pingolin.track.domain.repository.UnspentCreditException ->
-                            _uiState.value = SettingsUiState.UnspentCredit(
-                                e.plainText("You still have unspent credit.")
-                            )
+                            _uiState.value = SettingsUiState.UnspentCredit(e.plainTextOrNull())
                         else ->
-                            _uiState.value = SettingsUiState.Error(
-                                (e?.plainText("Failed to delete account") ?: "Failed to delete account")
-                            )
+                            _uiState.value = SettingsUiState.Error(e?.plainTextOrNull(), R.string.settings_delete_account_failed)
                     }
                 }
             } catch (e: Exception) {
-                _uiState.value = SettingsUiState.Error(e.plainText("Failed to delete account"))
+                _uiState.value = SettingsUiState.Error(e.plainTextOrNull(), R.string.settings_delete_account_failed)
             }
         }
     }
@@ -254,13 +253,13 @@ class SettingsViewModel @Inject constructor(
             try {
                 uniffi.pingolin_mobile.openBackupFile(text, passphrase)
             } catch (e: Exception) {
-                return Result.failure(Exception(e.plainText("That backup could not be opened.")))
+                return Result.failure(e.plainTextOrNull()?.let { Exception(it) } ?: BackupNotOpenedException())
             }
         } else {
             text
         }
 
-        return when (val read = TrackBackupFile.read(body)) {
+        return when (val read = restoreRepository.read(body)) {
             is TrackBackupFile.ReadResult.NeedsPassphrase -> Result.failure(NeedsPassphraseException())
             is TrackBackupFile.ReadResult.Failed -> Result.failure(Exception(read.message))
             is TrackBackupFile.ReadResult.Ok -> try {
@@ -273,7 +272,10 @@ class SettingsViewModel @Inject constructor(
 
     /** Raised when the picked file is sealed and no passphrase was supplied, so
      *  the Fragment can prompt rather than showing an error. */
-    class NeedsPassphraseException : Exception("That backup is encrypted. Enter its passphrase to restore it.")
+    class NeedsPassphraseException : Exception("That backup is encrypted. Enter its passphrase to restore it."), com.pingolin.track.util.ForLogsOnly
+
+    /** A sealed file that didn't open with the passphrase given: the Fragment says so in its own words. */
+    class BackupNotOpenedException : Exception()
 
 }
 
@@ -290,10 +292,12 @@ sealed class SettingsUiState {
     /**
      * The server refused the deletion because the account still holds credit it
      * paid for. Nothing has been deleted; the user answers and we retry.
+     * [message]: this app's words for it, or null for the screen's own.
      */
-    data class UnspentCredit(val message: String) : SettingsUiState()
+    data class UnspentCredit(val message: String?) : SettingsUiState()
     data class DisplayNameUpdated(val newName: String) : SettingsUiState()
-    data class Error(val message: String) : SettingsUiState()
+    /** [message]: words to show as they are (this app's own, or none); else the screen says [fallback]. */
+    data class Error(val message: String?, @StringRes val fallback: Int) : SettingsUiState()
 }
 
 /** Result of a data export operation. */

@@ -58,6 +58,13 @@ interface TrackApi {
         @Body request: UpdatePushTokenRequest
     ): Response<ApiResponse<Unit>>
 
+    /** This session's push rows: whether the phone is in Vermont (a minor's app only). */
+    @PATCH("api/v1/devices/by-session/{sessionId}")
+    suspend fun patchDeviceBySession(
+        @Path("sessionId") sessionId: String,
+        @Body request: com.pingolin.track.data.remote.dto.PatchDeviceBySessionRequest,
+    ): Response<ApiResponse<Unit>>
+
     /**
      * Whether sign-outs are currently being enforced.
      *
@@ -100,8 +107,12 @@ interface TrackApi {
     // user tunes, a consent is a permission they gave or withheld, and the
     // acknowledgement and the optional processing choice must not be the same
     // control.
+    // `lang` asks for the notice in the app's language (R.string.ui_language's primary subtag: en, fr, de, es,
+    // ja, ko, pt, zh); a server without that language, or without the parameter, serves English.
     @GET("api/v1/consent/location/notice")
-    suspend fun getLocationConsentNotice(): Response<ApiResponse<com.pingolin.track.data.remote.dto.LocationConsentNoticeResponse>>
+    suspend fun getLocationConsentNotice(
+        @retrofit2.http.Query("lang") lang: String,
+    ): Response<ApiResponse<com.pingolin.track.data.remote.dto.LocationConsentNoticeResponse>>
 
     @GET("api/v1/consent/location/circles/{id}")
     suspend fun getLocationConsent(@Path("id") circleId: String): Response<ApiResponse<com.pingolin.track.data.remote.dto.LocationConsentResponse>>
@@ -405,6 +416,17 @@ interface TrackApi {
         @Path("id") circleId: String,
         @Path("userId") userId: String,
     ): Response<ApiResponse<com.pingolin.track.data.remote.dto.RevokeAccessResponse>>
+
+    /**
+     * A minor's choice of whether [userId] sees their location in the circle: the
+     * caller decides for themselves. 403 `not_a_minor` for an adult who never had a choice about that member.
+     */
+    @PUT("api/v1/circles/{id}/members/{userId}/location-choice")
+    suspend fun setLocationChoice(
+        @Path("id") circleId: String,
+        @Path("userId") userId: String,
+        @Body request: com.pingolin.track.data.remote.dto.LocationChoiceRequest,
+    ): Response<ApiResponse<com.pingolin.track.data.remote.dto.LocationChoiceResponse>>
 
     /** Owner-only, and the owner's own role cannot be changed.
      *  Valid roles: "admin", "member". */

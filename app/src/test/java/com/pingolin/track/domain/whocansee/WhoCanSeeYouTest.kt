@@ -68,10 +68,37 @@ class WhoCanSeeYouTest {
     @Test
     fun `someone in two circles counts once, and a circle with only this account isn't listed`() {
         val out = circles(listOf(member("family", mum, "Mum"), member("family", dad, "Dad"), member("club", mum, "Mum"), member("club", me, "Me")))
-        assertEquals(SignState.Sharing(count = 2, zoneName = null), WhoCanSeeYou.state(out, canSend = true, liveZone = null))
+        assertEquals(SignState.Sharing(count = 2, zoneName = null), WhoCanSeeYou.state(out, canSend = true, canRestart = true, liveZone = null))
         val alone = circles(listOf(member("family", me, "Me")))
         assertTrue(alone.isEmpty())
-        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(alone, canSend = true, liveZone = null))
+        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(alone, canSend = true, canRestart = true, liveZone = null))
+    }
+
+    @Test
+    fun `a member this minor hasn't shared their location with doesn't count`() {
+        // `your_location_hidden` keeps that member off the sign.
+        val out = circles(listOf(member("family", mum, "Mum").copy(yourLocationHidden = true), member("family", dad, "Dad")))
+        assertEquals(listOf(dad), out.single().viewerIds)
+        assertEquals(listOf("Dad"), out.single().viewerNames)
+        assertEquals(SignState.Sharing(count = 1, zoneName = null), WhoCanSeeYou.state(out, canSend = true, canRestart = true, liveZone = null))
+    }
+
+    @Test
+    fun `a circle where every other member is hidden from reads as nobody`() {
+        val out = circles(listOf(
+            member("family", mum, "Mum").copy(yourLocationHidden = true),
+            member("family", dad, "Dad").copy(yourLocationHidden = true),
+            member("family", me, "Me"),
+        ))
+        assertTrue(out.isEmpty())
+        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(out, canSend = true, canRestart = true, liveZone = null))
+    }
+
+    @Test
+    fun `a member hidden from this account still sees it unless this account hides from them`() {
+        // `location_hidden_from_you` is about their location: it says nothing of who sees this account's.
+        val out = circles(listOf(member("family", mum, "Mum").copy(locationHiddenFromYou = true)))
+        assertEquals(listOf(mum), out.single().viewerIds)
     }
 
     @Test
@@ -79,7 +106,7 @@ class WhoCanSeeYouTest {
         val out = circles(listOf(member("family", mum, "Mum", realtime = false), member("family", dad, "Dad")))
         assertEquals(listOf(dad), out.single().viewerIds)
         val none = circles(listOf(member("family", mum, "Mum", realtime = false)))
-        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(none, canSend = true, liveZone = null))
+        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(none, canSend = true, canRestart = true, liveZone = null))
     }
 
     @Test
@@ -87,30 +114,30 @@ class WhoCanSeeYouTest {
         val members = listOf(member("family", mum, "Mum"), member("club", alex, "Alex"))
         val paused = circles(members, listOf(setting("family", mode = PrivacySettingEntity.MODE_PAUSED), setting("club", realtime = false)))
         assertTrue(paused.all { it.paused })
-        assertEquals(SignState.Paused, WhoCanSeeYou.state(paused, canSend = true, liveZone = null))
+        assertEquals(SignState.Paused, WhoCanSeeYou.state(paused, canSend = true, canRestart = true, liveZone = null))
 
         val timed = circles(members, listOf(setting("family", mode = PrivacySettingEntity.MODE_PAUSED, pausedUntil = now + 60_000)))
         assertTrue(timed.first { it.circleId == "family" }.paused)
-        assertEquals(SignState.Sharing(1, null), WhoCanSeeYou.state(timed, canSend = true, liveZone = null))
+        assertEquals(SignState.Sharing(1, null), WhoCanSeeYou.state(timed, canSend = true, canRestart = true, liveZone = null))
 
         val ended = circles(members, listOf(setting("family", mode = PrivacySettingEntity.MODE_PAUSED, pausedUntil = now - 1)))
         assertFalse(ended.first { it.circleId == "family" }.paused)
-        assertEquals(SignState.Sharing(2, null), WhoCanSeeYou.state(ended, canSend = true, liveZone = null))
+        assertEquals(SignState.Sharing(2, null), WhoCanSeeYou.state(ended, canSend = true, canRestart = true, liveZone = null))
     }
 
     @Test
     fun `nobody beats a phone that can't send, which beats a pause`() {
-        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(emptyList(), canSend = false, liveZone = null))
+        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(emptyList(), canSend = false, canRestart = true, liveZone = null))
         val paused = circles(listOf(member("family", mum, "Mum")), listOf(setting("family", mode = PrivacySettingEntity.MODE_PAUSED)))
-        assertEquals(SignState.NotSending, WhoCanSeeYou.state(paused, canSend = false, liveZone = null))
+        assertEquals(SignState.NotSending, WhoCanSeeYou.state(paused, canSend = false, canRestart = true, liveZone = null))
     }
 
     @Test
     fun `a privacy zone gives the zone state with its name, unnamed as empty`() {
         val out = circles(listOf(member("family", mum, "Mum")))
         val home = PrivacyZone(id = "0f1e2d3c-0000-4000-8000-000000000001", name = "Home", lat = 52.5, lng = 13.4, radiusM = 500)
-        assertEquals(SignState.Sharing(1, "Home"), WhoCanSeeYou.state(out, canSend = true, liveZone = home))
-        assertEquals(SignState.Sharing(1, ""), WhoCanSeeYou.state(out, canSend = true, liveZone = home.copy(name = "")))
+        assertEquals(SignState.Sharing(1, "Home"), WhoCanSeeYou.state(out, canSend = true, canRestart = true, liveZone = home))
+        assertEquals(SignState.Sharing(1, ""), WhoCanSeeYou.state(out, canSend = true, canRestart = true, liveZone = home.copy(name = "")))
     }
 
     @Test
@@ -144,5 +171,32 @@ class WhoCanSeeYouTest {
     fun `circles keep the app's order`() {
         val out = circles(listOf(member("club", alex, "Alex"), member("family", mum, "Mum")), list = listOf(club, family))
         assertEquals(listOf("club", "family"), out.map { it.circleId })
+    }
+
+    // ===== "only while Track runs" =====
+
+    @Test
+    fun `precise location without all the time gives the limited state, with the same count`() {
+        val members = listOf(member("family", mum, "Mum"), member("club", alex, "Alex"))
+        val out = circles(members)
+        assertEquals(SignState.Limited(count = 2, zoneName = null), WhoCanSeeYou.state(out, canSend = true, canRestart = false, liveZone = null))
+        assertEquals(SignState.Sharing(count = 2, zoneName = null), WhoCanSeeYou.state(out, canSend = true, canRestart = true, liveZone = null))
+    }
+
+    @Test
+    fun `nobody, not sending and a pause all beat the limited state`() {
+        assertEquals(SignState.OnlyYou, WhoCanSeeYou.state(emptyList(), canSend = true, canRestart = false, liveZone = null))
+        val members = listOf(member("family", mum, "Mum"))
+        assertEquals(SignState.NotSending, WhoCanSeeYou.state(circles(members), canSend = false, canRestart = false, liveZone = null))
+        val paused = circles(members, listOf(setting("family", mode = PrivacySettingEntity.MODE_PAUSED)))
+        assertEquals(SignState.Paused, WhoCanSeeYou.state(paused, canSend = true, canRestart = false, liveZone = null))
+    }
+
+    @Test
+    fun `a privacy zone keeps its name in the limited state`() {
+        val out = circles(listOf(member("family", mum, "Mum")))
+        val home = PrivacyZone(id = "0f1e2d3c-0000-4000-8000-000000000001", name = "Home", lat = 52.5, lng = 13.4, radiusM = 500)
+        assertEquals(SignState.Limited(1, "Home"), WhoCanSeeYou.state(out, canSend = true, canRestart = false, liveZone = home))
+        assertEquals(SignState.Limited(1, ""), WhoCanSeeYou.state(out, canSend = true, canRestart = false, liveZone = home.copy(name = "")))
     }
 }

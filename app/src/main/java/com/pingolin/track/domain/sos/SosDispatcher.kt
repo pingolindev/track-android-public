@@ -221,7 +221,14 @@ class SosDispatcher internal constructor(
      * The raiser's commitment: when, in which circle, and the two reads it started, the precise fix
      * and the circle's privacy row. Neither blocks the send.
      */
-    private class Press(val circleId: String, val at: Long, val fix: Deferred<Location?>, val privacy: Job) {
+    private class Press(
+        val circleId: String,
+        val at: Long,
+        val fix: Deferred<Location?>,
+        val privacy: Job,
+        /** A minor's press: the members its screen named. Null for anyone else. */
+        val shownTo: List<String>? = null,
+    ) {
         fun cancel() {
             fix.cancel()
             privacy.cancel()
@@ -232,8 +239,9 @@ class SosDispatcher internal constructor(
     @Volatile
     private var press: Press? = null
 
-    private fun press(circleId: String): Press = Press(
+    private fun press(circleId: String, shownTo: List<String>? = null): Press = Press(
         circleId = circleId,
+        shownTo = shownTo,
         at = wallNow(),
         fix = scope.async {
             try {
@@ -302,7 +310,7 @@ class SosDispatcher internal constructor(
         val circleId: String get() = press.circleId
 
         fun record(state: PendingRaise.State, told: Boolean = false, storeRefused: Boolean = false) =
-            PendingRaise(circleId, press.at, raisedAt, state, told, storeRefused)
+            PendingRaise(circleId, press.at, raisedAt, state, told, storeRefused, press.shownTo)
     }
 
     /**
@@ -336,14 +344,15 @@ class SosDispatcher internal constructor(
     /** True while the user can still call it off. */
     val isCancellable: Boolean get() = (_countdown.value ?: 0) > 0
 
-    fun startCountdown(circleId: String) {
+    /** [shownTo]: a minor's press, the members its screen named. */
+    fun startCountdown(circleId: String, shownTo: List<String>? = null) {
         countdownJob?.cancel()
         press?.cancel()
         letGo()
         _outcome.value = null
         _countdown.value = COUNTDOWN_SECONDS
         // The moment of commitment: the fix gets the countdown for free.
-        val pressed = press(circleId).also { press = it }
+        val pressed = press(circleId, shownTo).also { press = it }
 
         countdownJob = scope.launch {
             for (i in COUNTDOWN_SECONDS downTo 1) {
@@ -364,14 +373,14 @@ class SosDispatcher internal constructor(
         }
     }
 
-    /** Skip the countdown entirely. */
-    fun sendNow(circleId: String) {
+    /** Skip the countdown entirely. [shownTo] as [startCountdown]'s. */
+    fun sendNow(circleId: String, shownTo: List<String>? = null) {
         countdownJob?.cancel()
         countdownJob = null
         // A countdown's press for this circle is the commitment already made; else this is.
         val pressed = press?.takeIf { it.circleId == circleId } ?: run {
             press?.cancel()
-            press(circleId)
+            press(circleId, shownTo)
         }
         press = null
         letGo()
@@ -445,6 +454,7 @@ class SosDispatcher internal constructor(
             at = record.pressAt,
             fix = kotlinx.coroutines.CompletableDeferred<Location?>(null),
             privacy = Job().apply { complete() },
+            shownTo = record.shownTo,
         )
         val raise = Raise(pressed, record.raisedAt, who)
         val expired = wallNow() - record.raisedAt >= SosMarks.MAX_SOS_ALARM_AGE_MS
@@ -502,10 +512,13 @@ class SosDispatcher internal constructor(
         }
     }
 
-    /** Try again after a raise that didn't reach the circle: a new press, made now, in the same circle. */
+    /**
+     * Try again after a raise that didn't reach the circle: a new press, made now, in the same circle, to the same
+     * people a minor's screen named.
+     */
     fun tryAgain() {
         val circleId = _notSent.value?.circleId ?: return
-        sendNow(circleId)
+        sendNow(circleId, raising?.press?.shownTo?.takeIf { raising?.circleId == circleId })
     }
 
     /**
@@ -571,6 +584,7 @@ class SosDispatcher internal constructor(
                     position = position,
                     pressAt = raise.press.at,
                     raisedAt = raise.raisedAt,
+                    shownTo = raise.press.shownTo,
                 )
                 tried++
                 val alert = result.getOrNull()

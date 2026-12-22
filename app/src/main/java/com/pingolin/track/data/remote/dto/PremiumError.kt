@@ -19,6 +19,8 @@
 package com.pingolin.track.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
+import com.pingolin.track.R
+import com.pingolin.track.util.AppWords
 import retrofit2.Response
 
 /**
@@ -104,11 +106,22 @@ val Throwable.isPremiumGate: Boolean
 object ApiErrors {
 
     // What a person is told about a refused request, by kind. The same words as on iPhone.
-    const val PLAN_LIMIT = "That's beyond what your plan includes."
-    const val TOO_MANY = "Too many tries just now. Please wait a moment and try again."
-    const val TROUBLE = "Pingolin is having trouble just now. Please try again in a moment."
-    const val NOT_ALLOWED = "You don't have permission to do that."
-    const val GONE = "That isn't there any more."
+    // In the phone's language (AppWords); the English is what plain JVM tests read.
+    val PLAN_LIMIT: String
+        get() = AppWords.get(R.string.api_plan_limit, "That's beyond what your plan includes.")
+    val TOO_MANY: String
+        get() = AppWords.get(R.string.api_too_many, "Too many tries just now. Please wait a moment and try again.")
+    val TROUBLE: String
+        get() = AppWords.get(R.string.api_trouble, "Pingolin is having trouble just now. Please try again in a moment.")
+    val NOT_ALLOWED: String
+        get() = AppWords.get(R.string.api_not_allowed, "You don't have permission to do that.")
+    val GONE: String
+        get() = AppWords.get(R.string.api_gone, "That isn't there any more.")
+
+    /** A minor hasn't shared their location with the caller (Track's 403 `location_not_shared`). */
+    val LOCATION_NOT_SHARED: String
+        get() = AppWords.get(R.string.minor_location_not_shared, "They haven't shared their location with you.")
+    const val LOCATION_NOT_SHARED_CODE = "location_not_shared"
 
     /**
      * What a person is told about a refused request: by the refusal's `error_code`, else its
@@ -120,6 +133,8 @@ object ApiErrors {
     fun plainLine(status: Int, errorCode: String?, fallback: String): String {
         val code = errorCode.orEmpty()
         return when {
+            // An alert about a minor who hasn't shared their location with you.
+            code == LOCATION_NOT_SHARED_CODE -> LOCATION_NOT_SHARED
             status == 402 || code.startsWith("quota_") || code.startsWith("premium_required") -> PLAN_LIMIT
             // The status first: auth's 503 `rate_limiter_unavailable` is trouble, not too many tries.
             status == 429 -> TOO_MANY

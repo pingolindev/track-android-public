@@ -33,7 +33,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -151,9 +154,9 @@ class GeocodingRepository @Inject constructor(
             val dev = com.pingolin.track.BuildConfig.ENVIRONMENT == "DEV"
             val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
             geocoder.setCompactFiles(dev || cm?.isActiveNetworkMetered != false)
-            // The worldwide name index: which cells hold what was typed, for a search that names no town and finds
-            // nothing on the map. Dev builds first.
-            geocoder.setNameIndex(dev)
+            // The worldwide name index: which cells hold what was typed, for a search that names no
+            // town and finds nothing on the map. On in every build; the Privacy Policy describes it.
+            geocoder.setNameIndex(true)
             if (!dev && cm != null) {
                 try {
                     val callback = object : android.net.ConnectivityManager.NetworkCallback() {
@@ -302,15 +305,65 @@ class GeocodingRepository @Inject constructor(
         _downloadProgress.value = null
     }
 
+    private val _landmarkListsArrived = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * Emits when the lists of well-known places downloaded after a search that found nothing are both open, and one was
+     * not before: a search still showing that miss runs once more (the map's search sheet; the web and iOS alike).
+     */
+    val landmarkListsArrived: SharedFlow<Unit> = _landmarkListsArrived.asSharedFlow()
+
     /** Both lists of well-known places on the phone and open; false when one could not be had (the worker tries again). */
     suspend fun downloadLandmarkLists(): Boolean = withContext(Dispatchers.IO) {
         try {
-            landmarkList(1u, true) && landmarkList(2u, true)
+            val before = cityIndex.isLandmarksLoaded(1u) && cityIndex.isLandmarksLoaded(2u)
+            val open = landmarkList(1u, true) && landmarkList(2u, true)
+            if (open && !before) _landmarkListsArrived.tryEmit(Unit)
+            open
         } catch (e: Exception) {
             Log.w(TAG, "landmark lists not downloaded: ${e.message}")
             false
         }
     }
+
+    /**
+     * The tiles a place search reads when it found nothing near the map: those of rings 2
+     * and 3 around the point that have a place file, each ring nearest first. Two empty rings before the manifest is in.
+     */
+    suspend fun fartherRings(lat: Double, lng: Double): List<List<String>> = withContext(Dispatchers.IO) {
+        try {
+            tileGeocoder.fartherRings(lat, lng)
+        } catch (e: Exception) {
+            Log.w(TAG, "fartherRings failed: ${e.javaClass.simpleName}")
+            listOf(emptyList(), emptyList())
+        }
+    }
+
+    /**
+     * The place files alone of [tileIds], never their area files, in their order: the farther-away step. [partCap]: no
+     * part over it (a metered network, once the person asked); [total]: no more than that downloaded in all (by itself
+     * on an unmetered one). The ids whose places are loaded, and the bytes downloaded.
+     */
+    suspend fun ensurePlaceTilesLoadedWithin(tileIds: List<String>, partCap: Long?, total: Long?): Pair<List<String>, Long> =
+        withContext(Dispatchers.IO) {
+            try {
+                val bound = { n: Long? -> n?.coerceIn(0L, UInt.MAX_VALUE.toLong())?.toUInt() }
+                val loaded = tileGeocoder.ensurePlaceTilesLoadedWithin(tileIds, bound(partCap), bound(total))
+                loaded.ids to loaded.bytes.toLong()
+            } catch (e: Exception) {
+                Log.w(TAG, "ensurePlaceTilesLoadedWithin failed: ${e.javaClass.simpleName}")
+                emptyList<String>() to 0L
+            }
+        }
+
+    /**
+     * The area files on the phone (`tile_<id>.sqlite`, the SDK's own names): what a whole-city search on a metered
+     * network reads without fetching anything (iOS's tilesOnDisk).
+     */
+    fun tilesOnPhone(): Set<String> =
+        File(storageDir, "tiles").list()?.mapNotNull { name ->
+            if (name.startsWith("tile_") && name.endsWith(".sqlite")) name.removePrefix("tile_").removeSuffix(".sqlite") else null
+        }?.toSet() ?: emptySet()
 
     /**
      * The well-known places around a point that [words] names, best first (the town search's rule on the places' names,

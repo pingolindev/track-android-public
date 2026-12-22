@@ -101,6 +101,7 @@ class SosDeepLinkTest {
             locationProvider = mockk(relaxed = true),
             placeAlertEvaluator = { placeAlertEvaluator },
             sosRepository = { mockk(relaxed = true) },
+            words = com.pingolin.track.util.ContextWords(context),
         )
     }
 
@@ -199,7 +200,7 @@ class SosDeepLinkTest {
             )
         )
 
-        val sbn = findNotificationWithTitle("Circle Invitation")
+        val sbn = findNotificationWithTitle("Circle invitation")
         assertNotNull("Circle invite notification should be posted", sbn)
 
         val pendingIntent = sbn!!.notification.contentIntent
@@ -247,7 +248,7 @@ class SosDeepLinkTest {
             ),
             android.app.NotificationChannel(
                 TrackApplication.SOS_CHANNEL_ID,
-                "Emergency SOS",
+                "Circle notifications",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 setBypassDnd(true)

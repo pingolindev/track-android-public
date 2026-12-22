@@ -24,6 +24,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.PendingInviteEntity
 import com.pingolin.track.databinding.ItemPendingInviteBinding
 import java.text.SimpleDateFormat
@@ -53,20 +54,25 @@ class PendingInvitesAdapter(
         private val binding: ItemPendingInviteBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        private val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        private val dateFormat = SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdyyyy"),
+            Locale.getDefault(),
+        )
 
         fun bind(invite: PendingInviteEntity) {
-            // Show invite type or email as primary identifier
+            val context = binding.root.context
+            // The address it was sent to names it. An email invitation always has one (the server
+            // makes no other kind), so the plain word is only for a row without.
             val label = if (!invite.email.isNullOrBlank()) {
                 invite.email
             } else {
-                invite.inviteType?.replaceFirstChar { it.uppercase() } ?: "Invite"
+                context.getString(R.string.invite_pending_generic)
             }
             binding.tvInviteCode.text = label
 
             // Show invite type as subtitle when email is the primary label
-            if (!invite.email.isNullOrBlank() && invite.inviteType != null) {
-                binding.tvEmail.text = invite.inviteType.replaceFirstChar { it.uppercase() } + " invite"
+            if (!invite.email.isNullOrBlank() && invite.inviteType == "email") {
+                binding.tvEmail.setText(R.string.invite_pending_via_email)
                 binding.tvEmail.visibility = View.VISIBLE
             } else {
                 binding.tvEmail.visibility = View.GONE
@@ -74,7 +80,7 @@ class PendingInvitesAdapter(
 
             // Show expiration
             val expiresDate = Date(invite.expiresDayBucket.toLong() * 86400 * 1000L)
-            binding.tvExpires.text = "Expires ${dateFormat.format(expiresDate)}"
+            binding.tvExpires.text = context.getString(R.string.invite_expires_on, dateFormat.format(expiresDate))
 
             // Show expired badge
             if (invite.isExpired) {

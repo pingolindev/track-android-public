@@ -75,7 +75,7 @@ class ConfigRepository @Inject constructor(
                         Result.success(Unit)
                     } else {
                         Log.w(TAG, "Failed to fetch config: ${resp.code}")
-                        Result.failure(Exception("Failed to fetch config: ${resp.code}"))
+                        Result.failure(IllegalStateException("Failed to fetch config: ${resp.code}"))
                     }
                 }
             } catch (e: Exception) {

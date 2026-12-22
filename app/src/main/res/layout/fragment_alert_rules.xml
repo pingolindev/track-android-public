@@ -44,7 +44,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="No alerts"
+                android:text="@string/alert_rules_empty"
                 android:textAppearance="?attr/textAppearanceTitleMedium" />
 
             <TextView
@@ -52,7 +52,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Add an alert to be notified about a member's low battery or inactivity"
+                android:text="@string/alert_rules_empty_hint"
                 android:textColor="?android:attr/textColorSecondary" />
 
         </LinearLayout>
@@ -73,6 +73,6 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="16dp"
         android:src="@drawable/ic_add"
-        android:contentDescription="Create Alert Rule" />
+        android:contentDescription="@string/alert_rules_create_cd" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

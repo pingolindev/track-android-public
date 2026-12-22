@@ -70,6 +70,7 @@ class OwnershipRefusedAlertTest {
             mockk(relaxed = true),
             dagger.Lazy { mockk(relaxed = true) },
             dagger.Lazy { mockk(relaxed = true) },
+            ContextWords(context),
         )
     }
 
@@ -127,7 +128,7 @@ class OwnershipRefusedAlertTest {
 
         val shown = posted().single()
         assertEquals("Your request to take over was refused", shown.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertEquals(AlertHandler.GENERIC_MESSAGE, shown.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals("Tap to view", shown.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
     }
 
     @Test

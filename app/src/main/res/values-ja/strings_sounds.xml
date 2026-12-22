@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sounds_title">通知音</string>
+    <string name="sound_row">通知音</string>
+    <string name="sound_default">デフォルト</string>
+    <string name="sound_silent">サイレント</string>
+    <string name="sound_more">その他の通知音</string>
+    <string name="sound_name_chime">チャイム</string>
+    <string name="sound_name_bell">ベル</string>
+    <string name="sound_name_pulse">パルス</string>
+    <string name="sound_name_drop">しずく</string>
+    <string name="sound_name_knock">ノック</string>
+    <string name="sound_name_rise">上昇</string>
+    <string name="sound_name_circle">サークル通知音</string>
+    <string name="sound_circle_hint">このサークルのアラートに使います（サークルへの通知を除く）。</string>
+    <string name="sound_person_hint">この人に関するアラートに使います（サークルへの通知を除く）。</string>
+    <string name="sound_person_nearby">近くにいる人に、誰のことか分かってしまう場合があります。</string>
+    <string name="sounds_on">オン</string>
+    <string name="sounds_off">オフ</string>
+    <string name="sounds_dnd_row">サイレント モード中も鳴らす</string>
+    <string name="sounds_dnd_ask_title">サイレント モード中も鳴らしますか？</string>
+    <string name="sounds_dnd_ask_body">サイレント モードがオンでも、サークルへの通知を鳴らせます。次の画面でTrackを許可してください。</string>
+    <string name="sounds_dnd_ask_continue">続行</string>
+    <string name="sounds_dnd_ask_not_now">今はしない</string>
+    <string name="sounds_warn_notifications_off">Trackの通知がオフになっています。</string>
+    <string name="sounds_warn_circle_off">このスマートフォンでは、サークルへの通知がオフになっています。</string>
+    <string name="sounds_warn_circle_silent">このスマートフォンでは、サークルへの通知が鳴りません。</string>
+    <string name="sounds_warn_dnd">サイレント モード中は、サークルへの通知が鳴りません。</string>
+    <string name="sounds_open_settings">設定を開く</string>
+    <string name="notif_channel_other_name">その他の通知</string>
+    <string name="notif_channel_other_desc">サークルの変更とその他のお知らせ</string>
+    <string name="notif_channel_place_desc">場所への到着と出発</string>
+    <string name="notif_channel_check_ins_desc">サークルの誰かがチェックインしたとき</string>
+    <string name="notif_channel_alert_rules_desc">バッテリー残量の低下、更新なし、チェックインなし</string>
+    <string name="notif_channel_destinations_desc">共有された目的地と到着</string>
+    <string name="notif_channel_invites_desc">サークルへの参加の招待</string>
+    <string name="notif_channel_member_joined_desc">誰かがサークルに参加したとき</string>
+    <string name="notif_channel_sounds_group">Trackの通知音</string>
+    <string name="notif_channel_sound_desc">この通知音を選んだアラート</string>
+</resources>

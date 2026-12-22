@@ -62,7 +62,7 @@ class SosAlarmNotificationTest {
         every { session.getNotificationDetailLevel() } answers { level }
         // The two channels as TrackApplication makes them.
         manager.createNotificationChannels(listOf(
-            NotificationChannel(TrackApplication.SOS_CHANNEL_ID, "Circle emergency alerts", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(TrackApplication.SOS_CHANNEL_ID, "Circle notifications", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(TrackApplication.ALERTS_CHANNEL_ID, "Alerts & Notifications", NotificationManager.IMPORTANCE_HIGH),
         ))
         handler = AlertHandler(
@@ -73,6 +73,7 @@ class SosAlarmNotificationTest {
             mockk(relaxed = true),
             dagger.Lazy { mockk(relaxed = true) },
             dagger.Lazy { mockk(relaxed = true) },
+            ContextWords(context),
         )
     }
 
@@ -129,7 +130,7 @@ class SosAlarmNotificationTest {
         level = SessionManager.NOTIF_DETAIL_GENERIC
         push(*alarming())
         assertEquals("A circle member needs attention", posted().single().title())
-        assertEquals(AlertHandler.GENERIC_MESSAGE, posted().single().text())
+        assertEquals("Tap to view", posted().single().text())
 
         handler.cancelSos(SOS)
         level = SessionManager.NOTIF_DETAIL_NAMES

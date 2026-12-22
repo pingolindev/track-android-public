@@ -48,6 +48,8 @@ class InactivityAlertsViewModel @Inject constructor(
     private val circleRepository: CircleRepository,
     /** This account's newest check-ins, for the countdown on its check-in rules about itself. */
     private val checkInRepository: CheckInRepository,
+    /** Its fallback lines, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) : ViewModel() {
 
     val inactivityAlerts: StateFlow<List<InactivityAlertEntity>> = inactivityAlertRepository.observeAll()
@@ -116,7 +118,7 @@ class InactivityAlertsViewModel @Inject constructor(
             if (result.isSuccess) readSelfCheckIns()
             _uiState.value = result.fold(
                 onSuccess = { InactivityAlertsUiState.Idle },
-                onFailure = { InactivityAlertsUiState.Error(it.plainText("Failed to load inactivity alerts")) }
+                onFailure = { InactivityAlertsUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.inactivity_alerts_load_failed))) }
             )
         }
     }
@@ -130,10 +132,13 @@ class InactivityAlertsViewModel @Inject constructor(
         // can't race old members back in.
         memberLoadJob?.cancel()
         memberLoadJob = viewModelScope.launch {
+            // Never a minor who hasn't shared their location with this account: no alert can be about them.
             circleRepository.observeMembers(circleId).first().let { local ->
-                if (local.isNotEmpty()) _circleMembers.value = local
+                if (local.isNotEmpty()) _circleMembers.value = com.pingolin.track.ui.circles.MemberSharing.alertTargets(local)
             }
-            circleRepository.refreshMembers(circleId).onSuccess { _circleMembers.value = it }
+            circleRepository.refreshMembers(circleId).onSuccess {
+                _circleMembers.value = com.pingolin.track.ui.circles.MemberSharing.alertTargets(it)
+            }
         }
     }
 
@@ -172,7 +177,7 @@ class InactivityAlertsViewModel @Inject constructor(
             if (result.isSuccess) readSelfCheckIns()
             _uiState.value = result.fold(
                 onSuccess = { InactivityAlertsUiState.AlertCreated(it) },
-                onFailure = { InactivityAlertsUiState.Error(it.plainText("Failed to create inactivity alert")) }
+                onFailure = { InactivityAlertsUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.inactivity_alert_create_failed))) }
             )
         }
     }
@@ -185,7 +190,7 @@ class InactivityAlertsViewModel @Inject constructor(
             if (result.isSuccess) readSelfCheckIns()
             _uiState.value = result.fold(
                 onSuccess = { InactivityAlertsUiState.AlertUpdated },
-                onFailure = { InactivityAlertsUiState.Error(it.plainText("Failed to update inactivity alert")) }
+                onFailure = { InactivityAlertsUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.inactivity_alert_update_failed))) }
             )
         }
     }
@@ -220,7 +225,7 @@ class InactivityAlertsViewModel @Inject constructor(
             if (result.isSuccess) readSelfCheckIns()
             _uiState.value = result.fold(
                 onSuccess = { InactivityAlertsUiState.AlertUpdated },
-                onFailure = { InactivityAlertsUiState.Error(it.plainText("Failed to update inactivity alert")) }
+                onFailure = { InactivityAlertsUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.inactivity_alert_update_failed))) }
             )
         }
     }
@@ -231,7 +236,7 @@ class InactivityAlertsViewModel @Inject constructor(
             val result = inactivityAlertRepository.deleteInactivityAlert(alertId)
             _uiState.value = result.fold(
                 onSuccess = { InactivityAlertsUiState.AlertDeleted },
-                onFailure = { InactivityAlertsUiState.Error(it.plainText("Failed to delete inactivity alert")) }
+                onFailure = { InactivityAlertsUiState.Error(it.plainText(words.get(com.pingolin.track.R.string.inactivity_alert_delete_failed))) }
             )
         }
     }

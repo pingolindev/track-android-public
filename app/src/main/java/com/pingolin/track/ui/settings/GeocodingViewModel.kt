@@ -32,7 +32,9 @@ import javax.inject.Inject
 
 @HiltViewModel
 class GeocodingViewModel @Inject constructor(
-    private val geocodingRepository: GeocodingRepository
+    private val geocodingRepository: GeocodingRepository,
+    /** Its fallback lines, in the phone's language. */
+    private val words: com.pingolin.track.util.Words,
 ) : ViewModel() {
 
     val preferences: StateFlow<GeocodingPreferences?> = geocodingRepository.preferences
@@ -55,7 +57,7 @@ class GeocodingViewModel @Inject constructor(
                 geocodingRepository.loadPreferences()
                 _uiState.value = GeocodingUiState.Idle
             } catch (e: Exception) {
-                _uiState.value = GeocodingUiState.Error(e.plainText("Failed to load geocoding data"))
+                _uiState.value = GeocodingUiState.Error(e.plainText(words.get(com.pingolin.track.R.string.geocoding_load_failed)))
             }
         }
     }

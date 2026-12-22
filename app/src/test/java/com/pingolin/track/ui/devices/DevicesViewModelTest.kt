@@ -18,6 +18,9 @@
 
 package com.pingolin.track.ui.devices
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.ApiResponse
@@ -47,6 +50,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import retrofit2.Response
 
 /**
@@ -65,9 +71,16 @@ import retrofit2.Response
  *   The symptom is indistinguishable from correctness. The list renders, the
  *   rows in it are right, and a device that is missing looks exactly like a
  *   device that was never registered.
+ *
+ * The rows carry what to say and the list words it, so the words are read here
+ * as the list reads them, in English.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class DevicesViewModelTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Application>()
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -182,7 +195,7 @@ class DevicesViewModelTest {
         )
 
         val byId = items().filterIsInstance<DeviceListItem.Unlinked>()
-            .associate { it.device.id to it.name }
+            .associate { it.device.id to context.getString(it.name) }
 
         assertEquals("Android device", byId["d-android"])
         assertEquals("iPhone or iPad", byId["d-ios"])
@@ -201,7 +214,7 @@ class DevicesViewModelTest {
         // what is actually true about it.
         stub(sessions = emptyList(), devices = listOf(device("d-1", sessionId = null)))
 
-        val subtitle = items().filterIsInstance<DeviceListItem.Unlinked>().single().subtitle
+        val subtitle = items().filterIsInstance<DeviceListItem.Unlinked>().single().subtitle(context)
 
         assertTrue("Subtitle was \"$subtitle\"", subtitle.contains("No linked sign-in"))
     }
@@ -256,17 +269,17 @@ class DevicesViewModelTest {
             )
 
             val items = items()
-            val headers = items.filterIsInstance<DeviceListItem.SectionHeader>().map { it.title }
+            val headers = items.filterIsInstance<DeviceListItem.SectionHeader>().map { it.title(context) }
             assertTrue("Expected both sections, got $headers", headers.any { it == "Active" })
             assertTrue("Expected both sections, got $headers", headers.any { it.startsWith("Older") })
 
             // The fresh unlinked device is under "Active"; the stale session is under
             // "Older" and dimmed.
             val activeIdx = items.indexOfFirst {
-                it is DeviceListItem.SectionHeader && it.title == "Active"
+                it is DeviceListItem.SectionHeader && it.title(context) == "Active"
             }
             val olderIdx = items.indexOfFirst {
-                it is DeviceListItem.SectionHeader && it.title.startsWith("Older")
+                it is DeviceListItem.SectionHeader && it.title(context).startsWith("Older")
             }
             val freshIdx = items.indexOfFirst {
                 it is DeviceListItem.Unlinked && it.device.id == "d-fresh"
@@ -319,10 +332,10 @@ class DevicesViewModelTest {
         )
 
         val header = items().filterIsInstance<DeviceListItem.SectionHeader>()
-            .single { it.title.startsWith("Older") }
+            .single { it.title(context).startsWith("Older") }
         // The count still describes the section, which really does hold two rows.
-        assertEquals("Older (2)", header.title)
-        assertEquals(null, header.actionLabel)
+        assertEquals("Older (2)", header.title(context))
+        assertEquals(false, header.signOutAll)
     }
 
     /**
@@ -342,9 +355,10 @@ class DevicesViewModelTest {
         )
 
         val header = items().filterIsInstance<DeviceListItem.SectionHeader>()
-            .single { it.title.startsWith("Older") }
-        assertEquals("Older (2)", header.title)
-        assertEquals("Sign out all", header.actionLabel)
+            .single { it.title(context).startsWith("Older") }
+        assertEquals("Older (2)", header.title(context))
+        assertEquals(true, header.signOutAll)
+        assertEquals("Sign out all", context.getString(R.string.devices_sign_out_all))
     }
 
     /** No "Retry" to press; the list loads again by itself. */
@@ -361,7 +375,7 @@ class DevicesViewModelTest {
         val vm = DevicesViewModel(authApi, trackApi, sessionManager)
         vm.reloadPausesMs = listOf(1_000L)
         runCurrent()
-        assertEquals("Can't load your devices right now. Trying again…", vm.state.value.error)
+        assertEquals("Can't load your devices right now. Trying again…", vm.state.value.error?.let(context::getString))
         assertTrue(vm.state.value.items.isEmpty())
 
         advanceTimeBy(1_001L)

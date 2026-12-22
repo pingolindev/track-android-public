@@ -42,6 +42,8 @@ import com.pingolin.track.ui.alerts.rules.AlertRulesViewModel
 import com.pingolin.track.ui.start.UnreadableEmptyState
 import com.pingolin.track.util.CheckInModes
 import com.pingolin.track.util.CheckInRuleText
+import com.pingolin.track.domain.vermont.MinorPushKinds
+import com.pingolin.track.ui.vermont.AlertsNeedNotifications
 import com.pingolin.track.util.CheckInSchedule
 import com.pingolin.track.util.CheckInScheduleSetting
 import com.pingolin.track.util.InactivityWatches
@@ -169,12 +171,14 @@ class AlertsFragment : Fragment() {
                     }
                     is AlertRulesUiState.RuleCreated -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Alert created", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.alerts_created, Toast.LENGTH_SHORT).show()
                         rulesVm.resetState()
+                        // A low-battery rule's notifications, for a minor whose phone is in Vermont.
+                        AlertsNeedNotifications.offer(this@AlertsFragment, MinorPushKinds.SAFETY_ALERT)
                     }
                     is AlertRulesUiState.RuleDeleted -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Alert deleted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.alerts_deleted, Toast.LENGTH_SHORT).show()
                         rulesVm.resetState()
                     }
                     is AlertRulesUiState.RuleUpdated -> {
@@ -197,12 +201,15 @@ class AlertsFragment : Fragment() {
                     }
                     is InactivityAlertsUiState.AlertCreated -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Alert created", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.alerts_created, Toast.LENGTH_SHORT).show()
                         inactivityVm.resetState()
+                        // A check-in or inactivity rule's notifications, for a minor whose phone is in Vermont.
+                        createdKind?.let { AlertsNeedNotifications.offer(this@AlertsFragment, it) }
+                        createdKind = null
                     }
                     is InactivityAlertsUiState.AlertDeleted -> {
                         binding.progressBar.visibility = View.GONE
-                        Toast.makeText(requireContext(), "Alert deleted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), R.string.alerts_deleted, Toast.LENGTH_SHORT).show()
                         inactivityVm.resetState()
                     }
                     is InactivityAlertsUiState.AlertUpdated -> {
@@ -219,9 +226,11 @@ class AlertsFragment : Fragment() {
         val b = DialogAlertEditorBinding.inflate(layoutInflater)
         val isEdit = existing != null
 
+        // The threshold as a percentage, written as the editor's language writes one ("20%", "20 %").
+        val percent = java.text.NumberFormat.getPercentInstance(uiLocale(requireContext()))
         b.seekbarThreshold.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                b.tvThresholdValue.text = "${progress + 5}%"
+                b.tvThresholdValue.text = percent.format((progress + 5) / 100.0)
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
@@ -231,7 +240,7 @@ class AlertsFragment : Fragment() {
         b.seekbarTimeout.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 val h = progress + 1
-                b.tvTimeoutValue.text = if (h == 1) "1 hour" else "$h hours"
+                b.tvTimeoutValue.text = resources.getQuantityString(R.plurals.alerts_hours, h, h)
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
@@ -374,7 +383,7 @@ class AlertsFragment : Fragment() {
         } else {
             val circles = rulesVm.circles.value
             if (circles.isEmpty()) {
-                Toast.makeText(requireContext(), "Join or create a circle first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.alerts_join_circle_first, Toast.LENGTH_SHORT).show()
                 return
             }
             val circleNames = circles.map { it.name }.toTypedArray()
@@ -398,8 +407,7 @@ class AlertsFragment : Fragment() {
             // an inactivity rule with nothing checked watches everyone, whereas a
             // battery rule needs a target; it holds exactly one.
             fun applyMemberPickerLabel(battery: Boolean) {
-                b.labelMembers.text =
-                    if (battery) "Whose battery to watch" else "Who to watch (none checked = everyone)"
+                b.labelMembers.setText(if (battery) R.string.alerts_whose_battery else R.string.alerts_who_to_watch_everyone)
             }
 
             b.rgType.setOnCheckedChangeListener { _, checkedId ->
@@ -449,11 +457,11 @@ class AlertsFragment : Fragment() {
         }
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(if (isEdit) "Edit Alert" else "Create Alert")
+            .setTitle(if (isEdit) R.string.alerts_editor_title_edit else R.string.alerts_editor_title_create)
             .setView(b.root)
             // Wired after show(): a schedule that can't be saved keeps the dialog open, saying why.
-            .setPositiveButton(if (isEdit) "Save" else "Create", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (isEdit) R.string.save else R.string.alerts_editor_create, null)
+            .setNegativeButton(R.string.cancel, null)
             .create()
         dialog.setOnDismissListener { memberJob.cancel() }
         dialog.show()
@@ -492,6 +500,9 @@ class AlertsFragment : Fragment() {
         b.tvScheduleError.visibility = View.VISIBLE
         return null
     }
+
+    /** The kind of notification the rule being created needs, until it is. */
+    private var createdKind: String? = null
 
     /** Save the editor's rule. False: nothing was saved, and the editor says why (it stays open). */
     private fun onEditorSave(
@@ -532,7 +543,7 @@ class AlertsFragment : Fragment() {
         if (b.rbBattery.isChecked) {
             val members = rulesVm.circleMembers.value
             if (members.isEmpty()) {
-                Toast.makeText(requireContext(), "No members in circle", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.alerts_no_members, Toast.LENGTH_SHORT).show()
                 return true
             }
             // One rule per checked member: a battery rule carries exactly
@@ -543,7 +554,7 @@ class AlertsFragment : Fragment() {
             // does.
             val watched = collectWatchedMembers(b)
             if (watched.isEmpty()) {
-                Toast.makeText(requireContext(), "Choose whose battery to watch", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.alerts_choose_battery_member, Toast.LENGTH_SHORT).show()
                 return true
             }
             watched.forEach { userId ->
@@ -557,7 +568,7 @@ class AlertsFragment : Fragment() {
         } else {
             val members = inactivityVm.circleMembers.value
             if (members.isEmpty()) {
-                Toast.makeText(requireContext(), "No members in circle", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.alerts_no_members, Toast.LENGTH_SHORT).show()
                 return true
             }
             val checkIn = b.rbCheckIn.isChecked
@@ -571,6 +582,7 @@ class AlertsFragment : Fragment() {
                 collectWatchedMembers(b)
             }
             val targetUserId = watched.firstOrNull() ?: members.first().userId
+            createdKind = if (checkIn) MinorPushKinds.CHECK_IN else MinorPushKinds.SAFETY_ALERT
             inactivityVm.createInactivityAlert(
                 circleId = circle.id,
                 targetUserId = targetUserId,
@@ -594,20 +606,22 @@ class AlertsFragment : Fragment() {
         }
 
     private fun showDeleteConfirmation(item: UnifiedAlert) {
-        val what = when (item) {
-            is UnifiedAlert.Battery -> "battery"
-            is UnifiedAlert.Inactivity -> if (InactivityWatches.isCheckIn(item.alert.watches)) "check-in" else "inactivity"
+        // Each kind its own whole question.
+        val question = when (item) {
+            is UnifiedAlert.Battery -> R.string.alerts_delete_battery
+            is UnifiedAlert.Inactivity ->
+                if (InactivityWatches.isCheckIn(item.alert.watches)) R.string.alerts_delete_check_in else R.string.alerts_delete_inactivity
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Delete Alert")
-            .setMessage("Delete this $what alert?")
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle(R.string.alerts_delete_title)
+            .setMessage(question)
+            .setPositiveButton(R.string.delete) { _, _ ->
                 when (item) {
                     is UnifiedAlert.Battery -> rulesVm.deleteRule(item.id)
                     is UnifiedAlert.Inactivity -> inactivityVm.deleteAlert(item.id)
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .showDestructive()
     }
 

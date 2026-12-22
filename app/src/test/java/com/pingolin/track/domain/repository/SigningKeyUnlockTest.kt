@@ -26,6 +26,7 @@ import com.pingolin.track.data.remote.dto.KdfParamsResponse
 import com.pingolin.track.data.remote.dto.ReauthStep2Response
 import com.pingolin.track.data.remote.dto.SrpStep1Response
 import com.pingolin.track.domain.repository.AuthRepository.InPlaceUnlock
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.SrpClientSession
 import com.pingolin.track.util.SrpStep2Result
@@ -132,6 +133,7 @@ class SigningKeyUnlockTest {
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
             avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
+            words = EnglishWords,
         )
         repository.srpSessions = { srp }
     }

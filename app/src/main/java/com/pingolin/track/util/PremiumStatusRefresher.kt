@@ -19,6 +19,8 @@
 package com.pingolin.track.util
 
 import android.util.Log
+import androidx.annotation.StringRes
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.data.remote.api.TrackApi
 import javax.inject.Inject
@@ -53,13 +55,29 @@ class PremiumStatusRefresher @Inject constructor(
          * for the same one.
          */
         internal const val TRACK_PRODUCT = "track"
+
+        /**
+         * The tier as [SessionManager] keeps it. Installs already hold these words in their
+         * prefs, so they stay as they are; [tierLabel] is what the badge says for each.
+         */
+        const val TIER_PREMIUM_CIRCLE = "Premium · Circle"
+        const val TIER_PREMIUM = "Premium"
+        const val TIER_FREE = "Free"
+
+        /** The plan badge's words for a stored [tier]. */
+        @StringRes
+        fun tierLabel(tier: String): Int = when (tier) {
+            TIER_PREMIUM_CIRCLE -> R.string.settings_tier_premium_circle
+            TIER_PREMIUM -> R.string.settings_tier_premium
+            else -> R.string.settings_tier_free
+        }
     }
 
     /**
-     * Refresh the cached entitlement. Returns the derived tier label
-     * ("Premium · Circle" / "Premium" / "Free"), or null when nothing
+     * Refresh the cached entitlement. Returns the derived tier
+     * ([TIER_PREMIUM_CIRCLE] / [TIER_PREMIUM] / [TIER_FREE]), or null when nothing
      * could be determined (logged out, or offline with the fallback also
-     * failing); callers should keep their cached value in that case.
+     * failing). Callers should keep their cached value in that case.
      *
      * Falls back to the user's own subscriptions (auth billing API) if the
      * effective-premium endpoint is unavailable, so a premium user isn't
@@ -107,9 +125,9 @@ class PremiumStatusRefresher @Inject constructor(
 
     private fun applyPremium(hasPremium: Boolean, source: String): String {
         val tier = when {
-            source == "circle" -> "Premium · Circle"
-            hasPremium -> "Premium"
-            else -> "Free"
+            source == "circle" -> TIER_PREMIUM_CIRCLE
+            hasPremium -> TIER_PREMIUM
+            else -> TIER_FREE
         }
         sessionManager.setEffectivePremium(hasPremium)
         sessionManager.setPremiumSource(source)

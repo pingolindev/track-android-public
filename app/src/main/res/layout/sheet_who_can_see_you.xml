@@ -28,6 +28,17 @@
             android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?android:attr/textColorSecondary" />
 
+        <!-- A known minor whose notifications are off. -->
+        <TextView
+            android:id="@+id/tvSignNotifications"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/sign_notifications_off"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?android:attr/textColorSecondary"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/tvSignZone"
             android:layout_width="match_parent"
@@ -37,6 +48,26 @@
             android:textColor="?android:attr/textColorSecondary"
             android:visibility="gone" />
 
+        <!-- Sending only while Track runs (no "Allow all the time"): what happens once Android stops it, and the
+             way to allow it. -->
+        <TextView
+            android:id="@+id/tvSignLimited"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/sign_sheet_limited"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?android:attr/textColorSecondary"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSignAllowAllTheTime"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/sign_allow_all_the_time"
+            android:visibility="gone" />
         <LinearLayout
             android:id="@+id/signCircles"
             android:layout_width="match_parent"

@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.AuthApi
 import com.pingolin.track.data.remote.dto.AlreadyExistsException
 import com.pingolin.track.data.remote.dto.ApiErrors
@@ -29,6 +30,7 @@ import com.pingolin.track.data.remote.dto.QuotaError
 import com.pingolin.track.data.remote.dto.QuotaException
 import com.pingolin.track.data.remote.dto.ReauthStep2Response
 import com.pingolin.track.data.remote.dto.SrpStep1Response
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.AuthRateLimiter
 import com.pingolin.track.util.RateLimitResult
 import com.pingolin.track.util.SessionManager
@@ -191,6 +193,7 @@ class NoServerTextTest {
             keyStoreRecovery = mockk(relaxed = true),
             alertRulesReload = mockk(relaxed = true),
             avatarRepository = dagger.Lazy { mockk<AvatarRepository>(relaxed = true) },
+            words = EnglishWords,
         )
         auth.srpSessions = { srp }
     }
@@ -258,7 +261,7 @@ class NoServerTextTest {
         val asked = auth.deleteAccount("correct horse".toCharArray()).exceptionOrNull()
 
         assertTrue("expected the question, got $asked", asked is UnspentCreditException)
-        assertEquals(AuthRepository.UNSPENT_CREDIT_TEXT, asked?.message)
+        assertEquals(EnglishWords.get(R.string.auth_unspent_credit), asked?.message)
 
         coEvery { authApi.deleteAccount(any()) } returns refused(400)
         assertEquals("Couldn't delete your account just now.", auth.deleteAccount("correct horse".toCharArray()).exceptionOrNull()?.message)
@@ -300,15 +303,15 @@ class NoServerTextTest {
             Triple(answer(400, null, "Email must contain only ASCII characters"), "That email address doesn't look right.", "ascii"),
             // A coded refusal goes by its code, whatever its words say.
             Triple(answer(400, "invite_invalid_statement", "Invalid membership statement: it names another email than this invitation is sent to"),
-                CircleRepository.INVITE_NOT_SENT, "statement"),
+                EnglishWords.get(R.string.circle_repo_invite_not_sent), "statement"),
             Triple(answer(400, "circle_already_member", chatter), "They're already in this circle.", "coded member"),
             Triple(answer(402, "quota_members_exceeded", chatter), ApiErrors.PLAN_LIMIT, "plan"),
             Triple(answer(500, null, chatter), ApiErrors.TROUBLE, "trouble"),
-            Triple(answer(400, null, chatter), CircleRepository.INVITE_NOT_SENT, "anything else"),
+            Triple(answer(400, null, chatter), EnglishWords.get(R.string.circle_repo_invite_not_sent), "anything else"),
             // Past the inviter's allowance of invitation e-mails: its own 429 and its
             // own line, which can't promise "a moment". Any other 429 still can.
             Triple(answer(429, "invite_limit_reached", "You've invited this address three times in the last 24 hours. Try again later."),
-                CircleRepository.INVITE_LIMIT, "invite cap"),
+                EnglishWords.get(R.string.circle_repo_invite_limit), "invite cap"),
             Triple(answer(429, "rate_limit_exceeded", chatter), ApiErrors.TOO_MANY, "a moment's wait"),
         )
         for ((response, line, why) in cases) {
@@ -318,7 +321,7 @@ class NoServerTextTest {
             assertNotTheServers(message)
         }
         // The windows slide (a fourth e-mail can wait until this time tomorrow), so no day is named.
-        assertEquals("Too many invitations in the last 24 hours. Try again later.", CircleRepository.INVITE_LIMIT)
+        assertEquals("Too many invitations in the last 24 hours. Try again later.", EnglishWords.get(R.string.circle_repo_invite_limit))
     }
 
     @Test

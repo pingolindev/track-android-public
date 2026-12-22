@@ -18,6 +18,7 @@
 
 package com.pingolin.track.domain.repository
 
+import com.pingolin.track.R
 import com.pingolin.track.data.local.dao.CheckInDao
 import com.pingolin.track.data.local.dao.PrivacySettingDao
 import com.pingolin.track.data.local.entity.CheckInEntity
@@ -31,6 +32,7 @@ import com.pingolin.track.domain.pending.PendingRun
 import com.pingolin.track.util.AccountIds
 import com.pingolin.track.util.LiveTime
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -57,6 +59,8 @@ class CheckInRepository @Inject constructor(
     private val pauseIntervals: com.pingolin.track.util.PauseIntervals,
     /** How wide a bubble each circle got when: a check-in's position goes no finer than the one then. */
     private val approximateIntervals: com.pingolin.track.util.ApproximateIntervals,
+    /** What a check-in that didn't go says, in the phone's language. */
+    private val words: Words,
     /** A check-in made in a privacy zone carries the zone's centre; none while the zones aren't known here. */
     private val zonePoint: com.pingolin.track.domain.privacyzones.PrivacyZonePoint =
         com.pingolin.track.domain.privacyzones.PrivacyZonePoint.NONE,
@@ -280,7 +284,7 @@ class CheckInRepository @Inject constructor(
         pendingRun: PendingRun? = null,
     ): Result<CheckInEntity> {
         return try {
-            val userId = sessionManager.getUserId() ?: return Result.failure(Exception("No user"))
+            val userId = sessionManager.getUserId() ?: return Result.failure(Exception(words.get(R.string.auth_not_signed_in)))
             val now = checkedInAt ?: System.currentTimeMillis()
             // Nothing is sealed under a key a removed member may hold.
             try {
@@ -393,7 +397,7 @@ class CheckInRepository @Inject constructor(
             } else if (pendingRun != null) {
                 // A waiting change retries by itself, with its own id; a copy stored for
                 // the sync below would go out a second time.
-                Result.failure(ApiErrors.refused(response, "Couldn't send the check-in just now."))
+                Result.failure(ApiErrors.refused(response, words.get(com.pingolin.track.R.string.map_check_in_failed)))
             } else {
                 // Store locally for later sync
                 val checkIn = CheckInEntity(
@@ -409,7 +413,7 @@ class CheckInRepository @Inject constructor(
                     isSynced = false
                 )
                 checkInDao.insert(checkIn)
-                Result.failure(Exception("Failed to send check-in, saved locally"))
+                Result.failure(Exception(words.get(R.string.check_in_repo_saved_locally)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -485,7 +489,7 @@ class CheckInRepository @Inject constructor(
                 checkIns.forEach { checkInDao.insert(it) }
                 Result.success(checkIns)
             } else {
-                Result.failure(Exception("Failed to fetch check-ins"))
+                Result.failure(IllegalStateException("Failed to fetch check-ins"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -583,7 +587,7 @@ class CheckInRepository @Inject constructor(
             for (page in 1..MAX_RECENT_PAGES) {
                 val response = tracksApi.getCircleCheckIns(circleId, CHECK_IN_PAGE, last?.dayBucket, last?.id)
                 val rows = response.body()?.takeIf { response.isSuccessful && it.success }?.data
-                    ?: return Result.failure(Exception("Failed to fetch check-ins"))
+                    ?: return Result.failure(IllegalStateException("Failed to fetch check-ins"))
                 val opened = withContext(Dispatchers.Default) { rows.map { it to open(circleId, it) } }
                 for ((dto, checkIn) in opened) {
                     if (checkIn != null) read += checkIn else if (dto.dayBucket >= floorDay) unopened++
@@ -623,11 +627,11 @@ class CheckInRepository @Inject constructor(
             for (page in 1..MAX_OWN_PAGES) {
                 val response = tracksApi.getCircleCheckIns(circleId, CHECK_IN_PAGE, last?.dayBucket, last?.id)
                 val rows = response.body()?.takeIf { response.isSuccessful && it.success }?.data
-                    ?: return Result.failure(Exception("Failed to fetch check-ins"))
+                    ?: return Result.failure(IllegalStateException("Failed to fetch check-ins"))
                 val opened = withContext(Dispatchers.Default) { rows.map { it to open(circleId, it) } }
                 for ((dto, checkIn) in opened) {
                     if (dto.dayBucket < floorDay) continue
-                    checkIn ?: return Result.failure(Exception("A check-in that may be this account's doesn't open here"))
+                    checkIn ?: return Result.failure(IllegalStateException("A check-in that may be this account's doesn't open here"))
                     checkInDao.insert(checkIn)
                     if (AccountIds.storeKey(checkIn.userId) != self || !LiveTime.plausible(checkIn.timestamp, nowMs)) continue
                     if (newest == null || checkIn.timestamp > newest) newest = checkIn.timestamp
@@ -637,7 +641,7 @@ class CheckInRepository @Inject constructor(
                 if (rows.size < CHECK_IN_PAGE || rows.minOf { it.dayBucket } < floorDay) return Result.success(newest)
                 last = rows.last()
             }
-            Result.failure(Exception("Too many check-ins to settle the newest"))
+            Result.failure(IllegalStateException("Too many check-ins to settle the newest"))
         } catch (e: Exception) {
             Result.failure(e)
         }

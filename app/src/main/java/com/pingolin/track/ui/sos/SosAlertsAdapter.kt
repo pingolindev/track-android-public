@@ -18,6 +18,7 @@
 
 package com.pingolin.track.ui.sos
 
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -84,20 +85,25 @@ class SosAlertsAdapter(
         private val binding: ItemSosAlertBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        private val dateFormat = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+        /** When it was sent, as this phone writes a short date and a time: its language and its 12- or 24-hour setting. */
+        private val dateFormat = Locale.getDefault().let { locale ->
+            val hours = if (android.text.format.DateFormat.is24HourFormat(binding.root.context)) "Hm" else "hm"
+            SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd$hours"), locale)
+        }
 
         fun bind(row: SosAlertRow) {
             val alert = row.alert
             val isMine = isMyAlert(alert)
+            val context = itemView.context
 
             // Uses the shared string resources so this stays in step with the
             // rest of the screen.
             binding.tvAlertTitle.text = if (isMine) {
-                itemView.context.getString(R.string.sos_from_you)
+                context.getString(R.string.sos_from_you)
             } else {
                 // Who asked, when this phone can tell by the receivers' rules.
-                row.raiserName?.let { itemView.context.getString(R.string.sos_from_member, it) }
-                    ?: itemView.context.getString(R.string.sos_from_member_unknown)
+                row.raiserName?.let { context.getString(R.string.sos_from_member, it) }
+                    ?: context.getString(R.string.sos_from_member_unknown)
             }
 
             // Acknowledging must NOT flip the shared status: doing so
@@ -112,13 +118,13 @@ class SosAlertsAdapter(
                 if (alert.status == "active" && answered) "acknowledged" else alert.status
 
             binding.tvStatus.text = when (effectiveStatus) {
-                "active" -> "Waiting for someone to respond"
-                "acknowledged" -> "Acknowledged"
-                "resolved" -> "Resolved"
-                "false_alarm" -> "Cancelled"
+                "active" -> context.getString(R.string.sos_status_waiting)
+                "acknowledged" -> context.getString(R.string.sos_status_acknowledged)
+                "resolved" -> context.getString(R.string.sos_status_resolved)
+                "false_alarm" -> context.getString(R.string.sos_status_cancelled)
                 // Local-only: the alert left /sos/active and the per-alert
                 // re-fetch couldn't tell us why (SosRepository.STATUS_CLOSED).
-                "closed" -> "Closed"
+                "closed" -> context.getString(R.string.sos_status_closed)
                 else -> alert.status
             }
 
@@ -126,7 +132,6 @@ class SosAlertsAdapter(
 
             // Where the position stands, as the row was judged ([SosAlertRow.position]): a marker's
             // words, a last-known or updated time, an area's size; the raiser's own words for mine.
-            val context = itemView.context
             val position = SosPositionText.lines(context, alert, row.position, isMine, useMiles)
             binding.tvPosition.visibility = if (position != null) View.VISIBLE else View.GONE
             binding.tvPosition.text = position
@@ -160,7 +165,9 @@ class SosAlertsAdapter(
                 binding.tvAcknowledged.text = named
             } else if (acknowledgedCount > 0) {
                 binding.tvAcknowledged.visibility = View.VISIBLE
-                binding.tvAcknowledged.text = "$acknowledgedCount member(s) acknowledged"
+                binding.tvAcknowledged.text = context.resources.getQuantityString(
+                    R.plurals.sos_members_acknowledged, acknowledgedCount, acknowledgedCount,
+                )
             } else {
                 binding.tvAcknowledged.visibility = View.GONE
             }
@@ -219,11 +226,9 @@ class SosAlertsAdapter(
                 val remaining = (dismissedAt + SosAlertEntity.DISMISS_GRACE_MS) - System.currentTimeMillis()
                 binding.tvDismissedCountdown.visibility = View.VISIBLE
                 binding.tvDismissedCountdown.text = if (remaining > 0) {
-                    binding.root.context.getString(
-                        R.string.sos_dismissed_countdown, formatRemaining(remaining)
-                    )
+                    context.getString(R.string.sos_dismissed_countdown, formatRemaining(context, remaining))
                 } else {
-                    binding.root.context.getString(R.string.sos_dismissed_expiring)
+                    context.getString(R.string.sos_dismissed_expiring)
                 }
                 binding.btnUndismiss.visibility = View.VISIBLE
                 binding.btnUndismiss.setOnClickListener { onUndismissClick(alert) }
@@ -242,14 +247,14 @@ class SosAlertsAdapter(
 
     /** "23h 58m" / "45m" / "30s": coarse enough to be readable, fine enough
      *  near the end that the row visibly counts down. */
-    private fun formatRemaining(ms: Long): String {
+    private fun formatRemaining(context: Context, ms: Long): String {
         val totalMinutes = ms / 60_000
         val hours = totalMinutes / 60
         val minutes = totalMinutes % 60
         return when {
-            hours > 0 -> "${hours}h ${minutes}m"
-            totalMinutes > 0 -> "${minutes}m"
-            else -> "${(ms / 1000).coerceAtLeast(0)}s"
+            hours > 0 -> context.getString(R.string.sos_remaining_hours_minutes, hours, minutes)
+            totalMinutes > 0 -> context.getString(R.string.sos_remaining_minutes, minutes)
+            else -> context.getString(R.string.sos_remaining_seconds, (ms / 1000).coerceAtLeast(0))
         }
     }
 

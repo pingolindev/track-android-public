@@ -28,6 +28,7 @@ import com.pingolin.track.data.remote.dto.AlertEventResponse
 import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.domain.repository.AlertRuleRepository
 import com.pingolin.track.domain.repository.LocationRepository
+import com.pingolin.track.testutil.EnglishWords
 import com.pingolin.track.util.AlertHandler
 import io.mockk.every
 import io.mockk.mockk
@@ -55,7 +56,7 @@ class MissedCheckInHistoryTest {
 
     /** The row's title and message as shown. */
     private fun shown(item: AlertEventItem): Pair<String, String> {
-        val holder = AlertEventAdapter {}.onCreateViewHolder(FrameLayout(context), 0)
+        val holder = AlertEventAdapter().onCreateViewHolder(FrameLayout(context), 0)
         holder.bind(item)
         fun text(id: Int) = holder.itemView.findViewById<TextView>(id).text.toString()
         return text(R.id.tvTitle) to text(R.id.tvMessage)
@@ -97,8 +98,25 @@ class MissedCheckInHistoryTest {
     fun `a type that didn't open, or isn't known here, is a plain alert, and the others read as before`() {
         assertEquals("Alert" to "", shown(item("alert_rule")))
         assertEquals("Alert" to "", shown(item("geofence")))
-        assertEquals("Inactivity Alert" to "Bo: no location for 4h · Family", shown(item("inactivity", "Bo: no location for 4h", "Family")))
-        assertEquals("Low Battery Alert" to "", shown(item("low_battery")))
+        assertEquals("Inactivity alert" to "Bo: no location for 4h · Family", shown(item("inactivity", "Bo: no location for 4h", "Family")))
+        assertEquals("Low battery alert" to "", shown(item("low_battery")))
+    }
+
+    @Test
+    fun `an inactivity firing says its own words, not a missed check-in's, and its end`() {
+        // One this phone raised has a name and hours, as a missed check-in has: still its own words.
+        val raised = item("inactivity", circle = "Family", name = "Bo", hours = 4)
+        assertEquals("Inactivity alert" to "Bo: no location for 4h · Family", shown(raised))
+        val back = raised.copy(isAcknowledged = true, resolved = true)
+        assertEquals("Inactivity alert" to "Bo: was silent 4h, now active · Family", shown(back))
+        val holder = AlertEventAdapter().onCreateViewHolder(FrameLayout(context), 0)
+        holder.bind(back)
+        assertEquals("Resolved", holder.itemView.findViewById<TextView>(R.id.tvStatus).text.toString())
+        holder.bind(raised)
+        assertEquals("Triggered", holder.itemView.findViewById<TextView>(R.id.tvStatus).text.toString())
+        // One the server recorded names nobody.
+        assertEquals("Inactivity alert" to "Inactivity detected: no location for 1 hour", shown(item("inactivity", hours = 1)))
+        assertEquals("Inactivity alert" to "Inactivity detected: no location for 6 hours", shown(item("inactivity", hours = 6)))
     }
 
     /** A past check-in row as shown: icon, title, message, status visibility. */
@@ -115,10 +133,10 @@ class MissedCheckInHistoryTest {
 
     @Test
     fun `a past check-in says whose, its kind when it isn't the plain one, and where, with no status`() {
-        val holder = AlertEventAdapter {}.onCreateViewHolder(FrameLayout(context), 0)
+        val holder = AlertEventAdapter().onCreateViewHolder(FrameLayout(context), 0)
         assertEquals(listOf("💬", "Alice checked in", "Family", android.view.View.GONE), checkInRow(holder, pastCheckIn("general", "Alice")))
         assertEquals(listOf("🏠", "You checked in", "Arrived · Work", android.view.View.GONE), checkInRow(holder, pastCheckIn("arrived", "Me", own = true, circle = "Work")))
-        assertEquals(listOf("✅", "Alice checked in", "I'm Safe · Family", android.view.View.GONE), checkInRow(holder, pastCheckIn("safe_arrival", "Alice")))
+        assertEquals(listOf("✅", "Alice checked in", "I'm safe · Family", android.view.View.GONE), checkInRow(holder, pastCheckIn("safe_arrival", "Alice")))
         assertEquals("a name not readable yet", "A member checked in", checkInRow(holder, pastCheckIn("general", null))[1])
         assertTrue("its time, as the history says times", holder.itemView.findViewById<TextView>(R.id.tvTime).text.isNotBlank())
 
@@ -141,7 +159,7 @@ class MissedCheckInHistoryTest {
         every { crypto.decryptData(LocationRepository.SELF_CIRCLE_UUID, EncryptedData("n", "at")) } returns "2026-11-23T10:15:30.123Z"
         every { crypto.decryptData(LocationRepository.SELF_CIRCLE_UUID, EncryptedData("n", "not a time")) } returns "yesterday"
         every { crypto.decryptData(LocationRepository.SELF_CIRCLE_UUID, EncryptedData("n", "other key")) } throws IllegalStateException("no key")
-        val repository = AlertRuleRepository(mockk(), mockk(), mockk(), crypto, mockk(), mockk())
+        val repository = AlertRuleRepository(mockk(), mockk(), mockk(), crypto, mockk(), mockk(), words = EnglishWords)
         fun event(sealedAt: String) = AlertEventResponse(
             id = "e-1", alertRuleId = "r-1", encryptedUserId = EncryptedPayload("n", "u"), encryptedTargetUserId = EncryptedPayload("n", "t"),
             alertTypeHash = "", encryptedAlertType = EncryptedPayload("n", "sealed"), message = null, metadata = null,
@@ -158,7 +176,7 @@ class MissedCheckInHistoryTest {
         val crypto = mockk<CryptoManager>()
         every { crypto.decryptData(LocationRepository.SELF_CIRCLE_UUID, EncryptedData("n", "sealed")) } returns "missed_check_in"
         every { crypto.decryptData(LocationRepository.SELF_CIRCLE_UUID, EncryptedData("n", "other key")) } throws IllegalStateException("no key")
-        val repository = AlertRuleRepository(mockk(), mockk(), mockk(), crypto, mockk(), mockk())
+        val repository = AlertRuleRepository(mockk(), mockk(), mockk(), crypto, mockk(), mockk(), words = EnglishWords)
         fun event(ciphertext: String) = AlertEventResponse(
             id = "e-1", alertRuleId = "r-1", encryptedUserId = EncryptedPayload("n", "u"), encryptedTargetUserId = EncryptedPayload("n", "t"),
             alertTypeHash = "", encryptedAlertType = EncryptedPayload("n", ciphertext), message = null, metadata = null,

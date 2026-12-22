@@ -10,7 +10,7 @@
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Circle Name"
+        android:hint="@string/create_circle_name_hint"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -26,7 +26,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Circles let you share your location with specific groups of people, like family or close friends."
+        android:text="@string/create_circle_explainer"
         android:textSize="12sp"
         android:textColor="?android:attr/textColorSecondary" />
 

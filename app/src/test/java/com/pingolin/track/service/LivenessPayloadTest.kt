@@ -117,13 +117,13 @@ class LivenessPayloadTest {
         assertTrue("adopts", adopt >= 0)
         assertTrue("before it reads the cache", adopt < liveness.indexOf("val cached = lastKnownFix ?: return"))
         assertTrue("the honesty guard measures the fix it re-sends",
-            liveness.indexOf("val cached = lastKnownFix ?: return") < liveness.indexOf("stillRefreshCacheTooOld(cacheAgeMs"))
+            liveness.indexOf("val cached = lastKnownFix ?: return") < liveness.indexOf("StillResend.mayResend(cacheAgeMs"))
         // Never older than a position already sent; checked before anything is sent.
         val back = liveness.indexOf("if (newestOwnFix.goesBack(cached)) {")
         assertTrue(back > liveness.indexOf("livenessDue("))
-        assertTrue(back < liveness.indexOf("handleLocationUpdate(cached, isLivenessCheckIn = true)"))
+        assertTrue(back < liveness.indexOf("handleLocationUpdate(cached, isLivenessCheckIn = true, forcedCheckIn = force)"))
         // The per-circle pause, real-time and approximate rules still apply.
-        assertTrue(liveness.trimEnd().endsWith("handleLocationUpdate(cached, isLivenessCheckIn = true)\n    }"))
+        assertTrue(liveness.trimEnd().endsWith("handleLocationUpdate(cached, isLivenessCheckIn = true, forcedCheckIn = force)\n    }"))
     }
 
     @Test

@@ -40,6 +40,11 @@ object DistributionModule {
     @Singleton
     fun provideLocationProvider(impl: PlatformLocationProvider): LocationProvider = impl
 
+    /** Store age checks: no store, never asked. */
+    @Provides
+    @Singleton
+    fun provideStoreAgeSignals(impl: com.pingolin.track.domain.storeage.NoStoreAgeSignals): com.pingolin.track.domain.storeage.StoreAgeSignals = impl
+
     @Provides
     @Singleton
     fun provideFcmTokenProvider(impl: NoFcmTokenProvider): FcmTokenProvider = impl

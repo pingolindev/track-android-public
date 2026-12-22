@@ -153,6 +153,17 @@ interface AuthApi {
     @POST("api/v1/family/grown-up")
     suspend fun grownUp(@Body request: GrownUpRequest): Response<ApiResponse<MinorAnswer>>
 
+    /**
+     * The account moved to the younger group the store gave: 200 with its `minor`
+     * now, 400 `age_group_not_lower`, 401 `reauth_required`, 409 `guardian_held`.
+     */
+    @POST("api/v1/family/lower-age-group")
+    suspend fun lowerAgeGroup(@Body request: LowerAgeGroupRequest): Response<ApiResponse<MinorAnswer>>
+
+    /** A minor's store install id: 200 `{"kept": …}`. Best effort. */
+    @PUT("api/v1/family/store-install")
+    suspend fun storeInstall(@Body request: StoreInstallRequest): Response<okhttp3.ResponseBody>
+
     @PUT("api/v1/auth/me")
     suspend fun updateProfile(@Body request: UpdateProfileRequest): Response<UserResponse>
 

@@ -27,6 +27,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.pingolin.track.R
 import com.pingolin.track.databinding.FragmentAlertEventsBinding
 import com.pingolin.track.ui.start.UnreadableEmptyState
 import dagger.hilt.android.AndroidEntryPoint
@@ -61,9 +62,8 @@ class AlertEventsFragment : Fragment() {
     }
 
     private fun setupRecyclerView() {
-        adapter = AlertEventAdapter { event ->
-            Toast.makeText(requireContext(), "Event: ${event.type}", Toast.LENGTH_SHORT).show()
-        }
+        // A row only shows what happened: no tap action.
+        adapter = AlertEventAdapter()
 
         binding.rvAlertEvents.apply {
             layoutManager = LinearLayoutManager(requireContext())
@@ -119,10 +119,12 @@ class AlertEventsFragment : Fragment() {
                         AlertEventItem(
                             id = event.id,
                             type = "inactivity",
-                            message = "Inactivity detected: no location for ${event.timeoutHours} hours",
+                            // Its words, with its hours, are the adapter's.
+                            message = "",
                             dayBucket = event.triggeredDayBucket,
                             isAcknowledged = event.resolvedDayBucket != null,
-                            circleName = circleName
+                            circleName = circleName,
+                            timeoutHours = event.timeoutHours,
                         )
                     )
                 }

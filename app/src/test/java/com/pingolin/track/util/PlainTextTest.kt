@@ -18,6 +18,8 @@
 
 package com.pingolin.track.util
 
+import com.pingolin.track.R
+import com.pingolin.track.testutil.EnglishWords
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import uniffi.pingolin_mobile.MobileException
@@ -56,7 +58,7 @@ class PlainTextTest {
         assertEquals("Couldn't load your circles just now.", Exception("Couldn't load your circles just now.").plainText(fallback))
         assertEquals(
             "Not done: this phone is still waiting to sync this circle's settings from another member.",
-            com.pingolin.track.domain.repository.KeyNotCurrentException().plainText(fallback),
+            com.pingolin.track.domain.repository.KeyNotCurrentException(EnglishWords.get(R.string.security_waiting_to_sync)).plainText(fallback),
         )
         assertEquals(fallback, Exception().plainText(fallback))
         assertEquals(fallback, Exception("  ").plainText(fallback))

@@ -21,6 +21,7 @@ package com.pingolin.track.ui.checkin
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.CheckInEntity
 import com.pingolin.track.data.local.entity.CircleEntity
 import com.pingolin.track.data.local.entity.CircleMemberEntity
@@ -34,7 +35,7 @@ import com.pingolin.track.domain.repository.LocationRepository
 import com.pingolin.track.domain.repository.PlaceRepository
 import com.pingolin.track.ui.pending.PendingListModel
 import com.pingolin.track.util.CheckInCountdown
-import com.pingolin.track.util.plainText
+import com.pingolin.track.util.plainTextOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -202,7 +203,7 @@ class CheckInViewModel @Inject constructor(
             readCountdown()
             CheckInUiState.Sent(it)
         },
-        onFailure = { CheckInUiState.Error(it.plainText("Failed to send check-in")) }
+        onFailure = { CheckInUiState.Error(it.plainTextOrNull()) }
     )
 
     fun setSelectedCircle(circleId: String) {
@@ -243,7 +244,7 @@ class CheckInViewModel @Inject constructor(
 
             val location = locationRepository.getCurrentLocation()
             if (location == null) {
-                _uiState.value = CheckInUiState.Error("Could not get current location")
+                _uiState.value = CheckInUiState.Error(null, R.string.check_in_location_unavailable)
                 return@launch
             }
 
@@ -301,7 +302,11 @@ class CheckInViewModel @Inject constructor(
     fun canReport(checkIn: CheckInEntity): Boolean =
         checkIn.isSynced && !com.pingolin.track.util.AccountIds.same(checkIn.userId, sessionManager.getUserId())
 
-    fun getMemberName(userId: String): String {
+    /**
+     * [userId]'s name in the list. [words] reads the screen's own words where there is no name:
+     * yours, the members still loading, someone no longer among them.
+     */
+    fun getMemberName(userId: String, words: (Int) -> String): String {
         // First try to find in circle members list
         members.value.find { it.userId == userId }?.displayName?.let {
             if (it != "Unknown") return it
@@ -309,7 +314,7 @@ class CheckInViewModel @Inject constructor(
         // If the user is the current user, use the session display name
         val currentUserId = sessionManager.getUserId()
         if (currentUserId != null && userId == currentUserId) {
-            return sessionManager.getDisplayName() ?: "You"
+            return sessionManager.getDisplayName() ?: words(R.string.map_you)
         }
         // If no match found but members haven't loaded yet, indicate loading state
         // rather than showing a confusing "Unknown" label
@@ -317,11 +322,11 @@ class CheckInViewModel @Inject constructor(
             // Members not loaded yet: check if this is the current user by ID prefix match
             // (the decrypted user ID should match exactly, but be defensive)
             if (currentUserId != null && userId == currentUserId) {
-                return sessionManager.getDisplayName() ?: "You"
+                return sessionManager.getDisplayName() ?: words(R.string.map_you)
             }
-            return "Loading..."
+            return words(R.string.check_in_name_loading)
         }
-        return "Member"
+        return words(R.string.check_in_name_unknown)
     }
 
     fun getPlaceName(placeId: String): String? {
@@ -333,5 +338,9 @@ sealed class CheckInUiState {
     object Idle : CheckInUiState()
     object Sending : CheckInUiState()
     data class Sent(val checkIn: CheckInEntity) : CheckInUiState()
-    data class Error(val message: String) : CheckInUiState()
+    /** [message]: words to show as they are (this app's own, or none); else the screen says [fallback]. */
+    data class Error(
+        val message: String?,
+        @androidx.annotation.StringRes val fallback: Int = R.string.check_in_send_failed,
+    ) : CheckInUiState()
 }
