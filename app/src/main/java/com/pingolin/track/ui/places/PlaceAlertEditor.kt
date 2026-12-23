@@ -486,19 +486,12 @@ private fun Fragment.showPlaceAlertEditorWith(
                 return@onSave null
             }
 
-            // Persist the alert area (the per-place geofence radius) when the owner
+            // The alert area (the per-place geofence radius) goes with the alerts when the owner
             // moved the slider. Recipients never reach here (tuner hidden + gated):
             // updatePlace from a non-owner 422s ("failed to update place"). Skip an
             // unchanged radius so opening the bell just to tweak recipients doesn't
-            // churn the row through an E2EE re-encrypt. updatePlace re-encrypts
-            // name+location from the existing row, so a radius-only write is safe.
-            if (isPlaceOwner && alertAreaRadius != initialArea.toInt()) {
-                viewModel.updatePlace(
-                    placeId = place.id,
-                    radius = alertAreaRadius,
-                    boundaryRadius = alertAreaRadius,
-                )
-            }
+            // churn the row through an E2EE re-encrypt.
+            val newArea = alertAreaRadius.takeIf { isPlaceOwner && it != initialArea.toInt() }
 
             viewModel.savePlaceAlerts(
                 placeId = place.id,
@@ -521,7 +514,8 @@ private fun Fragment.showPlaceAlertEditorWith(
                 isActive = first?.isActive ?: true,
                 notifyPush = notifyPush,
                 notifyEmail = notifyEmail,
-                notifySms = notifySms
+                notifySms = notifySms,
+                areaMeters = newArea,
             )
     }
 
@@ -538,10 +532,20 @@ private fun Fragment.showPlaceAlertEditorWith(
     // edit intact and show the server's own reason in place. A rejected save that
     // closes the dialog and reverts is indistinguishable, to the user, from "it
     // saved and then silently un-saved itself".
-    dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setOnClickListener {
+    // How the save goes is said at the end of a long form: bring it into view.
+    fun showEnd() = dialogBinding.root.post { dialogBinding.root.smoothScrollTo(0, dialogBinding.root.getChildAt(0).bottom) }
+    val saveButton = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+    saveButton?.setOnClickListener {
         val deferred = onSave() ?: return@setOnClickListener
+        // One save at a time, and it shows.
+        saveButton.isEnabled = false
+        dialogBinding.progressAlertSave.visibility = View.VISIBLE
+        dialogBinding.tvAlertError.visibility = View.GONE
+        showEnd()
         viewLifecycleOwner.lifecycleScope.launch {
             val result = deferred.await()
+            saveButton.isEnabled = true
+            dialogBinding.progressAlertSave.visibility = View.GONE
             if (result.isSuccess) {
                 dialog.dismiss()
                 // A new place alert's notifications, for a minor whose phone is in Vermont.
@@ -554,6 +558,7 @@ private fun Fragment.showPlaceAlertEditorWith(
                 dialogBinding.tvAlertError.text =
                     result.exceptionOrNull()?.plainTextOrNull() ?: getString(R.string.place_alert_save_failed)
                 dialogBinding.tvAlertError.visibility = View.VISIBLE
+                showEnd()
             }
         }
     }

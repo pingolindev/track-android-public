@@ -37,6 +37,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,6 +73,7 @@ class PlaceWaitingTest {
         mockk<SessionManager>(relaxed = true) { every { getUserId() } returns "me" },
         { circleRepository }, store,
         words = com.pingolin.track.testutil.EnglishWords,
+        placeMoves = com.pingolin.track.testutil.quietPlaceMoves(),
     )
 
     private fun place(id: String, circleId: String, name: String, placeKey: String? = null, shared: String? = null) =
@@ -308,7 +310,7 @@ class PlaceWaitingTest {
         val outcome = executors(placeRepository).forKind(PendingKind.EDIT_PLACE)!!.run(kept, PendingInputs.read(kept)!!, PendingRun(kept.id, kept.id))
 
         assertEquals(PendingOutcome.Dropped("Your changes to Home weren't saved: it was changed on another device in the meantime."), outcome)
-        coVerify(exactly = 0) { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -318,14 +320,45 @@ class PlaceWaitingTest {
         val kept = dao.changes.value.single()
         val placeRepository = mockk<PlaceRepository> {
             coEvery { refreshPlacesWhole() } returns setOf("p-1")
-            coEvery { updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success(places["p-1"]!!)
+            coEvery { updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success(places["p-1"]!!)
         }
 
         val run = PendingRun(kept.id, kept.id)
         val outcome = executors(placeRepository).forKind(PendingKind.EDIT_PLACE)!!.run(kept, PendingInputs.read(kept)!!, run)
 
         assertEquals(PendingOutcome.Done(), outcome)
-        coVerify { placeRepository.updatePlace("p-1", "House", null, null, null, null, null, null, null, false, run) }
+        coVerify { placeRepository.updatePlace("p-1", "House", null, null, null, null, null, null, null, null, false, false, run) }
+    }
+
+    @Test
+    fun `a move waits with its new spot and address, and is saved with them`() = runTest {
+        place("p-1", "c-1", "Home")
+        repository.updatePlace("p-1", latitude = 51.6, longitude = -0.1, address = "2 New Rd", keepIfBehind = true)
+        val kept = dao.changes.value.single()
+        assertEquals("2 New Rd", (PendingInputs.read(kept) as PendingInputs.EditPlace).address)
+        val placeRepository = mockk<PlaceRepository> {
+            coEvery { refreshPlacesWhole() } returns setOf("p-1")
+            coEvery { updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success(places["p-1"]!!)
+        }
+
+        val run = PendingRun(kept.id, kept.id)
+        executors(placeRepository).forKind(PendingKind.EDIT_PLACE)!!.run(kept, PendingInputs.read(kept)!!, run)
+
+        coVerify { placeRepository.updatePlace("p-1", null, null, 51.6, -0.1, null, null, null, null, "2 New Rd", true, false, run) }
+    }
+
+    @Test
+    fun `a move without an address waits with an empty one, and a rename with none at all`() = runTest {
+        place("p-1", "c-1", "Home")
+        repository.updatePlace("p-1", latitude = 51.6, longitude = -0.1, keepIfBehind = true)
+        assertEquals("", (PendingInputs.read(dao.changes.value.single()) as PendingInputs.EditPlace).address)
+
+        place("p-2", "c-1", "Gym")
+        repository.updatePlace("p-2", name = "Pool", keepIfBehind = true)
+        val rename = dao.changes.value.first { it.inputs.contains("p-2") }
+        // As one kept by an app from before moves existed: no address in it.
+        assertFalse(rename.inputs.contains("\"address\""))
+        assertNull((PendingInputs.read(rename) as PendingInputs.EditPlace).address)
     }
 
     @Test

@@ -32,8 +32,8 @@ import java.io.File
  * the first, MapLibre threw ("Style in LocationComponentActivationOptions isn't
  * fully loaded"), the handler built it on the first again, and the app crashed.
  *
- * Why a source test
- *   MapLibre's style and map are not reachable from a JVM test here.
+ * It reads the source, because MapLibre's style and map are not reachable from
+ * a JVM test here.
  */
 class LocationLayerFollowsTheStyleTest {
 

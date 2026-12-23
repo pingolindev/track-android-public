@@ -35,6 +35,7 @@ import com.pingolin.track.data.remote.dto.EncryptedPayload
 import com.pingolin.track.data.remote.dto.LatestLocationsWrapper
 import com.pingolin.track.location.LocationProvider
 import com.pingolin.track.testutil.EnglishWords
+import com.pingolin.track.testutil.readsKeysOnThisThread
 import com.pingolin.track.util.SessionManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -176,7 +177,7 @@ class LocationRepositoryTest {
             pauseIntervals = pauseIntervals,
             approximateIntervals = approximateIntervals,
             words = EnglishWords,
-        )
+        ).readsKeysOnThisThread()
     }
 
     @Test
@@ -420,7 +421,7 @@ class LocationRepositoryTest {
         approximateIntervals = approximateIntervals,
         privacyZones = zones,
         words = EnglishWords,
-    )
+    ).readsKeysOnThisThread()
 
     /** The center of a 500 m zone, as the lock hands it over: radius for accuracy, no motion. */
     private fun zoneCenter(): Location = mock<Location> {
@@ -1269,7 +1270,7 @@ class LocationRepositoryTest {
         // Paced: a share of the backlog per live point, never all of it at once.
         assertTrue(bodyOf("private suspend fun sendKeptBefore(", 1500).contains("flushQueued(only = due, pace = keptPace)"))
         val send = bodyOf("private suspend fun sendEnvelope(", 30000)
-        val before = send.indexOf("if (!isHistoryReplay) sendKeptBefore(sealable)")
+        val before = send.indexOf("if (!isHistoryReplay && zones.known()) sendKeptBefore(sealable)")
         val live = send.indexOf("locationManager?.sendEnvelopeLocation(")
         val checkIn = send.indexOf("locationManager?.sendEnvelopeLivenessRefresh(")
         assertTrue("the kept points go first", before in 0 until live && before < checkIn)

@@ -32,10 +32,10 @@ import java.io.File
  * on after the user leaves the app, for as long as the process lives. These pin
  * each such loop to its screen's visibility.
  *
- * Why a source test
- *   Fragment and activity lifecycles are not reachable from a JVM test here, and
- *   what makes each of these wrong is a fact about the source: which scope a
- *   loop is launched on.
+ * It reads the source: fragment and activity lifecycles are not
+ * reachable from a JVM test here, and what makes each of these
+ * wrong is a fact about the source: which scope a loop is launched
+ * on.
  */
 class BackgroundLoopsAreLifecycleBoundTest {
 

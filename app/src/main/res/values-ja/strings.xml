@@ -39,6 +39,8 @@
     <string name="coord_export_points">%dポイント</string>
     <string name="coord_export_button">JSONをエクスポート</string>
     <string name="places_edit">場所を編集</string>
+    <string name="place_pick_on_map">地図で選ぶ</string>
+    <string name="place_alerts_move_with_it">この場所のアラートも一緒に移動します。</string>
     <string name="places_delete">場所を削除</string>
     <string name="navigate_back">戻る</string>
     <string name="send_now_sent">%1$sに位置情報を送信しました</string>
@@ -1653,6 +1655,8 @@
     <string name="notif_place_departure_title">出発</string>
     <string name="notif_place_visit_title">滞在</string>
     <string name="notif_place_alert_title">場所のアラート</string>
+    <string name="notif_place_moved_title">場所が移動されました</string>
+    <string name="notif_place_moved_body">%1$sの位置が変更されました。アラートも一緒に移動します。</string>
     <string name="notif_place_arrived">%1$sが%2$sに到着しました</string>
     <string name="notif_place_left">%1$sが%2$sを出発しました</string>
     <string name="notif_place_arrived_somewhere">%1$sがある場所に到着しました</string>

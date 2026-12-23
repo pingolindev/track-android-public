@@ -61,6 +61,12 @@ object NamedNotificationCopy {
         }
     }
 
+    /** The server's join notices, with nobody named. */
+    private val JOINED_UNNAMED = setOf(
+        "Someone joined a circle you are in. They can see its location history.",
+        "Someone joined a circle you are in. $JOINED_FROM_NOW",
+    )
+
     /** What the setting lets a row name. */
     enum class Detail { GENERIC, NAMES, FULL }
 
@@ -117,52 +123,106 @@ object NamedNotificationCopy {
         else -> null
     }
 
+    /** The server's title in the phone's language; as it stands when the app has no words for it. */
+    fun titleOf(words: Words, title: String): String = when (title) {
+        "Check-in" -> words.get(R.string.notif_check_in_title)
+        "Someone needs attention" -> words.get(R.string.notif_sos_title_unnamed)
+        "Someone is responding" -> respondingCopy(words, words.get(R.string.notif_someone), others = 0)
+        "Someone asked to take over your circle" -> words.get(R.string.ownership_claim_title)
+        "Circle ownership changed" -> words.get(R.string.ownership_transferred_title)
+        "New circle member" -> words.get(R.string.notif_member_joined_title)
+        "Destination shared" -> words.get(R.string.notif_destination_shared_title)
+        "Arrived" -> words.get(R.string.notif_destination_arrived_title)
+        "You've arrived!" -> words.get(R.string.notif_self_arrived_title)
+        else -> title
+    }
+
+    /** The server's sentence about a request to be checked on in the phone's language; any other as it stands. */
+    private fun bodyOf(words: Words, body: String?): String? {
+        val member = { words.get(R.string.notif_unnamed_circle_member) }
+        return when (body) {
+            "A circle member asked their circle to check on them" -> words.get(R.string.notif_sos_row_body, member())
+            "A circle member acknowledged your request to check on you" -> words.get(R.string.notif_sos_acknowledged_by, member())
+            "A circle member marked the request to check on them resolved" -> words.get(R.string.notif_sos_resolved_body)
+            else -> body
+        }
+    }
+
+    /** A destination's row with nobody and nothing to name, in the words of its notification. Null for any other. */
+    fun unnamedDestination(words: Words, title: String): Pair<String, String>? {
+        val member = words.get(R.string.notif_unnamed_circle_member)
+        val body = when (title) {
+            "Destination shared" -> words.get(R.string.notif_destination_shared_new, member)
+            "Arrived" -> words.get(R.string.notif_destination_arrived_theirs, member)
+            "You've arrived!" -> words.get(R.string.notif_self_arrived)
+            else -> return null
+        }
+        return titleOf(words, title) to body
+    }
+
     /**
-     * The row's (title, body) after naming: the server's own words when the setting is
-     * generic or nothing was resolved, and for any type or wording this does not know.
+     * The row's (title, body) after naming. With the setting generic, or nothing resolved, nobody is named, in the
+     * phone's language where the app has the words; wording this does not know stays as the server wrote it.
      */
     fun rowCopy(words: Words, type: String, title: String, body: String?, names: Names, detail: Detail): Pair<String, String?> {
-        if (detail == Detail.GENERIC) return title to body
+        if (type == "place_alert") {
+            val arrival = placeRowIsArrival(title) ?: return title to body
+            // As this phone words a crossing it saw itself.
+            return words.get(if (arrival) R.string.notif_place_arrival_title else R.string.notif_place_departure_title) to
+                crossingCopy(
+                    words, arrival,
+                    who = names.person?.takeIf { detail != Detail.GENERIC } ?: words.get(R.string.notif_unnamed_member),
+                    place = names.place.takeIf { detail == Detail.FULL },
+                )
+        }
+        if (type == "member_joined") {
+            val person = names.person?.takeIf { detail != Detail.GENERIC }
+            // Unnamed, only the two notices it can say the same as.
+            if (person == null && body !in JOINED_UNNAMED) return titleOf(words, title) to body
+            return titleOf(words, title) to joinedCopy(
+                words, person ?: words.get(R.string.notif_someone),
+                circle = names.circle.takeIf { person != null && detail == Detail.FULL }, body = body,
+            )
+        }
+        if (type == "check_in" && (detail == Detail.GENERIC || (names.person == null && names.place.takeIf { detail == Detail.FULL } == null))) {
+            return titleOf(words, title) to checkInBody(words, body, words.get(R.string.notif_unnamed_circle_member), place = null)
+        }
+        val said = titleOf(words, title)
+        val plain = bodyOf(words, body)
+        if (detail == Detail.GENERIC) return said to plain
         val place = names.place.takeIf { detail == Detail.FULL }
-        val circle = names.circle.takeIf { detail == Detail.FULL }
         // Who is responding and who closed the alert are said even when this device can't name
         // them ("Someone"): the server's words say neither how many answered nor that anyone closed it.
         if (type == "sos_acknowledged" && (names.person != null || names.others > 0)) {
-            // Only a named responder changes the body; "Someone" keeps the server's (as on iOS).
+            // Only a named responder is named in the body too (as on iOS).
             return respondingCopy(words, names.person ?: words.get(R.string.notif_someone), names.others) to
-                (names.person?.let { words.get(R.string.notif_sos_acknowledged_by, it) } ?: body)
+                (names.person?.let { words.get(R.string.notif_sos_acknowledged_by, it) } ?: plain)
         }
         if (type == "sos_resolved" && names.closer) {
-            return title to if (names.personIsMe) words.get(R.string.notif_sos_closed_by_you)
+            return said to if (names.personIsMe) words.get(R.string.notif_sos_closed_by_you)
                 else closedCopy(words, names.person ?: words.get(R.string.notif_someone))
         }
-        if (names.person == null && !names.personIsMe && place == null) return title to body
+        if (names.person == null && !names.personIsMe && place == null) return said to plain
         val who = names.person ?: words.get(R.string.notif_unnamed_member)
         return when (type) {
-            "place_alert" -> when (val arrival = placeRowIsArrival(title)) {
-                null -> title to body
-                else -> crossingCopy(words, arrival, who, place) to body
-            }
-            "check_in" -> title to checkInBody(words, body, who, place)
-            "sos_alert" -> if (names.person == null) title to body
+            "check_in" -> said to checkInBody(words, body, who, place)
+            "sos_alert" -> if (names.person == null) said to plain
                 else words.get(R.string.notif_sos_title, who) to words.get(R.string.notif_sos_row_body, who)
             "sos_resolved" -> when {
-                names.personIsMe -> title to words.get(R.string.notif_sos_your_request_resolved)
-                names.person != null -> title to words.get(R.string.notif_sos_their_request_resolved, who)
-                else -> title to body
+                names.personIsMe -> said to words.get(R.string.notif_sos_your_request_resolved)
+                names.person != null -> said to words.get(R.string.notif_sos_their_request_resolved, who)
+                else -> said to plain
             }
-            "member_joined" -> if (names.person == null) title to body
-                else title to joinedCopy(words, who, circle, body)
             "circle_ownership_transferred" -> when {
-                names.personIsMe -> title to words.get(R.string.ownership_transferred_to_you)
-                names.person == null -> title to body
+                names.personIsMe -> said to words.get(R.string.ownership_transferred_to_you)
+                names.person == null -> said to plain
                 // The server's words to the former owner.
-                body?.startsWith("You did not respond") == true -> title to words.get(R.string.ownership_transferred_from_you, who)
-                else -> title to words.get(R.string.ownership_transferred_to, who)
+                body?.startsWith("You did not respond") == true -> said to words.get(R.string.ownership_transferred_from_you, who)
+                else -> said to words.get(R.string.ownership_transferred_to, who)
             }
-            "circle_ownership_claim" -> if (names.person == null) title to body
-                else words.get(R.string.ownership_claim_row_title, who) to body
-            else -> title to body
+            "circle_ownership_claim" -> if (names.person == null) said to plain
+                else words.get(R.string.ownership_claim_row_title, who) to plain
+            else -> said to plain
         }
     }
 

@@ -109,7 +109,7 @@ class SosDispatcherTest {
 
     private val alert = SosAlertEntity(SOS, CIRCLE, "me", "active", null, null, "", PRESS + 5 * SEC, null)
 
-    private fun TestScope.dispatcher(awaitConnection: suspend (Long) -> Unit = { delay(it) }): SosDispatcher {
+    private fun TestScope.dispatcher(besideRaise: suspend () -> Unit = {}, awaitConnection: suspend (Long) -> Unit = { delay(it) }): SosDispatcher {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         every { positions.exact(any()) } returns null
         coEvery { sos.triggerSos(CIRCLE, any(), any(), any()) } returns Result.success(alert)
@@ -122,7 +122,7 @@ class SosDispatcherTest {
         coEvery { sos.getSosDelivery(any()) } coAnswers { delivery }
         return SosDispatcher(
             sos, location, positions, { privacyRead(it) }, { keyReadsAt += testScheduler.currentTime }, scope,
-            awaitConnection, { signedIn }, kept, outside,
+            awaitConnection, { signedIn }, kept, outside, besideRaise,
         ).also { it.wallNow = { PRESS + testScheduler.currentTime } }
     }
 
@@ -164,6 +164,32 @@ class SosDispatcherTest {
         advanceTimeBy(5 * SEC)
         runCurrent()
         coVerify(exactly = 1) { sos.triggerSos(CIRCLE, chosen, PRESS, any()) }
+    }
+
+    @Test
+    fun `what runs beside a raise runs once, and the raise goes in the same moment whatever comes of it`() = runTest {
+        coEvery { location.getCurrentLocation() } returns null
+        coEvery { positions.forRaise(CIRCLE, any(), any()) } returns SosSeal.PENDING
+        val ends = mapOf<String, suspend () -> Unit>(
+            "ends" to {}, "fails" to { throw IllegalStateException("no token") }, "throws" to { throw NoClassDefFoundError() }, "hangs" to { awaitCancellation() },
+        )
+        for ((how, end) in ends) {
+            var beside = 0
+            val dispatcher = dispatcher(besideRaise = { beside++; end() })
+            dispatcher.startCountdown(CIRCLE)
+            advanceTimeBy(3 * SEC)
+            runCurrent()
+            assertTrue(dispatcher.cancelCountdown())
+            advanceTimeBy(5 * SEC)
+            runCurrent()
+            assertEquals("$how: nothing raised yet", 0, beside)
+
+            dispatcher.sendNow(CIRCLE)
+            runCurrent()
+            assertEquals(how, SosDispatcher.Outcome.Sent(alert), dispatcher.outcome.value)
+            assertEquals(how, 1, beside)
+        }
+        coVerify(exactly = ends.size) { sos.triggerSos(CIRCLE, any(), any(), any()) }
     }
 
     @Test
@@ -368,7 +394,7 @@ class SosDispatcherTest {
         val monitor = mockk<com.pingolin.track.util.ConnectivityMonitor> { every { isOnline } returns online }
         val made = SosDispatcher(
             mockk(relaxed = true), sos, location, positions, { mockk(relaxed = true) }, { monitor },
-            mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), mockk(relaxed = true), { mockk(relaxed = true) },
         )
         @Suppress("UNCHECKED_CAST")
         val wait = SosDispatcher::class.java.getDeclaredField("awaitConnection").apply { isAccessible = true }.get(made) as suspend (Long) -> Unit

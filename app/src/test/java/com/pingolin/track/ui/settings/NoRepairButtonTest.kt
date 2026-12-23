@@ -72,8 +72,10 @@ class NoRepairButtonTest {
     @Test
     fun `the check the button ran still runs by itself`() {
         val locations = File("src/main/java/com/pingolin/track/domain/repository/LocationRepository.kt").readText()
-        // On the personal key's own path, every time it's made sure of.
-        assertTrue(locations.contains("                migratePersonalKeyToNilUuid()\n            }\n            verifySelfKeySlots()\n            return true"))
+        // On the personal key's own path, every time it's made sure of, and beside an own SOS's positions, which don't wait for it.
+        assertTrue(locations.contains("        if (currentKeyGate.ownSosActive()) settleBesideSos(held) else settlePersonalKey(held)\n        return true"))
+        assertTrue(locations.contains("runCatching { settlePersonalKey(held, readsZones = true) }"))
+        assertTrue(locations.contains("readsZones: Boolean = !held) {\n        if (held) verifySelfKeySlots()\n"))
         // And at once when the server asks a device for the copy.
         assertTrue(locations.contains("if (bundle.republishRequested"))
     }

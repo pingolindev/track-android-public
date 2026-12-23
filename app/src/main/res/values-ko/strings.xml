@@ -39,6 +39,8 @@
     <string name="coord_export_points">포인트 %d개</string>
     <string name="coord_export_button">JSON 내보내기</string>
     <string name="places_edit">장소 편집</string>
+    <string name="place_pick_on_map">지도에서 선택</string>
+    <string name="place_alerts_move_with_it">이 장소의 알림도 함께 이동합니다.</string>
     <string name="places_delete">장소 삭제</string>
     <string name="navigate_back">뒤로</string>
     <string name="send_now_sent">%1$s에 위치를 보냈습니다</string>
@@ -1653,6 +1655,8 @@
     <string name="notif_place_departure_title">출발</string>
     <string name="notif_place_visit_title">방문</string>
     <string name="notif_place_alert_title">장소 알림</string>
+    <string name="notif_place_moved_title">장소 이동됨</string>
+    <string name="notif_place_moved_body">\'%1$s\' 장소가 이동되었습니다. 알림도 함께 이동합니다.</string>
     <string name="notif_place_arrived">%1$s: %2$s에 도착했습니다</string>
     <string name="notif_place_left">%1$s: %2$s에서 출발했습니다</string>
     <string name="notif_place_arrived_somewhere">%1$s: 어떤 장소에 도착했습니다</string>

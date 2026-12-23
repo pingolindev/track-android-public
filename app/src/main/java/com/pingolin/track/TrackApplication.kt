@@ -91,6 +91,10 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
     @Inject
     lateinit var pendingChangeScheduler: dagger.Lazy<com.pingolin.track.domain.pending.PendingChangeScheduler>
 
+    /** A phone with no push token yet goes on asking for it. */
+    @Inject
+    lateinit var pushTokenRetry: dagger.Lazy<com.pingolin.track.util.PushTokenRetry>
+
     /** A help request that hasn't gone: taken up at start, and forgotten at a forced sign-out. */
     @Inject
     lateinit var sosDispatcher: dagger.Lazy<com.pingolin.track.domain.sos.SosDispatcher>
@@ -287,6 +291,12 @@ class TrackApplication : Application(), Configuration.Provider, SingletonImageLo
         // the network comes back, instead of waiting for the 15-min periodic tick.
         android.os.Handler(mainLooper).post {
             connectivityMonitor.get().start()
+        }
+
+        // A phone signed in without a push token goes on asking for it, whether or not the app is opened. After the
+        // monitor above, which knows the network by now. A sign-in starts this in MainActivity, once its checks are through.
+        android.os.Handler(mainLooper).post {
+            if (sessionManager.get().storeRefusal() == null && sessionManager.get().isLoggedIn()) pushTokenRetry.get().start()
         }
 
         // Changes waiting to sync go out once this phone catches up.

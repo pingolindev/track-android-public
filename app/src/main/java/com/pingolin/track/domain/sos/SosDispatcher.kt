@@ -26,6 +26,7 @@ import com.pingolin.track.domain.repository.CircleRepository
 import com.pingolin.track.domain.repository.LocationRepository
 import com.pingolin.track.domain.repository.SosRepository
 import com.pingolin.track.util.ConnectivityMonitor
+import com.pingolin.track.util.PushTokenRetry
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.SosMarks
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -93,14 +94,14 @@ import javax.inject.Singleton
  *   10:00 that gets through at 10:45 still says 10:00. A late try reads the
  *   circle's key first, and seals into the raised circle only.
  *
- * Where the position comes from
- *   The send never waits for a fix: waiting would abandon the alert when none
- *   comes. The press (the countdown's start, or Send now) starts the precise fix
- *   and one read of the circle's privacy row, beside the countdown; the send
- *   seals whatever [SosPositionChooser] picks from what this phone holds then.
- *   Once the alert exists, a better position replaces it within 10 minutes, at
- *   most 3 times (the update rule, [SosRepository.runOwnSos]), and the circle's
- *   key is checked every minute while it stays open.
+ * The send never waits for a fix: waiting would abandon the alert when
+ * none comes. The press (the countdown's start, or Send now) starts the
+ * precise fix and one read of the circle's privacy row, beside the
+ * countdown; the send seals whatever [SosPositionChooser] picks from what
+ * this phone holds then. Once the alert exists, a better position replaces
+ * it within 10 minutes, at most 3 times (the update rule,
+ * [SosRepository.runOwnSos]), and the circle's key is checked every minute
+ * while it stays open.
  */
 @Singleton
 class SosDispatcher internal constructor(
@@ -130,6 +131,11 @@ class SosDispatcher internal constructor(
     private val pendingRaises: PendingRaises = MemoryPendingRaises(account),
     /** The notice outside the app, and the job that sends a waiting raise once the phone is online. */
     private val outside: RaiseOutside = RaiseOutside.None,
+    /**
+     * Run beside each raise, which neither waits for it nor learns what came of it: a phone that waits for its push token
+     * asks for it again, as the server takes no position from it before.
+     */
+    private val besideRaise: suspend () -> Unit = {},
 ) {
     @Inject
     constructor(
@@ -141,6 +147,7 @@ class SosDispatcher internal constructor(
         connectivity: dagger.Lazy<ConnectivityMonitor>,
         sessionManager: SessionManager,
         outside: SosRaiseOutside,
+        pushTokenRetry: dagger.Lazy<PushTokenRetry>,
     ) : this(
         sosRepository,
         locationRepository,
@@ -153,6 +160,7 @@ class SosDispatcher internal constructor(
         { sessionManager.getUserId() },
         SecurePrefsPendingRaises(context, { sessionManager.getUserId() }),
         outside,
+        { pushTokenRetry.get().askNow() },
     )
 
     companion object {
@@ -403,6 +411,7 @@ class SosDispatcher internal constructor(
         raising = raise
         pendingRaises.put(raise.record(PendingRaise.State.OUT))
         scope.launch { send(raise, late = false) }
+        scope.launch { runCatching { besideRaise() } }
     }
 
     /**

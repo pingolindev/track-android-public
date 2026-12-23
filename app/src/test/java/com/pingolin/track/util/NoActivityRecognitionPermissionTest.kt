@@ -24,33 +24,33 @@ import java.io.File
 import org.junit.Test
 
 /**
- * No manifest, in any source set, may request ACTIVITY_RECOGNITION.
+ * No manifest, in any source set, may request
+ * ACTIVITY_RECOGNITION.
  *
- * ## Why this exists
+ * The permission would serve only the Play services Activity
+ * Recognition API. Google Play classes it as a sensitive
+ * permission and asks the app to declare health features for it,
+ * on top of the ACCESS_BACKGROUND_LOCATION declaration a
+ * location-sharing app already carries, and all it would power is
+ * the choice of a GPS poll interval
+ * (`LocationTrackingService.POLL_*_MS`).
  *
- * The permission would serve only the Play services Activity Recognition API.
- * Google Play classes it as a sensitive permission and asks the app to declare
- * health features for it, on top of the ACCESS_BACKGROUND_LOCATION declaration
- * a location-sharing app already carries, and all it would power is the choice
- * of a GPS poll interval (`LocationTrackingService.POLL_*_MS`).
+ * Motion detection uses the device's sensors instead
+ * ([MotionDetectionManager], in `src/main`, for both flavours),
+ * which need no permission.
  *
- * Motion detection uses the device's sensors instead ([MotionDetectionManager],
- * in `src/main`, for both flavours), which need no permission.
+ * The cost of adding it is not a compile error: it is a Play
+ * review question months later, on a build someone is trying to
+ * ship. `MotionDetectionManager` is also the obvious place to
+ * "improve" motion detection by reaching for the Play API. This
+ * fails at the moment of the change instead.
  *
- * ## Why a test
- *
- * The cost of adding it is not a compile error: it is a Play review question
- * months later, on a build someone is trying to ship. `MotionDetectionManager`
- * is also the obvious place to "improve" motion detection by reaching for the
- * Play API. This fails at the moment of the change instead.
- *
- * ## If this fails
- *
- * Do not add the permission without weighing a sensitive-permission review and
- * a "Physical activity" prompt against what the better motion signal actually
- * buys. TYPE_SIGNIFICANT_MOTION and TYPE_ACCELEROMETER are not behind any
- * permission and already cover STILL-vs-MOVING, which is the whole of
- * [MotionState].
+ * Do not add the permission without weighing a
+ * sensitive-permission review and a "Physical activity" prompt
+ * against what the better motion signal actually buys.
+ * TYPE_SIGNIFICANT_MOTION and TYPE_ACCELEROMETER are not behind
+ * any permission and already cover STILL-vs-MOVING, which is the
+ * whole of [MotionState].
  */
 class NoActivityRecognitionPermissionTest {
 

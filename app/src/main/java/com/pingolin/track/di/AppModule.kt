@@ -186,7 +186,9 @@ object AppModule {
                 TrackDatabase.MIGRATION_50_51,
                 TrackDatabase.MIGRATION_51_52,
                 TrackDatabase.MIGRATION_52_53,
-                TrackDatabase.MIGRATION_53_54
+                TrackDatabase.MIGRATION_53_54,
+                TrackDatabase.MIGRATION_54_55,
+                TrackDatabase.MIGRATION_55_56
             )
             .build()
     }
@@ -414,8 +416,7 @@ object AppModule {
             .addInterceptor(rateLimitInterceptor)
             // Track access suspended after a report (TrackSuspension): read off Track's answers.
             .addInterceptor(suspensionInterceptor)
-            // The language the screens show, for the emails auth sends this account (before the next
-            // interceptor, which drops the anonymous marker this one reads).
+            // The language the screens show, for the emails auth sends this account.
             .addInterceptor(com.pingolin.track.util.PingolinLanguageInterceptor { context.getString(com.pingolin.track.R.string.ui_language) })
             .addInterceptor { chain ->
                 val original = chain.request()
@@ -437,22 +438,10 @@ object AppModule {
                     .replace(Regex("[^A-Za-z0-9 ._-]"), "")
                     .trim()
                     .take(60)
-                // A session-less anonymous request opts out of auth with this
-                // sentinel header: it must carry NO Authorization so the
-                // backend cannot relink the request to a user. Strip the marker
-                // so it never goes on the wire.
-                val anonymous = original.header("X-Pingolin-Anon") != null
                 val requestBuilder = original.newBuilder()
                     .header("User-Agent", "Track/${BuildConfig.VERSION_NAME} ($deviceModel; Android ${android.os.Build.VERSION.RELEASE}) okhttp")
 
-                if (anonymous) {
-                    requestBuilder.removeHeader("X-Pingolin-Anon")
-                    // Session-less requests must not carry a device-identifying UA.
-                    // Override the detailed manufacturer/model/OS-release UA set above
-                    // with a generic value so an anonymous geocode redemption can't be
-                    // fingerprinted back to this specific device/OS build.
-                    requestBuilder.header("User-Agent", "Track/${BuildConfig.VERSION_NAME} okhttp")
-                } else if (token != null) {
+                if (token != null) {
                     requestBuilder.header("Authorization", "Bearer $token")
                 }
 

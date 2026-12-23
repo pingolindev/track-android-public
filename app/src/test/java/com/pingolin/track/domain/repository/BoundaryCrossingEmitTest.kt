@@ -33,6 +33,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -61,6 +62,7 @@ class BoundaryCrossingEmitTest {
     private lateinit var privacySettingDao: PrivacySettingDao
     private lateinit var circleRepository: CircleRepository
     private lateinit var pendingCrossingDao: PendingCrossingDao
+    private val sessionManager = mockk<SessionManager>(relaxed = true)
     private lateinit var pauseIntervals: PauseIntervals
     private lateinit var repo: BoundaryRepository
 
@@ -93,12 +95,17 @@ class BoundaryCrossingEmitTest {
     fun setup() {
         tracksApi = mockk(relaxed = true)
         placeRepository = mockk()
+        // The places were read just now and none of them moved, unless a test says otherwise.
+        every { placeRepository.placesReadLately() } returns true
+        every { placeRepository.crossingOfOldRing(any(), any()) } returns false
         cryptoManager = mockk()
         privacySettingDao = mockk()
         circleRepository = mockk(relaxed = true)
         // This device holds every circle's current key unless a test says otherwise.
         coEvery { circleRepository.holdsCurrentKey(any()) } returns true
         pendingCrossingDao = mockk(relaxed = true)
+        // Nothing waits unless a test says otherwise.
+        coEvery { pendingCrossingDao.getByPlace(any()) } returns emptyList()
 
         every { cryptoManager.hasCircleKey(any()) } returns true
         // reportCrossing encrypts the event type + device id and derives the routing
@@ -122,7 +129,7 @@ class BoundaryCrossingEmitTest {
         repo = BoundaryRepository(
             tracksApi = tracksApi,
             placeRepository = placeRepository,
-            sessionManager = mockk<SessionManager>(relaxed = true),
+            sessionManager = sessionManager,
             cryptoManager = cryptoManager,
             boundaryChecker = mockk<BoundaryChecker>(relaxed = true),
             boundaryMonitor = mockk<BoundaryMonitor>(relaxed = true),
@@ -237,13 +244,12 @@ class BoundaryCrossingEmitTest {
         coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
         coEvery { circleRepository.holdsCurrentKey(CIRCLE) } returns false
 
-        // The replay (enqueueOnFailure = false) while still behind: a failure, so
-        // syncPendingCrossings keeps the row.
-        assertTrue(repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "enter", enqueueOnFailure = false).isFailure)
+        // The replay while still behind: not settled, so its row stays.
+        assertFalse(repo.sendCrossing(PLACE_ID, ME, "enter", System.currentTimeMillis()).settled)
         coVerify(exactly = 0) { tracksApi.reportBoundaryCrossing(any()) }
 
         coEvery { circleRepository.holdsCurrentKey(CIRCLE) } returns true
-        repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "enter", enqueueOnFailure = false)
+        repo.sendCrossing(PLACE_ID, ME, "enter", System.currentTimeMillis())
 
         coVerify(exactly = 1) { tracksApi.reportBoundaryCrossing(any()) }
     }
@@ -344,19 +350,31 @@ class BoundaryCrossingEmitTest {
 
     @Test
     fun `a failed replay updates its own row instead of queueing a second one`() = runTest {
-        // enqueueOnFailure=false is what syncPendingCrossings passes. Without it the
-        // queue grows a row per attempt, and the age bound then evicts the original
-        // first while its copies live on.
+        // Otherwise the queue grows a row per attempt, and the age bound then evicts
+        // the original first while its copies live on.
         coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
         coEvery { tracksApi.reportBoundaryCrossing(any()) } throws java.io.IOException("still down")
 
-        repo.reportCrossingFromMonitor(
-            PLACE_ID, ME, "device-1", "enter",
-            occurredAtMs = 1_700_000_000_000L,
-            enqueueOnFailure = false,
-        )
+        val row = PendingCrossingEntity(id = 7, placeId = PLACE_ID, userId = ME, deviceId = "device-1", crossingType = "enter", occurredAtMs = 1_700_000_000_000L, createdAt = 0L)
+        every { sessionManager.isLoggedIn() } returns true
+        coEvery { pendingCrossingDao.getPending(any()) } returns listOf(row)
+        coEvery { pendingCrossingDao.getById(7) } returns row
 
+        repo.syncPendingCrossings()
+
+        coVerify(exactly = 1) { pendingCrossingDao.incrementRetry(7) }
         coVerify(exactly = 0) { pendingCrossingDao.insert(any()) }
+        coVerify(exactly = 0) { pendingCrossingDao.deleteById(any()) }
+    }
+
+    @Test
+    fun `a queue that can't be read doesn't stop a new report`() = runTest {
+        coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
+        coEvery { pendingCrossingDao.getByPlace(any()) } throws IllegalStateException("database")
+
+        repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "enter")
+
+        coVerify(exactly = 1) { tracksApi.reportBoundaryCrossing(any()) }
     }
 
     // ── A replay is judged at its own time ───────────────────────────────────
@@ -371,7 +389,7 @@ class BoundaryCrossingEmitTest {
     private fun replayAt(occurredAtMs: Long) = run {
         repo.wallNow = { now }
         kotlinx.coroutines.runBlocking {
-            repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "enter", occurredAtMs = occurredAtMs, enqueueOnFailure = false)
+            repo.sendCrossing(PLACE_ID, ME, "enter", occurredAtMs)
         }
     }
 
@@ -388,7 +406,7 @@ class BoundaryCrossingEmitTest {
         val result = replayAt(now - 45 * minute)
 
         coVerify(exactly = 0) { tracksApi.reportBoundaryCrossing(any()) }
-        assertTrue("decided, so the replay drops it", result.isSuccess)
+        assertTrue("decided, so the replay drops it", result.settled)
     }
 
     @Test
@@ -402,7 +420,8 @@ class BoundaryCrossingEmitTest {
         val result = replayAt(now - 10 * minute)
 
         coVerify(exactly = 0) { tracksApi.reportBoundaryCrossing(any()) }
-        assertTrue(result.exceptionOrNull() is CrossingNotPlacedException)
+        assertTrue(result.error is CrossingNotPlacedException)
+        assertFalse(result.settled)
     }
 
     @Test
@@ -429,6 +448,49 @@ class BoundaryCrossingEmitTest {
             words = com.pingolin.track.testutil.EnglishWords)
 
         replayAt(now - 30_000L)
+
+        coVerify(exactly = 1) { tracksApi.reportBoundaryCrossing(any()) }
+    }
+
+    // ===== A place that may have moved =====
+
+    @Test
+    fun `an old places list is read again first, and a crossing of a place that moved is dropped`() = runTest {
+        coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
+        every { placeRepository.placesReadLately() } returns false
+        coEvery { placeRepository.refreshPlacesWhole() } answers {
+            every { placeRepository.crossingOfOldRing(any(), any()) } returns true
+            setOf(PLACE_ID)
+        }
+
+        assertTrue(repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "exit").isSuccess)
+
+        coVerify(exactly = 1) { placeRepository.refreshPlacesWhole() }
+        coVerify(exactly = 0) { tracksApi.reportBoundaryCrossing(any()) }
+        coVerify(exactly = 0) { pendingCrossingDao.insert(any()) }
+    }
+
+    @Test
+    fun `a read that fails keeps the crossing waiting, unreported, and a replay keeps its row`() = runTest {
+        coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
+        every { placeRepository.placesReadLately() } returns false
+        coEvery { placeRepository.refreshPlacesWhole() } returns null
+
+        assertTrue(repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "exit", occurredAtMs = 1_700_000_000_000L).isFailure)
+        coVerify(exactly = 1) { pendingCrossingDao.insert(match { it.placeId == PLACE_ID && it.occurredAtMs == 1_700_000_000_000L }) }
+
+        assertFalse(repo.sendCrossing(PLACE_ID, ME, "exit", System.currentTimeMillis()).settled)
+        coVerify(exactly = 1) { pendingCrossingDao.insert(any()) }
+        coVerify(exactly = 0) { tracksApi.reportBoundaryCrossing(any()) }
+    }
+
+    @Test
+    fun `a place that didn't move is reported after the read`() = runTest {
+        coEvery { placeRepository.getPlace(PLACE_ID) } returns personalPlace(sharedCircles = CIRCLE)
+        every { placeRepository.placesReadLately() } returns false
+        coEvery { placeRepository.refreshPlacesWhole() } returns setOf(PLACE_ID)
+
+        repo.reportCrossingFromMonitor(PLACE_ID, ME, "device-1", "exit")
 
         coVerify(exactly = 1) { tracksApi.reportBoundaryCrossing(any()) }
     }

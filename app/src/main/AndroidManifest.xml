@@ -128,11 +128,11 @@
 
         <!-- Authentication Activity. No link filters: the verification email
              opens the account site, and the app learns the address is verified
-             by asking auth. Exported only because the UI test drivers start it with
-             `am start -n`. -->
+             by asking auth. Only the app opens it, except in dev builds
+             (src/dev/AndroidManifest.xml). -->
         <activity
             android:name=".ui.auth.AuthActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/auth_title"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Track" />

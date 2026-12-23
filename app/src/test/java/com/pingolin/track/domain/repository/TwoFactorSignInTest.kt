@@ -74,6 +74,7 @@ class TwoFactorSignInTest {
     private val retainedTrust = mockk<RetainedTrust>(relaxed = true)
     private val keyStoreRecovery = mockk<com.pingolin.track.util.KeyStoreRecovery>(relaxed = true)
     private val circles = mockk<CircleRepository>(relaxed = true)
+    private val locations = mockk<LocationRepository>(relaxed = true)
 
     private lateinit var repository: AuthRepository
 
@@ -134,7 +135,7 @@ class TwoFactorSignInTest {
             databasePassphraseManager = mockk(relaxed = true),
             encryptedPrefs = mockk(relaxed = true),
             rateLimiter = rateLimiter,
-            locationRepository = mockk(relaxed = true),
+            locationRepository = dagger.Lazy { locations },
             circleRepository = dagger.Lazy { circles },
             quotaManager = mockk(relaxed = true),
             boundaryRepository = mockk(relaxed = true),
@@ -308,6 +309,20 @@ class TwoFactorSignInTest {
             // Pins kept at the last sign-out come back after, from their own file.
             retainedTrust.onSignIn(danaId, email)
             keyStoreRecovery.signedIn()
+        }
+    }
+
+    @Test
+    fun `a sign-in is a new reason to ask for the personal keys, and one that failed is none`() = runTest {
+        coEvery { authApi.verify2fa(any()) } returns accepted()
+        repository.verify2fa("2fa-token", "123456", email, "not the password".toCharArray())
+        verify(exactly = 0) { locations.onSignedIn() }
+
+        repository.verify2fa("2fa-token", "123456", email, password.toCharArray())
+
+        verifyOrder {
+            sessionManager.saveAccessToken("access-token")
+            locations.onSignedIn()
         }
     }
 

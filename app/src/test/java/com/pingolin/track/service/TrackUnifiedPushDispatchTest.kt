@@ -193,4 +193,29 @@ class TrackUnifiedPushDispatchTest {
         }
         assertTrue("the 5-minute refresh's own call", worker.contains("circleRepository.refreshCircles()"))
     }
+
+    @Test
+    fun `an edited place reads the places again, quietly, on both transports, and its near-misses only fetch`() {
+        assertEquals(Action.REFRESH_PLACES, PushSignals.actionFor("places_check"))
+        assertEquals(Action.REFRESH_PLACES, PushSignals.actionFor(mapOf("type" to "places_check", "alert_type" to "places_check")))
+        // The wake names no place: one it named anyway changes nothing.
+        assertEquals(Action.REFRESH_PLACES, PushSignals.actionFor(mapOf("type" to "places_check", "place_id" to "p-1")))
+        assertEquals(Action.FETCH_NOTIFICATIONS, PushSignals.actionFor("PLACES_CHECK"))
+        // The notice of a move is this phone's own: a push of that name is only a reason to fetch.
+        assertEquals(Action.FETCH_NOTIFICATIONS, PushSignals.actionFor("place_moved"))
+
+        fun src(path: String) = java.io.File(path).readText()
+        assertTrue(src("src/main/java/com/pingolin/track/service/TrackUnifiedPushReceiver.kt")
+            .contains("PushSignals.Action.REFRESH_PLACES -> com.pingolin.track.worker.PlacesCheckWorker.runNow(context)"))
+        val fcm = src("src/gms/java/com/pingolin/track/service/TrackFirebaseMessagingService.kt")
+        assertTrue(fcm.contains("if (action == PushSignals.Action.REFRESH_PLACES) {"))
+        assertTrue(fcm.contains("com.pingolin.track.worker.PlacesCheckWorker.runNow(applicationContext)"))
+        assertTrue(src("src/main/java/com/pingolin/track/service/PushSignals.kt")
+            .contains("Action.REFRESH_PLACES -> com.pingolin.track.worker.PlacesCheckWorker.runNow(context)"))
+        val worker = src("src/main/java/com/pingolin/track/worker/PlacesCheckWorker.kt")
+        for (shows in listOf("NotificationManager", "NotificationCompat", "AlertHandler", "showNotification")) {
+            assertFalse(shows, worker.contains(shows))
+        }
+        assertTrue("the tracking service's own reload", worker.contains("boundaryRepository.loadBoundariesForAllCircles(circles)"))
+    }
 }

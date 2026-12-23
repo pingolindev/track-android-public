@@ -55,6 +55,8 @@
 
     <!-- Places -->
     <string name="places_edit">Edit place</string>
+    <string name="place_pick_on_map">Pick on map</string>
+    <string name="place_alerts_move_with_it">Alerts on this place move with it.</string>
     <string name="places_delete">Delete place</string>
     <string name="place_icon_home">Home</string>
     <!-- What a screen reader says for a toolbar's back arrow. -->
@@ -2381,6 +2383,8 @@
     <string name="notif_place_visit_title">Visit</string>
     <!-- When this phone can't tell which way the member went. -->
     <string name="notif_place_alert_title">Place alert</string>
+    <string name="notif_place_moved_title">Place moved</string>
+    <string name="notif_place_moved_body">%1$s was moved. Your alert follows it.</string>
     <!-- %1$s: the member, or notif_unnamed_member; %2$s: the place. -->
     <string name="notif_place_arrived">%1$s arrived at %2$s</string>
     <string name="notif_place_left">%1$s left %2$s</string>

@@ -40,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:autofillHints="emailAddress"
                 android:imeOptions="actionSend"
-                android:inputType="textEmailAddress" />
+                android:inputType="textEmailAddress|textNoSuggestions" />
 
         </com.google.android.material.textfield.TextInputLayout>
 

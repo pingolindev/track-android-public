@@ -1680,7 +1680,6 @@ class CirclesFragment : Fragment() {
         val dialogBinding = DialogJoinCircleBinding.inflate(layoutInflater)
         (dialogBinding.etInviteCode.parent?.parent as? com.google.android.material.textfield.TextInputLayout)?.hint =
             getString(R.string.circles_invite_recipient_hint)
-        dialogBinding.etInviteCode.inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         val helperText = (dialogBinding.root as? android.view.ViewGroup)?.getChildAt(1)
         if (helperText is android.widget.TextView) {
             helperText.setText(R.string.invite_email_explainer)

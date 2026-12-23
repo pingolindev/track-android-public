@@ -23,12 +23,12 @@ import android.util.Log
 /**
  * The sealed crossing/arrival time carried on a push payload, opened.
  *
- * Why it lives here and not on the FCM service
- * The FCM service lives in `src/gms`, and a `libre` build has no Firebase and
- * therefore no such class, while this logic has nothing to do with Firebase: it
- * is pure map plumbing over a payload that arrives identically over UnifiedPush.
- * Keeping it in `src/main` is also what lets `EncryptedOccurredAtTest` stay in
- * `src/test` and run under both flavours.
+ * This is not on the FCM service. That lives in `src/gms`, and a `libre`
+ * build has no Firebase and therefore no such class, while this logic has
+ * nothing to do with Firebase: it is pure map plumbing over a payload that
+ * arrives identically over UnifiedPush. Keeping it in `src/main` is also what
+ * lets `EncryptedOccurredAtTest` stay in `src/test` and run under both
+ * flavours.
  */
 object EncryptedOccurredAt {
 
@@ -46,6 +46,12 @@ object EncryptedOccurredAt {
      * `occurred_at_seal_round_trips_and_is_bound_to_its_field_tag`.
      */
     const val OCCURRED_AT_FIELD_TAG = "occurred_at"
+
+    /**
+     * Set to "true" beside `created_at` when it is the sealed time, opened here. A row can't carry it: both readers
+     * take its metadata through [NotificationTickleFetcher.alertDataFor], which leaves out every key not in its list.
+     */
+    const val KEY_TIME_OPENED = "event_time_opened"
 
     /**
      * Replaces `created_at` in [alertData] with the decrypted crossing time,
@@ -71,6 +77,7 @@ object EncryptedOccurredAt {
             val plain = decrypt(circleId, nonce, ciphertext) ?: return
             val millis = plain.trim().toLongOrNull() ?: return
             alertData["created_at"] = java.time.Instant.ofEpochMilli(millis).toString()
+            alertData[KEY_TIME_OPENED] = "true"
         } catch (e: Exception) {
             Log.w(TAG, "Could not decrypt crossing time; keeping the server stamp: ${e.message}")
         }

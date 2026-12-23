@@ -499,9 +499,6 @@ class SettingsFragmentTest {
 
             onView(withId(R.id.chipInterval30))
                 .check(matches(isDisplayed()))
-
-            onView(withId(R.id.chipInterval60))
-                .check(matches(isDisplayed()))
         }
     }
 

@@ -138,7 +138,7 @@ class MinorPushGateTest {
             AlertHandler.TYPE_INACTIVITY, AlertHandler.TYPE_BACK_ONLINE, AlertHandler.TYPE_MISSED_CHECK_IN,
             AlertHandler.TYPE_DESTINATION_SHARED, AlertHandler.TYPE_DESTINATION_ARRIVAL,
             AlertHandler.TYPE_CIRCLE_OWNERSHIP_CLAIM, AlertHandler.TYPE_CIRCLE_OWNERSHIP_TRANSFERRED,
-            AlertHandler.TYPE_CIRCLE_OWNERSHIP_REFUSED, AlertHandler.TYPE_PRIVACY_RESUMED,
+            AlertHandler.TYPE_CIRCLE_OWNERSHIP_REFUSED, AlertHandler.TYPE_PRIVACY_RESUMED, AlertHandler.TYPE_PLACE_MOVED,
         )
         val reached = types.associateWith { kindsAskedFor(it) }.filterValues { it.isNotEmpty() }
         val wrong = reached.filter { (type, kinds) -> kinds.any { it != MinorPushKinds.of(type) } }

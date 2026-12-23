@@ -598,6 +598,14 @@ interface SosAlertDao {
     @Query("SELECT COUNT(*) FROM sos_alerts WHERE userId = :userId AND circleId = :circleId AND status = 'active'")
     suspend fun countActiveRaisedBy(userId: String, circleId: String): Int
 
+    /** The same over every circle. */
+    @Query("SELECT COUNT(*) FROM sos_alerts WHERE userId = :userId AND status = 'active'")
+    suspend fun countActiveRaisedBy(userId: String): Int
+
+    /** [countActiveRaisedBy] over every circle, as it changes. */
+    @Query("SELECT COUNT(*) FROM sos_alerts WHERE userId = :userId AND status = 'active'")
+    fun observeActiveRaisedBy(userId: String): Flow<Int>
+
     @Query("SELECT * FROM sos_alerts WHERE id = :id")
     suspend fun getById(id: String): SosAlertEntity?
 
@@ -803,17 +811,29 @@ interface PendingCrossingDao {
 
     /** Oldest first: a crossing's order is its meaning, and an enter replayed after
      *  its own exit reads as a member still being somewhere they left. */
-    @Query("SELECT * FROM pending_crossings ORDER BY occurredAtMs ASC LIMIT :limit")
+    @Query("SELECT * FROM pending_crossings ORDER BY occurredAtMs ASC, id ASC LIMIT :limit")
     suspend fun getPending(limit: Int = 50): List<PendingCrossingEntity>
+
+    /** One place's, oldest first. */
+    @Query("SELECT * FROM pending_crossings WHERE placeId = :placeId ORDER BY occurredAtMs ASC, id ASC")
+    suspend fun getByPlace(placeId: String): List<PendingCrossingEntity>
+
+    @Query("SELECT * FROM pending_crossings WHERE id = :id")
+    suspend fun getById(id: Long): PendingCrossingEntity?
 
     @Query("SELECT COUNT(*) FROM pending_crossings")
     suspend fun getCount(): Int
 
+    /** The new row's id. */
     @Insert
-    suspend fun insert(crossing: PendingCrossingEntity)
+    suspend fun insert(crossing: PendingCrossingEntity): Long
 
     @Query("DELETE FROM pending_crossings WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** A place that moved: what waited was judged against where it used to be. */
+    @Query("DELETE FROM pending_crossings WHERE placeId = :placeId")
+    suspend fun deleteByPlace(placeId: String)
 
     @Query("UPDATE pending_crossings SET retryCount = retryCount + 1 WHERE id = :id")
     suspend fun incrementRetry(id: Long)
@@ -1006,23 +1026,16 @@ interface NotificationDao {
     // Newest first: by day, then by the exact time within the day. Ordered by day alone, one day's rows
     // would come back in no set order, an earlier one over a later one. A row without a time (an older
     // cached one) goes after its day's timed rows: SQLite sorts NULL below every value.
-    @Query("SELECT * FROM notifications ORDER BY createdDayBucket DESC, createdAt DESC LIMIT 200")
+    //
+    // Every row, dismissed ones included: which of them show, and how many are unread, is CrossingRows' reading.
+    @Query("SELECT * FROM notifications ORDER BY createdDayBucket DESC, createdAt DESC")
     fun observeAll(): Flow<List<NotificationEntity>>
 
-    @Query("SELECT * FROM notifications WHERE isRead = 0 ORDER BY createdDayBucket DESC, createdAt DESC")
-    fun observeUnread(): Flow<List<NotificationEntity>>
-
-    @Query("SELECT * FROM notifications WHERE circleId = :circleId ORDER BY createdDayBucket DESC, createdAt DESC")
-    fun observeByCircle(circleId: String): Flow<List<NotificationEntity>>
+    @Query("SELECT * FROM notifications ORDER BY createdDayBucket DESC, createdAt DESC")
+    suspend fun getAll(): List<NotificationEntity>
 
     @Query("SELECT * FROM notifications WHERE id = :id")
     suspend fun getById(id: String): NotificationEntity?
-
-    @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0")
-    fun observeUnreadCount(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0")
-    suspend fun getUnreadCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(notification: NotificationEntity)
@@ -1038,6 +1051,9 @@ interface NotificationDao {
 
     @Query("UPDATE notifications SET isRead = 1")
     suspend fun markAllRead()
+
+    @Query("UPDATE notifications SET dismissed = :dismissed WHERE id = :id")
+    suspend fun setDismissed(id: String, dismissed: Boolean)
 
     @Delete
     suspend fun delete(notification: NotificationEntity)
@@ -1061,12 +1077,13 @@ interface NotificationDao {
     //
     // All three queries exclude `local-%` ids. Those are client-evaluated
     // place-alert rows with no server counterpart (see
-    // NotificationRepository.LOCAL_ID_PREFIX / PlaceAlertEvaluator), the server
+    // NotificationRepository.LOCAL_ID_PREFIX / PlaceAlertEvaluator). The server
     // has never heard of them, so "absent from the response" must not mean
-    // "deleted" for those.
+    // "deleted" for those. They leave a dismissed row too: it keeps the rest of
+    // its crossing's rows away, and goes with the old ones.
 
     /** Server-backed rows absent from [keepIds], use only when the page is the complete list. */
-    @Query("DELETE FROM notifications WHERE id NOT IN (:keepIds) AND id NOT LIKE 'local-%'")
+    @Query("DELETE FROM notifications WHERE id NOT IN (:keepIds) AND id NOT LIKE 'local-%' AND dismissed = 0")
     suspend fun deleteServerRowsNotIn(keepIds: List<String>): Int
 
     /**
@@ -1076,11 +1093,11 @@ interface NotificationDao {
      * the page edge: rows sharing the oldest returned bucket could be real rows
      * the page simply did not reach.
      */
-    @Query("DELETE FROM notifications WHERE id NOT IN (:keepIds) AND id NOT LIKE 'local-%' AND createdDayBucket > :afterDayBucket")
+    @Query("DELETE FROM notifications WHERE id NOT IN (:keepIds) AND id NOT LIKE 'local-%' AND dismissed = 0 AND createdDayBucket > :afterDayBucket")
     suspend fun deleteServerRowsNotInSince(keepIds: List<String>, afterDayBucket: Int): Int
 
     /** Every server-backed row, for when the server returns an empty first page. */
-    @Query("DELETE FROM notifications WHERE id NOT LIKE 'local-%'")
+    @Query("DELETE FROM notifications WHERE id NOT LIKE 'local-%' AND dismissed = 0")
     suspend fun deleteAllServerRows(): Int
 }
 
@@ -1225,6 +1242,10 @@ interface PlaceAlertShownDao {
             "AND consumed = 0 ORDER BY shownAt ASC"
     )
     suspend fun unpaired(kind: String, placeId: String, userId: String): List<PlaceAlertShownEntity>
+
+    /** Every notification kept about this member at this place, paired or not. */
+    @Query("SELECT * FROM place_alert_shown WHERE placeId = :placeId AND userId = :userId")
+    suspend fun about(placeId: String, userId: String): List<PlaceAlertShownEntity>
 
     @Query("UPDATE place_alert_shown SET consumed = 1 WHERE notificationId = :notificationId")
     suspend fun consume(notificationId: String)

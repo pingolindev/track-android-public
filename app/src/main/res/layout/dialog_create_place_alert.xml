@@ -406,8 +406,17 @@
         <!-- Save failure, shown in place instead of dismissing the dialog and
              discarding the edit. Carries the server's own message so the user is
              told the actual reason rather than a generic failure. -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progressAlertSave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:indeterminate="true"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/tvAlertError"
+            android:accessibilityLiveRegion="polite"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"

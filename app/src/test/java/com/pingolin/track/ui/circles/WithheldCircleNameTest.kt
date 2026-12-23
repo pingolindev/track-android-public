@@ -187,7 +187,8 @@ class WithheldCircleNameTest {
         val NOT_A_CIRCLE_NAME = setOf(
             "city_scope_no_match", "destination_limit_body", "destinations_cancel_body", "destinations_delete_body",
             "destinations_report_arrival_body", "map_cancelling_trip", "map_delete_place_confirm",
-            "map_search_no_match_here", "notif_destination_created_for", "places_manage_sharing_title",
+            "map_search_no_match_here", "notif_destination_created_for", "notif_place_moved_body",
+            "places_manage_sharing_title",
         )
     }
 }

@@ -28,6 +28,7 @@ import com.pingolin.track.util.SessionManager
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -124,5 +125,19 @@ class SosSharingExemptionTest {
 
         assertEquals(0, db.sosAlertDao().countActiveRaisedBy("me", "circle-1"))
         assertFalse(gate.mayStreamLocationTo("circle-1"))
+    }
+
+    @Test
+    fun `this user's active SOS is known in whichever circle it is, somebody else's isn't theirs, and one that ended is none`() = runTest {
+        db.sosAlertDao().insert(sos(id = "someone-else", userId = "alice"))
+        assertFalse(gate.ownSosActive())
+
+        db.sosAlertDao().insert(sos(id = "other-circle", circleId = "circle-2"))
+        assertTrue(gate.ownSosActive())
+        assertEquals(1, db.sosAlertDao().observeActiveRaisedBy("me").first())
+
+        db.sosAlertDao().setStatus("other-circle", "resolved")
+        assertFalse(gate.ownSosActive())
+        assertEquals(0, db.sosAlertDao().observeActiveRaisedBy("me").first())
     }
 }

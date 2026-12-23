@@ -22,6 +22,13 @@ import android.content.Context
 import android.util.Log
 import com.pingolin.track.R
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import org.unifiedpush.android.connector.UnifiedPush
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +52,24 @@ class PushNotificationManager @Inject constructor(
 ) {
     companion object {
         private const val TAG = "PushNotificationManager"
+
+        /** What Firebase gets to answer with a token. It allows itself 30 seconds a step, and has more than one. */
+        const val FIREBASE_ANSWER_MS = 120_000L
     }
+
+    /**
+     * Where this phone's push route is to come from, once it was asked for since the app started: what the person chose in
+     * Settings, or what the start picked. A choice counts from here on, before the service has answered.
+     */
+    @Volatile private var chosen: PushProvider? = null
+
+    /** One request for a Firebase token at a time, whoever makes it. */
+    private val askingFirebase = Mutex()
+
+    private val _firebaseFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when a request for a Firebase token made by the app's start or in Settings brought none: [PushTokenRetry]. */
+    val firebaseFailures: SharedFlow<Unit> = _firebaseFailures
 
     /** A push registration that failed inside the service's library, in this app's words. */
     private fun serviceDidNotAnswer(): String = context.getString(R.string.push_service_did_not_answer)
@@ -168,9 +192,10 @@ class PushNotificationManager @Inject constructor(
 
     suspend fun registerWithProvider(provider: PushProvider): RegistrationResult {
         Log.d(TAG, "Registering with provider: $provider")
+        if (provider != PushProvider.NONE) chosen = provider
 
         return when (provider) {
-            PushProvider.FCM -> registerWithFcm()
+            PushProvider.FCM -> registerWithFcm().also { if (it is RegistrationResult.Failure) _firebaseFailures.tryEmit(Unit) }
             PushProvider.UNIFIED_PUSH -> registerWithUnifiedPush()
             PushProvider.NONE -> RegistrationResult.Failure(
                 PushProvider.NONE,
@@ -179,23 +204,10 @@ class PushNotificationManager @Inject constructor(
         }
     }
 
-    private suspend fun registerWithFcm(): RegistrationResult {
-        return try {
-            val token = fcmTokenProvider.token()
-            Log.d(TAG, "FCM registration successful")
-
-            sessionManager.savePushSettings(
-                token = token,
-                type = SessionManager.PUSH_TYPE_FCM,
-                endpoint = null
-            )
-
-            // Sync immediately rather than waiting for the next natural sync: until the
-            // backend holds this token, nothing can be delivered to the device at all.
-            if (sessionManager.isLoggedIn()) {
-                com.pingolin.track.worker.PushTokenSyncWorker.schedule(context)
-                Log.d(TAG, "Scheduled push token sync with backend")
-            }
+    private suspend fun registerWithFcm(): RegistrationResult = askingFirebase.withLock {
+        try {
+            val token = firebaseToken()
+            keepFirebaseToken(token)
 
             RegistrationResult.Success(
                 provider = PushProvider.FCM,
@@ -210,6 +222,51 @@ class PushNotificationManager @Inject constructor(
                 // above.
                 serviceDidNotAnswer()
             )
+        }
+    }
+
+    private suspend fun firebaseToken(): String = withTimeout(FIREBASE_ANSWER_MS) { fcmTokenProvider.token() }
+
+    private fun keepFirebaseToken(token: String) {
+        Log.d(TAG, "FCM registration successful")
+
+        sessionManager.savePushSettings(
+            token = token,
+            type = SessionManager.PUSH_TYPE_FCM,
+            endpoint = null
+        )
+
+        // Sync immediately rather than waiting for the next natural sync: until the
+        // backend holds this token, nothing can be delivered to the device at all.
+        if (sessionManager.isLoggedIn()) {
+            com.pingolin.track.worker.PushTokenSyncWorker.schedule(context)
+            Log.d(TAG, "Scheduled push token sync with backend")
+        }
+    }
+
+    /**
+     * Whether this phone has no push route and waits for Firebase's: signed in with nothing holding the account back, Play
+     * services here, and Firebase what the person chose, or what this phone picks by itself. A session that can't be read
+     * waits for nothing.
+     */
+    fun waitsForFirebase(): Boolean = runCatching {
+        sessionManager.isLoggedIn() && !sessionManager.isHeldBack() && !sessionManager.hasPushRoute() &&
+            (chosen ?: getCurrentProvider() ?: getPreferredProvider()) == PushProvider.FCM && fcmTokenProvider.isAvailable()
+    }.getOrDefault(false)
+
+    /** Asks Firebase for a token once more, if this phone still waits for one. [PushTokenRetry] knows when. */
+    suspend fun askFirebaseAgain() {
+        askingFirebase.withLock {
+            if (!waitsForFirebase()) return
+            try {
+                val token = firebaseToken()
+                // Not once the person has signed out meanwhile, or another service has taken over.
+                if (waitsForFirebase()) keepFirebaseToken(token)
+            } catch (e: Throwable) {
+                // Whatever it is: this runs beside requests for help, and nothing of it may end the app.
+                currentCoroutineContext().ensureActive()
+                Log.w(TAG, "Still no token from Firebase: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -321,6 +378,7 @@ class PushNotificationManager @Inject constructor(
 
     /** The explicit-choice counterpart to [registerWithUnifiedPush], for the settings UI. */
     suspend fun registerWithUnifiedPushDistributor(distributor: String): RegistrationResult {
+        chosen = PushProvider.UNIFIED_PUSH
         return try {
             UnifiedPush.saveDistributor(context, distributor)
             UnifiedPush.register(context)

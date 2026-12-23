@@ -23,10 +23,13 @@ import com.pingolin.track.data.local.entity.PlaceEntity
 import com.pingolin.track.data.local.entity.isSharingPausedAt
 import com.pingolin.track.data.remote.api.TrackApi
 import com.pingolin.track.data.remote.dto.*
+import com.pingolin.track.domain.placealerts.PlaceMoveRule
 import com.pingolin.track.util.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import uniffi.pingolin_mobile.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -199,7 +202,7 @@ class BoundaryRepository @Inject constructor(
         return try {
             val boundaries = buildBoundariesForCircle(circleId)
                 .getOrElse { return Result.failure(it) }
-            boundaryChecker.loadBoundaries(boundaries)
+            loadIntoChecker { boundaries }
             Result.success(boundaries.size)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load boundaries for circle $circleId", e)
@@ -221,12 +224,12 @@ class BoundaryRepository @Inject constructor(
      * and needs no dedup: a place shared across circles still resolves to a
      * single local row and a single boundary.
      *
-     * PERF: GET /places returns the full visible set (personal + circle + shared)
-     * and ignores circle_id server-side, so this fetches + decrypts the place set
-     * exactly once and builds the union from that. Fanning out per circle would do
-     * N identical (fetch + decrypt + REPLACE) rounds, REPLACE-rewriting every place
-     * row and re-emitting every Room observer every 2 minutes. [circleIds] is only
-     * used for logging, the fetch does not scope to it.
+     * GET /places returns the full visible set (personal + circle + shared) and
+     * ignores circle_id server-side, so this fetches + decrypts the place set
+     * exactly once and builds the union from that. Fanning out per circle would
+     * fetch and decrypt the same places once for each circle, at every reload, for
+     * the same result. [circleIds] is only used for logging; the fetch does not
+     * scope to it.
      *
      * Returns the total number of boundaries loaded across all circles.
      */
@@ -260,13 +263,13 @@ class BoundaryRepository @Inject constructor(
                 Log.w(TAG, "refreshPlaceAlerts failed; keeping retained local alerts")
             }
             // ...and the member rosters those alerts are scoped by, for the same
-            // reason. A circle-wide alert watches "everyone in THIS circle", which
-            // PlaceAlertEvaluator resolves against local circle_members, and every
-            // caller of refreshMembers is a UI ViewModel, so a device that hasn't
-            // opened the right screen (a fresh install, say) holds no roster and the
-            // scope cannot be evaluated. Only circles an active alert actually names
-            // are fetched, so this stays proportional to the alerts in play rather
-            // than fanning out over every circle every two minutes.
+            // reason. A circle-wide alert watches everyone in its own circle, which
+            // PlaceAlertEvaluator resolves against local circle_members. Apart from
+            // accepting an invite, only screens refresh those, so a device that
+            // hasn't opened the right screen (a fresh install, say) holds no roster
+            // and the scope cannot be evaluated. Only circles an active alert
+            // actually names are fetched, so this stays proportional to the alerts in
+            // play rather than fanning out over every circle at every reload.
             //
             // Sourced via PlaceRepository rather than by injecting PlaceAlertDao here:
             // this class must stay structurally unable to consult alerts when deciding
@@ -303,9 +306,11 @@ class BoundaryRepository @Inject constructor(
             // drop that place from the union and unmonitor its geofence for ≥1 reload tick.
             // The DB stores decrypted place coords, so boundariesFromPlaces maps the
             // entities cleanly.
-            val retained = placeRepository.getAllPlaces()
-            val all = boundariesFromPlaces(retained)
-            boundaryChecker.loadBoundaries(all)
+            var retained = emptyList<PlaceEntity>()
+            val all = loadIntoChecker {
+                retained = placeRepository.getAllPlaces()
+                boundariesFromPlaces(retained)
+            }
             if (all.isEmpty()) {
                 // Log.w survives release minification (unlike the Log.d below), so the
                 // failure mode where place-alert crossings are never detected, an
@@ -319,6 +324,28 @@ class BoundaryRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    /**
+     * Hand [read]'s boundaries to the native checker. Its reload keeps where this phone stands at each place, so one
+     * whose centre moved since it was last loaded is removed first: the next fix says where the phone stands at the
+     * new spot, and nobody is reported leaving the old one.
+     */
+    private suspend fun loadIntoChecker(read: suspend () -> List<Boundary>): List<Boundary> = loadGate.withLock {
+        val boundaries = read()
+        for (now in boundaries) {
+            val before = loadedBoundaries[now.id] ?: continue
+            if (PlaceMoveRule.countsAsMove(before.centerLat, before.centerLng, now.centerLat, now.centerLng, now.radiusMeters.toInt())) {
+                boundaryChecker.removeBoundary(now.id)
+            }
+        }
+        boundaryChecker.loadBoundaries(boundaries)
+        // Kept for a place no alert watches just now too: the checker keeps its standing as well.
+        boundaries.associateByTo(loadedBoundaries) { it.id }
+        boundaries
+    }
+
+    private val loadGate = Mutex()
+    private val loadedBoundaries = HashMap<String, Boundary>()
 
     /**
      * Check a location against all loaded boundaries.
@@ -388,6 +415,11 @@ class BoundaryRepository @Inject constructor(
             // Compute event type hash for server-side routing
             val eventTypeHash = computeEventTypeHash(circleId, eventType)
                 ?: return Result.failure(IllegalStateException("Failed to compute event type hash"))
+            // Both codes of the same key, so that an alert still holding an older key's is told all the same. The
+            // report goes without them when one can't be made.
+            val codes = computeEventTypeHash(circleId, EVENT_TYPE_ENTER)?.let { enter ->
+                computeEventTypeHash(circleId, EVENT_TYPE_EXIT)?.let { exit -> CrossingCodes(circleId, enter, exit) }
+            }
 
             // Optionally encrypt location
             var encryptedLocation: EncryptedPayload? = null
@@ -432,14 +464,15 @@ class BoundaryRepository @Inject constructor(
                     encryptedDeviceId = encryptedDeviceId,
                     eventTypeHash = eventTypeHash,
                     encryptedLocation = encryptedLocation,
-                    encryptedOccurredAt = encryptedOccurredAt
+                    encryptedOccurredAt = encryptedOccurredAt,
+                    codes = codes
                 )
             )
 
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 Result.success(response.body()!!.data!!)
             } else {
-                Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.boundary_repo_crossing_failed))))
+                Result.failure(ApiErrors.refused(response, words.get(com.pingolin.track.R.string.boundary_repo_crossing_failed)))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -570,7 +603,10 @@ class BoundaryRepository @Inject constructor(
      */
     suspend fun clearBoundaries() {
         try {
-            boundaryChecker.clearBoundaries()
+            loadGate.withLock {
+                boundaryChecker.clearBoundaries()
+                loadedBoundaries.clear()
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to clear boundaries", e)
         }
@@ -751,8 +787,106 @@ class BoundaryRepository @Inject constructor(
     }
 
     /**
-     * Report a crossing from BoundaryMonitor callback.
-     * This wraps reportCrossing for use with the callback handler.
+     * Resolve the circle(s) to report this crossing under.
+     *
+     * A circle place reports under its own circle.
+     *
+     * A personal place reports only to circles it is actually shared to:
+     * sharedCircles when we own it, wrapViaCircle when we received it. Those
+     * circles can already see the place, so routing a crossing to them reveals
+     * nothing new, and they are the only circles that can hold a remote
+     * subscriber: the server gates alert creation on place access, which for a
+     * personal place means the owner or someone the place is shared with. With
+     * no shares there is no remote subscriber for the blind server to
+     * route to.
+     *
+     * An active alert's own routing circle is deliberately not a source here, and
+     * adding it would break privacy. A personal place can
+     * be homed to any circle the user belongs to, so routing by the alert's circle
+     * would encrypt+hash "this user entered place X" under a circle that cannot
+     * see the place and was never shared it, exposing a private place to both
+     * the server and that circle. It is also unnecessary: the subscriber's own
+     * device detects the crossing locally (PlaceAlertEvaluator), so there is
+     * nothing left to route.
+     */
+    private fun circlesToTell(place: PlaceEntity): List<String> =
+        if (place.circleId == PlaceRepository.PERSONAL_CIRCLE_ID) {
+            buildList {
+                place.sharedCircles?.split(",")?.forEach { c ->
+                    c.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+                }
+                place.wrapViaCircle?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+            }.distinct()
+                // Only circles this device is actually a member of, i.e. holds the
+                // key for. A listed circle we're not in (or lack the key for) would
+                // throw on the circle-keyed encrypt/hash, so drop it.
+                .filter { cryptoManager.hasCircleKey(it) }
+        } else {
+            listOf(place.circleId)
+        }
+
+    /** Queue a crossing for [syncPendingCrossings]: its row's id, or null when it couldn't be kept. */
+    private suspend fun keepForLater(
+        placeId: String,
+        userId: String,
+        deviceId: String,
+        crossingType: String,
+        occurredAtMs: Long,
+        why: Throwable?,
+    ): Long? {
+        try {
+            val id = pendingCrossingDao.insert(
+                com.pingolin.track.data.local.entity.PendingCrossingEntity(
+                    placeId = placeId,
+                    userId = userId,
+                    deviceId = deviceId,
+                    crossingType = crossingType,
+                    occurredAtMs = occurredAtMs,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            pendingCrossingDao.cleanup()
+            Log.w(TAG, "Crossing not reported to any target circle — queued for retry", why)
+            return id
+        } catch (e: Exception) {
+            // The queue insert failing is the one case left with nowhere to go.
+            // Log at error: it is the difference between a delayed alert and a
+            // lost one.
+            Log.e(TAG, "Crossing report failed AND could not be queued — alert lost", e)
+            return null
+        }
+    }
+
+    /**
+     * What came of sending one crossing: [error] when it didn't land everywhere, [reached] when a circle got it.
+     */
+    internal class Attempt(val error: Throwable?, val reached: Boolean = false) {
+        /**
+         * Nothing is gained by sending it again: it landed, or was never to be sent, or a circle has it already, or
+         * its place is gone or the server refuses it for what it is. Anything else waits.
+         */
+        val settled: Boolean get() = error == null || reached || refused
+
+        val refused: Boolean
+            get() = error is CrossingPlaceGoneException || (error is RefusedException && error.status in 400..499 && error.status !in RETRY_STATUSES)
+
+        private companion object {
+            /** Not signed in just now, too slow, too early, too many: none is about the crossing. */
+            val RETRY_STATUSES = setOf(401, 408, 425, 429)
+        }
+    }
+
+    /**
+     * One gate a place: its crossings go out one at a time and in the order they happened, since the order is what
+     * they say. "Left" and then "arrived" tells people someone is where they no longer are.
+     */
+    private val placeGates = ConcurrentHashMap<String, Mutex>()
+    private fun gateOf(placeId: String): Mutex = placeGates.computeIfAbsent(placeId) { Mutex() }
+
+    /**
+     * Report a crossing this phone just detected. It never overtakes older ones of the same place still waiting:
+     * those go first, and if one of them has to keep waiting, this one joins the queue behind it. Other places'
+     * reports don't wait for it.
      */
     suspend fun reportCrossingFromMonitor(
         placeId: String,
@@ -761,59 +895,87 @@ class BoundaryRepository @Inject constructor(
         crossingType: String,
         /** When the crossing was detected on this device, see CrossingReportHandler. */
         occurredAtMs: Long = System.currentTimeMillis(),
-        /** False only when called from [syncPendingCrossings], so a failed replay
-         *  updates the row it came from instead of inserting another one. */
-        enqueueOnFailure: Boolean = true
-    ): Result<Unit> {
-        val place = placeRepository.getPlace(placeId)
-        if (place == null) {
+    ): Result<Unit> = gateOf(placeId).withLock {
+        val older = waitingFor(placeId)
+        // Kept before the older ones go, each of which can take as long as a request may: if the app ends
+        // meanwhile, this one waits with them.
+        val kept = if (older.isEmpty()) null else {
+            keepForLater(placeId, userId, deviceId, crossingType, occurredAtMs, CrossingBehindOthersException())
+        }
+        for (row in older) {
+            if (replay(row).settled) continue
+            return@withLock Result.failure(CrossingBehindOthersException())
+        }
+        val attempt = sendCrossing(placeId, userId, crossingType, occurredAtMs)
+        // Queue for retry when the report reached nobody: a report dropped on failure leaves an alert that never
+        // fired indistinguishable from one nobody subscribed to. A failure for some circles only isn't replayed to
+        // the ones that got it, so theirs is lost: the alternative is a queue per circle, whose two replay modes are
+        // more likely to be wrong than that case is to occur. Most personal places are shared to one circle or none.
+        // One the server refused is tried once more, from the queue: its answer can be a passing fault.
+        val waits = attempt.error != null && !attempt.reached && attempt.error !is CrossingPlaceGoneException
+        when {
+            waits && kept == null -> keepForLater(placeId, userId, deviceId, crossingType, occurredAtMs, attempt.error)
+            !waits && kept != null -> pendingCrossingDao.deleteById(kept)
+        }
+        attempt.error?.let { Result.failure(it) } ?: Result.success(Unit)
+    }
+
+    /** This place's waiting crossings, oldest first. A queue that can't be read holds nothing new back. */
+    private suspend fun waitingFor(placeId: String): List<com.pingolin.track.data.local.entity.PendingCrossingEntity> = try {
+        pendingCrossingDao.cleanup()
+        pendingCrossingDao.getByPlace(placeId)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "Couldn't read the waiting crossings", e)
+        emptyList()
+    }
+
+    /** Send a waiting crossing again. It leaves the queue once settled. The caller holds its place's gate. */
+    private suspend fun replay(row: com.pingolin.track.data.local.entity.PendingCrossingEntity): Attempt {
+        val attempt = sendCrossing(row.placeId, row.userId, row.crossingType, row.occurredAtMs)
+        if (attempt.settled) {
+            if (attempt.refused) Log.w(TAG, "A waiting crossing was refused; it goes no further", attempt.error)
+            pendingCrossingDao.deleteById(row.id)
+        } else {
+            // Kept, and counted. The count is for diagnostics only: eviction is by age and size, since a retry-count
+            // cap is exhausted in about an hour and then discards everything.
+            pendingCrossingDao.incrementRetry(row.id)
+        }
+        return attempt
+    }
+
+    /** Send one crossing to every circle it is for, now. Whether it waits is the caller's to decide. */
+    internal suspend fun sendCrossing(
+        placeId: String,
+        userId: String,
+        crossingType: String,
+        occurredAtMs: Long,
+    ): Attempt {
+        val held = placeRepository.getPlace(placeId)
+        if (held == null) {
             Log.e(TAG, "Cannot report crossing: place $placeId not found")
-            return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
+            return Attempt(CrossingPlaceGoneException())
+        }
+        // Read the places again before saying anything about one, when the list here is old: the place may have
+        // moved. A read that fails says nothing either way, so the crossing waits.
+        if (circlesToTell(held).isNotEmpty() && !placeRepository.placesReadLately() && placeRepository.refreshPlacesWhole() == null) {
+            return Attempt(PlacesNotReadException())
+        }
+        val place = placeRepository.getPlace(placeId) ?: return Attempt(CrossingPlaceGoneException())
+        if (placeRepository.crossingOfOldRing(place, occurredAtMs)) {
+            Log.w(TAG, "Crossing dropped: its place has moved since")
+            return Attempt(error = null)
         }
 
-        // Resolve the circle(s) to report this crossing under.
-        //
-        // A circle place reports under its own circle.
-        //
-        // A personal place reports only to circles it is actually shared to,
-        // sharedCircles when we own it, wrapViaCircle when we received it. Those
-        // circles can already see the place, so routing a crossing to them reveals
-        // nothing new, and they are the only circles that can hold a remote
-        // subscriber: the server gates alert creation on place access, which for a
-        // personal place means the owner or someone the place is shared with. With
-        // no shares there is provably no remote subscriber for the blind server to
-        // route to.
-        //
-        // An active alert's own routing circle is deliberately NOT a source here, and
-        // adding it is a privacy break, not a convenience. A personal place can
-        // be homed to any circle the user belongs to, so routing by the alert's circle
-        // would encrypt+hash "this user entered place X" under a circle that cannot
-        // see the place and was never shared it, exposing a private place to both
-        // the server and that circle. It is also unnecessary: the subscriber's own
-        // device detects the crossing locally (PlaceAlertEvaluator), so there is
-        // nothing left to route.
-        val targetCircles: List<String> =
-            if (place.circleId == PlaceRepository.PERSONAL_CIRCLE_ID) {
-                buildList {
-                    place.sharedCircles?.split(",")?.forEach { c ->
-                        c.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
-                    }
-                    place.wrapViaCircle?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
-                }.distinct()
-                    // Only circles this device is actually a member of, i.e. holds the
-                    // key for. A listed circle we're not in (or lack the key for) would
-                    // throw on the circle-keyed encrypt/hash, so drop it.
-                    .filter { cryptoManager.hasCircleKey(it) }
-            } else {
-                listOf(place.circleId)
-            }
+        val targetCircles = circlesToTell(place)
 
         if (targetCircles.isEmpty()) {
             // An unshared personal place has no remote subscriber. Its alerts are
             // evaluated on the subscriber's own device, so nothing is emitted and
             // no boundary_event is created, the crossing never leaves the phone.
-            Log.d(TAG, "reportCrossingFromMonitor: place $placeId not shared to any circle — nothing to emit")
-            return Result.success(Unit)
+            Log.d(TAG, "sendCrossing: place $placeId not shared to any circle — nothing to emit")
+            return Attempt(error = null)
         }
 
         // Report under each target circle. Each carries its own privacy-posture gate
@@ -824,16 +986,28 @@ class BoundaryRepository @Inject constructor(
         var anySucceeded = false
         for (circleId in targetCircles) {
             if (!mayEmitPresenceTo(circleId)) {
-                Log.d(TAG, "reportCrossingFromMonitor: circle $circleId paused/realtime-off/unknown — suppressing crossing emit")
+                Log.d(TAG, "sendCrossing: circle $circleId paused/realtime-off/unknown — suppressing crossing emit")
                 continue
             }
-            when (replayGate(circleId, occurredAtMs)) {
+            var gate = replayGate(circleId, occurredAtMs)
+            if (gate == LocationRepository.PauseGate.HOLD) {
+                // Read the circle's privacy row now, as is done before late points go: a pause made and ended
+                // elsewhere meanwhile is known then. Left to the next regular read, this crossing would keep the
+                // place's newer ones waiting too.
+                circleRepository.refreshPrivacy(circleId)
+                if (!mayEmitPresenceTo(circleId)) {
+                    Log.d(TAG, "sendCrossing: circle $circleId paused/realtime-off/unknown — suppressing crossing emit")
+                    continue
+                }
+                gate = replayGate(circleId, occurredAtMs)
+            }
+            when (gate) {
                 LocationRepository.PauseGate.SKIP -> {
-                    Log.d(TAG, "reportCrossingFromMonitor: circle $circleId — it happened while not sharing there; never sent")
+                    Log.d(TAG, "sendCrossing: circle $circleId — it happened while not sharing there; never sent")
                     continue
                 }
                 LocationRepository.PauseGate.HOLD -> {
-                    Log.d(TAG, "reportCrossingFromMonitor: circle $circleId — a late crossing the pause record can't place yet; held")
+                    Log.d(TAG, "sendCrossing: circle $circleId — a late crossing the pause record can't place yet; held")
                     lastError = CrossingNotPlacedException()
                     continue
                 }
@@ -843,7 +1017,7 @@ class BoundaryRepository @Inject constructor(
             // what it would seal now, a member removed since could read. The report is
             // queued below and sealed when the replay finds the key has arrived.
             if (!circleRepository.holdsCurrentKey(circleId)) {
-                Log.d(TAG, "reportCrossingFromMonitor: circle $circleId — waiting for its current key; holding the crossing")
+                Log.d(TAG, "sendCrossing: circle $circleId — waiting for its current key; holding the crossing")
                 lastError = KeyNotCurrentException()
                 continue
             }
@@ -856,102 +1030,53 @@ class BoundaryRepository @Inject constructor(
             ).onFailure { lastError = it }.onSuccess { anySucceeded = true }
         }
 
-        // Queue for retry when the report reached nobody: a report dropped on
-        // failure leaves an alert that never fired indistinguishable from one
-        // nobody subscribed to.
-        //
-        // Gated on `!anySucceeded`, not on `lastError != null`, so a partial
-        // failure across several circles does not replay to the circles that
-        // already got it. The partial case therefore loses the failed circle's
-        // report: the alternative is a per-circle queue whose two replay modes
-        // are more likely to be wrong than that case is to occur. Most personal
-        // places are shared to one circle or none.
-        //
-        // `enqueueOnFailure` is false when this IS the replay: a failed replay
-        // increments the existing row's retry count rather than inserting a
-        // second one, or the queue grows a row per attempt.
-        if (enqueueOnFailure && lastError != null && !anySucceeded) {
-            try {
-                pendingCrossingDao.insert(
-                    com.pingolin.track.data.local.entity.PendingCrossingEntity(
-                        placeId = placeId,
-                        userId = userId,
-                        deviceId = deviceId,
-                        crossingType = crossingType,
-                        occurredAtMs = occurredAtMs,
-                        createdAt = System.currentTimeMillis()
-                    )
-                )
-                pendingCrossingDao.cleanup()
-                Log.w(TAG, "Crossing report failed for every target circle — queued for retry", lastError)
-            } catch (e: Exception) {
-                // The queue insert failing is the one case left with nowhere to go.
-                // Log at error: it is the difference between a delayed alert and a
-                // lost one.
-                Log.e(TAG, "Crossing report failed AND could not be queued — alert lost", e)
-            }
-        }
-
         // Nothing errored (or every circle was posture-suppressed, which is not a
         // failure, there was simply nothing to send).
-        return lastError?.let { Result.failure(it) } ?: Result.success(Unit)
+        return Attempt(lastError, anySucceeded)
     }
 
     /**
      * Replay queued crossing reports. Mirrors `LocationRepository.syncPendingLocations`.
      *
-     * Returns the number of crossings that reached the server. Oldest first, because
-     * a crossing's order is its meaning: an enter replayed after its own exit tells
-     * a subscriber somebody is still somewhere they have left.
+     * Returns how many were sent or needed no sending. Oldest first, because a
+     * crossing's order is its meaning: an enter replayed after its own exit tells a
+     * subscriber somebody is still somewhere they have left. So once one of a place
+     * has to keep waiting, the later ones of that place wait behind it.
      *
-     * Each row is deleted on success and on a permanent refusal, and kept only for
-     * failures that could plausibly succeed later. A row whose place has been
-     * deleted, or that is no longer shared to any circle, can never succeed, the
-     * live path returns `success(Unit)` for the no-target case, so those drain
-     * cleanly rather than sitting in the queue until the age bound evicts them.
+     * Each row is deleted once [Attempt.settled], and kept only for failures that
+     * could plausibly succeed later.
      *
      * Crossings older than the age bound are dropped by `cleanup()` rather than
      * sent: see `PendingCrossingDao.MAX_AGE_MS` for why a stale crossing is worse
      * than no crossing.
      */
-    suspend fun syncPendingCrossings(): Result<Int> {
-        return try {
-            if (!sessionManager.isLoggedIn()) return Result.success(0)
+    suspend fun syncPendingCrossings(): Result<Int> = try {
+        if (sessionManager.isLoggedIn()) passGate.withLock { Result.success(replayAll()) } else Result.success(0)
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to drain queued crossings", e)
+        Result.failure(e)
+    }
 
-            // Evict the stale and the overflowing before reading, so this never
-            // replays something the bound has already decided is not worth sending.
-            pendingCrossingDao.cleanup()
+    /** One pass at a time. */
+    private val passGate = Mutex()
 
-            val pending = pendingCrossingDao.getPending()
-            if (pending.isEmpty()) return Result.success(0)
-
-            var sent = 0
-            for (row in pending) {
-                val result = reportCrossingFromMonitor(
-                    placeId = row.placeId,
-                    userId = row.userId,
-                    deviceId = row.deviceId,
-                    crossingType = row.crossingType,
-                    occurredAtMs = row.occurredAtMs,
-                    enqueueOnFailure = false
-                )
-                if (result.isSuccess) {
-                    pendingCrossingDao.deleteById(row.id)
-                    sent++
-                } else {
-                    // Kept, and counted. The count is for diagnostics and backoff
-                    // only, eviction is by age and size, for the reason spelled
-                    // out in PendingLocationDao: a retry-count cap is exhausted in
-                    // about an hour and then discards everything.
-                    pendingCrossingDao.incrementRetry(row.id)
-                }
+    private suspend fun replayAll(): Int {
+        // Evict the stale and the overflowing before reading, so this never
+        // replays something the bound has already decided is not worth sending.
+        pendingCrossingDao.cleanup()
+        var sent = 0
+        val waiting = mutableSetOf<String>()
+        for (listed in pendingCrossingDao.getPending()) {
+            if (listed.placeId in waiting) continue
+            gateOf(listed.placeId).withLock {
+                // A new report of this place may have sent it first.
+                val row = pendingCrossingDao.getById(listed.id) ?: return@withLock
+                val attempt = replay(row)
+                if (!attempt.settled) waiting += row.placeId else if (!attempt.refused) sent++
             }
-            if (sent > 0) Log.i(TAG, "Replayed $sent queued crossing report(s)")
-            Result.success(sent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to drain queued crossings", e)
-            Result.failure(e)
         }
+        if (sent > 0) Log.i(TAG, "Replayed $sent queued crossing report(s)")
+        return sent
     }
 
     /**
@@ -1024,6 +1149,15 @@ class BoundaryRepository @Inject constructor(
 
 
 }
+
+/** The crossing's place isn't on this phone any more: there is nothing to report it about. */
+class CrossingPlaceGoneException : Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE)
+
+/** An older crossing of the same place still waits, so this one does too. */
+class CrossingBehindOthersException : Exception("An older crossing of this place still waits"), com.pingolin.track.util.ForLogsOnly
+
+/** The places couldn't be read just now, so whether this one moved isn't known: the crossing waits, not sent. */
+class PlacesNotReadException : Exception("Places not read; the crossing waits"), com.pingolin.track.util.ForLogsOnly
 
 /** A late crossing the record of pauses can't place yet: kept in the queue, not sent. */
 class CrossingNotPlacedException : Exception("A late crossing the pause record can't place yet; held"), com.pingolin.track.util.ForLogsOnly

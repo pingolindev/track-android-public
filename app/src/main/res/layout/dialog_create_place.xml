@@ -45,6 +45,25 @@
         android:layout_height="1dp"
         android:background="?android:attr/listDivider" />
 
+    <!-- The edit dialog's save: under way, or why it didn't go. Above the scroll, so always in view. -->
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/progressSave"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tvSaveError"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="12dp"
+        android:textColor="?attr/colorError"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- Scrollable content -->
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -57,11 +76,12 @@
             android:orientation="vertical"
             android:padding="24dp">
 
-            <!-- Address search: privacy-preserving local FTS over the
+            <!-- Address search: local FTS over the
                  cities index (lazy-fetched ~7 MB tier 1, ~5 MB tier 2 on
                  demand). Hidden when invoked from a long-press on the
-                 map (latLng already known) by setting layoutSearch.
-                 visibility = gone in the fragment. -->
+                 map (latLng already known), and when editing a place
+                 someone else made, by setting layoutSearch.
+                 visibility = GONE in the fragment. -->
             <LinearLayout
                 android:id="@+id/layoutSearch"
                 android:layout_width="match_parent"
@@ -81,7 +101,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:imeOptions="actionSearch"
-                        android:inputType="text"
+                        android:inputType="textNoSuggestions"
                         android:maxLines="1" />
 
                 </com.google.android.material.textfield.TextInputLayout>
@@ -154,6 +174,45 @@
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="16dp"
                     android:textColor="?android:attr/textColorSecondary" />
+
+            </LinearLayout>
+
+            <!-- Moving a place: the edit dialog's own two ways to say where, beside the search. -->
+            <LinearLayout
+                android:id="@+id/layoutMove"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginBottom="16dp"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnMoveToCurrentLocation"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/privacy_zone_use_current_location"
+                    app:icon="@drawable/ic_my_location" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickOnMap"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/place_pick_on_map"
+                    app:icon="@drawable/ic_pin" />
+
+                <TextView
+                    android:id="@+id/tvAlertsMoveWithIt"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/place_alerts_move_with_it"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
 
             </LinearLayout>
 

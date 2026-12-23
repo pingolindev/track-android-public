@@ -50,18 +50,18 @@ import java.util.concurrent.TimeUnit
  * alert, no arrival, no "notify my circle": until the user happens to open
  * the app.
  *
- *   The failure is silent from every angle. Nothing throws, nothing logs, and
- *   the settings screen still reports push as configured. The only observable
- *   difference between "working" and "the feature does not exist on this build"
- *   is whether a periodic request is enqueued, which is precisely what this
- *   asserts.
+ * The failure is silent from every angle. Nothing throws, nothing logs, and the
+ * settings screen still reports push as configured. The only observable
+ * difference between "working" and "the feature does not exist on this build"
+ * is whether a periodic request is enqueued, which is precisely what this
+ * asserts.
  *
- * Why WorkManager for real rather than a mock
- *   A mocked WorkManager would confirm that the app called a method. The failure
- *   here is upstream of that: a method that is never called because it does not
- *   exist. Driving the real scheduler through WorkManagerTestInitHelper pins the
- *   enqueued request (its unique name, that it is periodic at all, and its
- *   interval) against what a device would actually run.
+ * WorkManager here is the real one. A mocked WorkManager would confirm that the
+ * app called a method. The failure here is upstream of that: a method that is
+ * never called because it does not exist. Driving the real scheduler through
+ * WorkManagerTestInitHelper pins the enqueued request (its unique name, that it
+ * is periodic at all, and its interval) against what a device would actually
+ * run.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)

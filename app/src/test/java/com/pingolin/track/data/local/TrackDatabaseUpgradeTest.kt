@@ -47,13 +47,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A phone with a version 38 database updates to this build: MIGRATION_38_39, MIGRATION_39_40,
- * MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45,
- * MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51, MIGRATION_51_52, MIGRATION_52_53 and MIGRATION_53_54 open the database it
- * already has, data and all, the way the app opens it (AppModule: the migrations, and a
- * destructive fallback that would wipe everything without a word if the path were missing).
- * After migrating, Room checks every table against this build's entities and refuses to open on
- * any difference, so a migration that doesn't make exactly Room's tables fails here, not on phones.
+ * A phone with a version 38 database updates to this build: the migrations from 38
+ * to 56 open the database it already has, data and all, the way the app opens it
+ * (AppModule: the migrations, and a destructive fallback that would wipe
+ * everything without a word if the path were missing). After migrating, Room
+ * checks every table against this build's entities and refuses to open on any
+ * difference, so a migration that doesn't make exactly Room's tables fails here,
+ * not on phones.
  *
  * The version 38 database is made from Room's own statements for that version
  * (test resource room/track-38-schema.sql).
@@ -153,13 +153,13 @@ class TrackDatabaseUpgradeTest {
                 TrackDatabase.MIGRATION_44_45, TrackDatabase.MIGRATION_45_46, TrackDatabase.MIGRATION_46_47,
                 TrackDatabase.MIGRATION_47_48, TrackDatabase.MIGRATION_48_49, TrackDatabase.MIGRATION_49_50,
                 TrackDatabase.MIGRATION_50_51, TrackDatabase.MIGRATION_51_52, TrackDatabase.MIGRATION_52_53,
-                TrackDatabase.MIGRATION_53_54,
+                TrackDatabase.MIGRATION_53_54, TrackDatabase.MIGRATION_54_55, TrackDatabase.MIGRATION_55_56,
             )
             .allowMainThreadQueries()
             .build()
         try {
             // Opening migrates and validates: a table Room doesn't expect throws here.
-            assertEquals(54, db.openHelper.readableDatabase.version)
+            assertEquals(56, db.openHelper.readableDatabase.version)
             assertNotEquals("the schema is this build's now", "d0d02e95edc05ee70458dffa98010ebc", identityHash(db))
 
             // What the version 38 database kept is still there (a destructive
@@ -353,6 +353,16 @@ class TrackDatabaseUpgradeTest {
             assertEquals(null, kid.historyShownFrom)
             db.circleMemberDao().insert(kid.copy(historyShownFrom = "2026-12-13T09:14:05.120Z"))
             assertEquals("2026-12-13T09:14:05.120Z", db.circleMemberDao().get("c-1", OTHER)!!.historyShownFrom)
+
+            // MIGRATION_54_55: a place can say when it moved, and none has until this phone sees it move.
+            val place = com.pingolin.track.data.local.entity.PlaceEntity(
+                id = "p-new", circleId = "self", name = "Home", address = null, latitude = 1.0, longitude = 2.0, radius = 150,
+                icon = null, color = null, createdAt = 0, updatedAt = 0,
+            )
+            db.placeDao().upsert(place)
+            assertNull(db.placeDao().getById("p-new")!!.movedAt)
+            db.placeDao().upsert(place.copy(movedAt = 1_800_000_000_000L))
+            assertEquals(1_800_000_000_000L, db.placeDao().getById("p-new")!!.movedAt)
         } finally {
             db.close()
         }
@@ -363,11 +373,38 @@ class TrackDatabaseUpgradeTest {
         // AppModule's list, read from its source: a migration left out of it is the destructive
         // fallback on every phone that updates.
         val module = java.io.File("src/main/java/com/pingolin/track/di/AppModule.kt").readText()
-        for (from in 38 until 54) {
+        for (from in 38 until 56) {
             assertTrue("MIGRATION_${from}_${from + 1}", module.contains("TrackDatabase.MIGRATION_${from}_${from + 1}"))
         }
         val database = java.io.File("src/main/java/com/pingolin/track/data/local/TrackDatabase.kt").readText()
-        assertTrue(database.contains("    version = 54,"))
+        assertTrue(database.contains("    version = 56,"))
+    }
+
+    @Test
+    fun `this phone's place rows from before say their crossing after the update, and no other row does`() {
+        val own = "local-place:$OTHER:$ME:enter:1700000000000"
+        val helper = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context).name(null)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(55) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) =
+                        db.execSQL("CREATE TABLE notifications (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
+                    override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }).build(),
+        )
+        helper.writableDatabase.use { db ->
+            for (id in listOf(own, "local-place-moved:p:1", "local-inact:a:b:1", "n-1")) db.execSQL("INSERT INTO notifications VALUES ('$id', 't')")
+            TrackDatabase.MIGRATION_55_56.migrate(db)
+            db.query("SELECT id, crossings, dismissed FROM notifications").use { c ->
+                while (c.moveToNext()) {
+                    assertEquals(if (c.getString(0) == own) "$OTHER,$ME,enter,1700000000000" else null, c.getString(1))
+                    assertEquals(0, c.getInt(2))
+                }
+            }
+        }
+        assertEquals(
+            com.pingolin.track.domain.placealerts.CrossingKey(OTHER, ME, true, 1_700_000_000_000L),
+            com.pingolin.track.domain.placealerts.CrossingKey.read("$OTHER,$ME,enter,1700000000000").single(),
+        )
     }
 
     private companion object {

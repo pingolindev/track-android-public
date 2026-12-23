@@ -26,30 +26,30 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
 /**
- * Grants every runtime permission [com.pingolin.track.ui.main.MainActivity] asks
- * for, so it never launches the permission UI during a test.
+ * Grants every runtime permission
+ * [com.pingolin.track.ui.main.MainActivity] asks for, so it never
+ * launches the permission UI during a test.
  *
- * ## Why this exists
- *
- * MainActivity requests ACCESS_FINE/COARSE_LOCATION, ACCESS_BACKGROUND_LOCATION
- * and POST_NOTIFICATIONS on startup. Any of them left ungranted fires a
- * REQUEST_PERMISSIONS intent; on API 30+ a background-location request routes to
- * permissioncontroller's MANAGE_APP_PERMISSION *Activity*, which comes to the
- * foreground and pauses MainActivity ~80ms after it resumed. Espresso then fails
- * the whole class with `NoActivityResumedException: No activities in stage
+ * MainActivity requests ACCESS_FINE/COARSE_LOCATION,
+ * ACCESS_BACKGROUND_LOCATION and POST_NOTIFICATIONS on startup. Any of
+ * them left ungranted fires a REQUEST_PERMISSIONS intent; on API 30+ a
+ * background-location request routes to permissioncontroller's
+ * MANAGE_APP_PERMISSION *Activity*, which comes to the foreground and
+ * pauses MainActivity ~80ms after it resumed. Espresso then fails the
+ * whole class with `NoActivityResumedException: No activities in stage
  * RESUMED`, or, when the permission window lingers,
- * `RootViewWithoutFocusException`. Neither message points at the cause.
+ * `RootViewWithoutFocusException`. Neither message points at the
+ * cause.
  *
- * ## Why not just extend GrantPermissionRule
- *
- * The permission set is not uniform across devices: POST_NOTIFICATIONS
- * does not exist below API 33 and ACCESS_BACKGROUND_LOCATION is special-cased
- * by the platform. Naming an unknown permission is an error, so each grant is
- * attempted independently and a failure is logged rather than thrown, a
+ * The permission set is not uniform across devices: POST_NOTIFICATIONS does
+ * not exist below API 33 and ACCESS_BACKGROUND_LOCATION is special-cased by
+ * the platform. Naming an unknown permission is an error, so each grant is
+ * attempted independently and a failure is logged rather than thrown: a
  * permission that cannot exist on this API level is not a reason to fail the
  * test.
  *
- * Use alongside [WorkManagerInitRule] in any test that launches MainActivity.
+ * Use alongside [WorkManagerInitRule] in any test that launches
+ * MainActivity.
  */
 class MainActivityPermissionsRule : TestWatcher() {
 

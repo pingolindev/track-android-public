@@ -337,6 +337,7 @@ class TrackUnifiedPushReceiver : MessagingReceiver() {
             PushSignals.Action.CHECK_IDENTITIES -> com.pingolin.track.worker.IdentitiesCheckWorker.runNow(context)
             PushSignals.Action.REFRESH_SOS -> com.pingolin.track.worker.SosRefreshWorker.runNow(context)
             PushSignals.Action.REFRESH_PRIVACY -> com.pingolin.track.worker.PrivacyCheckWorker.runNow(context)
+            PushSignals.Action.REFRESH_PLACES -> com.pingolin.track.worker.PlacesCheckWorker.runNow(context)
             PushSignals.Action.IGNORE -> Log.w(TAG, "Ignoring a push with no type")
         }
     }

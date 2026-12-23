@@ -51,6 +51,10 @@ class FakeSosAlertDao : SosAlertDao {
         rows.map { all -> all.values.filter { it.circleId == circleId }.take(limit) }
     override suspend fun countActiveRaisedBy(userId: String, circleId: String): Int =
         rows.value.values.count { it.userId == userId && it.circleId == circleId && it.status == "active" }
+    override suspend fun countActiveRaisedBy(userId: String): Int = raisedBy(userId, rows.value)
+    override fun observeActiveRaisedBy(userId: String): Flow<Int> = rows.map { raisedBy(userId, it) }
+    private fun raisedBy(userId: String, all: Map<String, SosAlertEntity>) =
+        all.values.count { it.userId == userId && it.status == "active" }
     override suspend fun getById(id: String): SosAlertEntity? = rows.value[id]
     override suspend fun getActiveIds(): List<String> = rows.value.values.filter { it.status == "active" }.map { it.id }
     override suspend fun getActive(): List<SosAlertEntity> = rows.value.values.filter { it.status == "active" }

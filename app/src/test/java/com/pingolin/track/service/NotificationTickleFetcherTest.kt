@@ -211,6 +211,17 @@ class NotificationTickleFetcherTest {
     }
 
     @Test
+    fun `place alerts are handed over as they happened, after the rest`() = runTest {
+        coEvery { tracksApi.getNotifications(any(), any(), any()) } returns
+            unread(placeAlertRow("left again"), placeAlertRow("back"), inviteRow("invite"), placeAlertRow("left"))
+        coEvery { tracksApi.getReceivedInvites() } throws java.io.IOException("offline")
+
+        fetcher().fetchAndShowNotifications()
+
+        assertEquals(listOf("invite", "left", "back", "left again"), posted.map { it.second["alert_id"] })
+    }
+
+    @Test
     fun `a row already shown in this process is not shown again`() = runTest {
         // Two tickles arriving together both fetch unreadOnly before either has
         // marked anything read; without the in-memory set the loser re-posts the row.

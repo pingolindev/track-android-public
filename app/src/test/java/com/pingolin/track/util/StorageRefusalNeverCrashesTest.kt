@@ -98,9 +98,7 @@ class StorageRefusalNeverCrashesTest {
         val refused = mockk<SharedPreferences> {
             every { getBoolean(any(), any()) } throws SecureStorageUnavailableException(down)
         }
-        val reporter = CrashReporter(context, refused, mockk(relaxed = true), mockk(relaxed = true))
-        assertFalse(reporter.isEnabled())
-        assertFalse(reporter.isRemoteReportingEnabled())
+        assertFalse(CrashReporter(context, refused).isEnabled())
     }
 
     @Test

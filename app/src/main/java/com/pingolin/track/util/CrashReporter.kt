@@ -22,91 +22,41 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
-import com.pingolin.track.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import uniffi.pingolin_mobile.CryptoManager
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
-import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import androidx.core.content.pm.PackageInfoCompat
 
 /**
- * Privacy-focused crash reporter with optional E2EE remote reporting.
+ * Keeps a log of crashes on the phone, for the person using it.
  *
- * Key privacy features:
- * - Disabled by default (opt-in only)
- * - All data stored locally on device by default
- * - Optional E2EE remote reporting (separate opt-in)
- * - NO personally identifiable information collected:
- *   - No user IDs, emails, or names
- *   - No device fingerprints or advertising IDs
- *   - No location data
- *   - The exact device model appears only in the on-device log; anything transmitted
- *     is reduced to a broad category (see getGenericDeviceCategory)
- * - User can view and delete crash logs
- * - Crash logs auto-expire after 7 days
- * - Remote reports are encrypted with XChaCha20-Poly1305
- *
- * Remote Reporting (when enabled):
- * - Crash data is encrypted client-side before transmission
- * - Server cannot read crash content without decryption key
- * - Decryption key is derived from app installation ID (not user-specific)
- * - Reports contain only: stack trace, generic device info, app version
- * - No correlation between reports and user accounts
- *
- * Usage:
- * 1. User enables crash reporting in Settings (local logging)
- * 2. User optionally enables remote reporting (E2EE transmission)
- * 3. CrashReporter installs as the default uncaught exception handler
- * 4. Crashes are logged locally and optionally sent encrypted
- * 5. User can view crash logs in Settings or share them manually for support
+ * - Off until it is turned on in Settings.
+ * - Nothing here sends a log anywhere: the Privacy Policy says it "is never sent to us". Someone who wants help
+ *   shares one from Settings.
+ * - A log holds the error with its stack trace, the phone's model, the Android version and the app's version.
+ * - Logs go after 7 days, and at every sign-out.
  */
 @Singleton
 class CrashReporter @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val prefs: SharedPreferences,
-    // Lazy: neither is needed unless a crash is actually being written or
-    // uploaded, but as plain constructor params Hilt would have to build both
-    // before CrashReporter could exist, and CrashReporter is built during
-    // startup.
-    private val cryptoManager: dagger.Lazy<CryptoManager>,
-    private val sharedOkHttpClient: dagger.Lazy<OkHttpClient>
 ) {
     companion object {
         private const val TAG = "CrashReporter"
         private const val PREF_CRASH_REPORTING_ENABLED = "crash_reporting_enabled"
-        private const val PREF_REMOTE_REPORTING_ENABLED = "crash_remote_reporting_enabled"
-        private const val PREF_INSTALLATION_ID = "crash_reporter_installation_id"
         private const val CRASH_LOG_DIR = "crash_logs"
         private const val MAX_CRASH_LOGS = 10
         private const val CRASH_LOG_EXPIRY_DAYS = 7L
-        private const val REMOTE_REPORT_ENDPOINT = "/api/v1/diagnostics/crash-report"
-
-        /**
-         * A report as it goes out: anonymous (X-Pingolin-Anon), so the shared client adds no Authorization and only
-         * the generic User-Agent, never the phone's model. A report says nothing about who sent it.
-         */
-        internal fun reportRequest(metadata: String, baseUrl: String = BuildConfig.API_BASE_URL): Request =
-            Request.Builder()
-                .url(baseUrl + REMOTE_REPORT_ENDPOINT)
-                .post(metadata.toRequestBody("application/json".toMediaType()))
-                .header("X-Pingolin-Anon", "1")
-                .build()
 
         // Singleton reference for the exception handler
         @Volatile
@@ -124,39 +74,12 @@ class CrashReporter @Inject constructor(
     private var originalHandler: Thread.UncaughtExceptionHandler? = null
     private var isInstalled = false
 
-    // HTTP client derived from the shared OkHttpClient (inherits connection pool, interceptors, etc.)
-    // No auth header needed for crash reporting: uses anonymous endpoint
-    private val httpClient: OkHttpClient by lazy {
-        sharedOkHttpClient.get().newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
-    }
-
-    /**
-     * Get or create a random installation ID for crash report encryption.
-     * This ID is NOT linked to user accounts: it's purely for E2EE key derivation.
-     */
-    private fun getInstallationId(): String {
-        return prefs.getString(PREF_INSTALLATION_ID, null) ?: run {
-            val newId = java.util.UUID.randomUUID().toString()
-            prefs.edit().putString(PREF_INSTALLATION_ID, newId).apply()
-            newId
-        }
-    }
-
     /**
      * Defaults to false: crash reporting is strictly opt-in. A store that can't be opened now (the
      * Keystore down) reads as not opted in, never a crash: this runs at every start.
      */
     fun isEnabled(): Boolean {
         return runCatching { prefs.getBoolean(PREF_CRASH_REPORTING_ENABLED, false) }.getOrDefault(false)
-    }
-
-    /** A second opt-in, independent of [isEnabled]; also defaults to false, as a store that can't open. */
-    fun isRemoteReportingEnabled(): Boolean {
-        return runCatching { prefs.getBoolean(PREF_REMOTE_REPORTING_ENABLED, false) }.getOrDefault(false)
     }
 
     /** Installs the crash handler on enable, restores the original on disable. */
@@ -169,30 +92,7 @@ class CrashReporter @Inject constructor(
             Log.i(TAG, "Local crash reporting enabled by user")
         } else if (!enabled && wasEnabled) {
             uninstall()
-            // Also disable remote reporting when local is disabled
-            setRemoteReportingEnabled(false)
             Log.i(TAG, "Crash reporting disabled by user")
-        }
-    }
-
-    /**
-     * Cannot be turned on unless local crash reporting already is: the request is
-     * refused rather than implicitly enabling it.
-     *
-     * Once on, reports are encrypted with XChaCha20-Poly1305 before leaving the device,
-     * so the diagnostics endpoint stores blobs it cannot read. Only the envelope is
-     * visible to the server: timestamp, app version, Android version.
-     */
-    fun setRemoteReportingEnabled(enabled: Boolean) {
-        if (enabled && !isEnabled()) {
-            Log.w(TAG, "Cannot enable remote reporting without local crash reporting")
-            return
-        }
-        prefs.edit().putBoolean(PREF_REMOTE_REPORTING_ENABLED, enabled).apply()
-        if (enabled) {
-            Log.i(TAG, "E2EE remote crash reporting enabled by user")
-        } else {
-            Log.i(TAG, "E2EE remote crash reporting disabled by user")
         }
     }
 
@@ -202,13 +102,12 @@ class CrashReporter @Inject constructor(
      */
     fun initialize() {
         instance = this
-        // `prefs` is the encrypted store: AppModule binds the only
-        // SharedPreferences to SecurePrefs.open("tracks_secure_prefs"), and it
-        // holds three non-secret values here: a crash-reporting opt-in, a
-        // remote opt-in and an installation id. Re-pointing it at a plain file
-        // looks obvious and is not worth it: measured, this read costs 0.3ms,
-        // and a new file reads as absent, which would silently reset every
-        // existing user's crash-reporting opt-in.
+        // `prefs` is the encrypted store (AppModule binds the only
+        // SharedPreferences to SecurePrefs.open("tracks_secure_prefs")), and it
+        // holds one value here that is no secret, the crash-reporting opt-in.
+        // Re-pointing it at a plain file looks obvious and is not worth it:
+        // measured, this read costs 0.3ms, and a new file reads as absent, which
+        // would silently reset every existing user's opt-in.
         if (isEnabled()) {
             install()
             Log.i(TAG, "Crash reporting initialized (enabled)")
@@ -322,87 +221,10 @@ class CrashReporter @Inject constructor(
             val logContent = buildLogContent(throwable, context, isCrash = false)
             file.writeText(logContent)
             Log.i(TAG, "Exception logged to $fileName")
-
-            // Send encrypted report if remote reporting is enabled
-            if (isRemoteReportingEnabled()) {
-                sendEncryptedReport(logContent, isCrash = false)
-            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to log exception", e)
         }
     }
-
-    /**
-     * Send an encrypted crash report to the diagnostics endpoint.
-     *
-     * Privacy guarantees:
-     * - Report content is encrypted with XChaCha20-Poly1305
-     * - Key is derived from installation ID (not user-linked)
-     * - Server only sees: encrypted blob, timestamp, app version, Android version
-     * - NO user ID, device ID, or any PII is transmitted
-     */
-    private fun sendEncryptedReport(content: String, isCrash: Boolean) {
-        scope.launch {
-            try {
-                val installationId = getInstallationId()
-                val keyMaterial = hashWithSha256(installationId.toByteArray())
-                val keyBase64 = android.util.Base64.encodeToString(keyMaterial, android.util.Base64.NO_WRAP)
-
-                val encryptedData = cryptoManager.get().encryptWithKey(content, keyBase64)
-
-                // Everything outside the encrypted blob is visible to the server:
-                // keep it free of anything that could identify a user or a device.
-                val metadata = buildString {
-                    append("{")
-                    append("\"type\":\"${if (isCrash) "crash" else "exception"}\",")
-                    append("\"app_version\":\"${BuildConfig.VERSION_NAME}\",")
-                    append("\"android_api\":${Build.VERSION.SDK_INT},")
-                    append("\"timestamp\":${System.currentTimeMillis()},")
-                    // Generic device category (not exact model to prevent fingerprinting)
-                    append("\"device_category\":\"${getGenericDeviceCategory()}\",")
-                    append("\"encrypted_nonce\":\"${encryptedData.nonce}\",")
-                    append("\"encrypted_data\":\"${encryptedData.ciphertext}\"")
-                    append("}")
-                }
-
-                val request = reportRequest(metadata)
-
-                httpClient.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        Log.i(TAG, "E2EE crash report sent successfully")
-                    } else {
-                        Log.w(TAG, "Failed to send crash report: ${response.code}")
-                    }
-                }
-            } catch (e: Exception) {
-                // Silently fail: don't crash while reporting a crash
-                Log.e(TAG, "Failed to send E2EE crash report", e)
-            }
-        }
-    }
-
-    /**
-     * Get a generic device category to prevent device fingerprinting.
-     * Returns broad categories like "phone", "tablet", "tv" instead of exact models.
-     */
-    private fun getGenericDeviceCategory(): String {
-        val screenLayout = context.resources.configuration.screenLayout
-        val screenSize = screenLayout and android.content.res.Configuration.SCREENLAYOUT_SIZE_MASK
-
-        return when {
-            context.packageManager.hasSystemFeature("android.software.leanback") -> "tv"
-            context.packageManager.hasSystemFeature("android.hardware.type.watch") -> "watch"
-            context.packageManager.hasSystemFeature("android.hardware.type.automotive") -> "automotive"
-            screenSize >= android.content.res.Configuration.SCREENLAYOUT_SIZE_XLARGE -> "tablet"
-            screenSize >= android.content.res.Configuration.SCREENLAYOUT_SIZE_LARGE -> "tablet"
-            else -> "phone"
-        }
-    }
-
-    private fun hashWithSha256(data: ByteArray): ByteArray {
-        return MessageDigest.getInstance("SHA-256").digest(data)
-    }
-
 
     /**
      * The on-device log body: stack trace plus device/app info. Never add user
@@ -461,10 +283,7 @@ class CrashReporter @Inject constructor(
         }
     }
 
-    /**
-     * Custom uncaught exception handler that logs crashes locally
-     * and optionally sends E2EE encrypted reports.
-     */
+    /** Writes the crash to the phone's own log, then lets the app crash as it would have. */
     private inner class CrashHandler : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(thread: Thread, throwable: Throwable) {
             try {
@@ -477,67 +296,12 @@ class CrashReporter @Inject constructor(
                 val logContent = buildLogContent(throwable, threadContext, isCrash = true)
                 file.writeText(logContent)
                 Log.e(TAG, "Crash logged to $fileName")
-
-                // Send encrypted report if remote reporting is enabled
-                // Note: This runs synchronously since we're about to crash
-                if (isRemoteReportingEnabled()) {
-                    sendEncryptedReportSync(logContent, isCrash = true)
-                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to log crash", e)
             }
 
             // Always call the original handler to allow normal crash behavior
             originalHandler?.uncaughtException(thread, throwable)
-        }
-    }
-
-    /**
-     * Synchronous version of sendEncryptedReport for use during crash handling.
-     * Must complete before the process terminates.
-     */
-    private fun sendEncryptedReportSync(content: String, isCrash: Boolean) {
-        try {
-            val installationId = getInstallationId()
-            val keyMaterial = hashWithSha256(installationId.toByteArray())
-            val keyBase64 = android.util.Base64.encodeToString(keyMaterial, android.util.Base64.NO_WRAP)
-
-            val encryptedData = cryptoManager.get().encryptWithKey(content, keyBase64)
-
-            // Keep this envelope identical in shape to the async path: it is the only
-            // part the server can read.
-            val metadata = buildString {
-                append("{")
-                append("\"type\":\"${if (isCrash) "crash" else "exception"}\",")
-                append("\"app_version\":\"${BuildConfig.VERSION_NAME}\",")
-                append("\"android_api\":${Build.VERSION.SDK_INT},")
-                append("\"timestamp\":${System.currentTimeMillis()},")
-                append("\"device_category\":\"${getGenericDeviceCategory()}\",")
-                append("\"encrypted_nonce\":\"${encryptedData.nonce}\",")
-                append("\"encrypted_data\":\"${encryptedData.ciphertext}\"")
-                append("}")
-            }
-
-            val request = reportRequest(metadata)
-
-            // Tighter timeouts than the shared client: the process is about to die, and a
-            // slow endpoint must not hold it open long enough to look like a hang.
-            val crashClient = httpClient.newBuilder()
-                .connectTimeout(5, TimeUnit.SECONDS)
-                .writeTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(5, TimeUnit.SECONDS)
-                .build()
-
-            crashClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    Log.i(TAG, "E2EE crash report sent successfully (sync)")
-                } else {
-                    Log.w(TAG, "Failed to send crash report: ${response.code}")
-                }
-            }
-        } catch (e: Exception) {
-            // Silently fail: don't interfere with crash handling
-            Log.e(TAG, "Failed to send E2EE crash report (sync)", e)
         }
     }
 

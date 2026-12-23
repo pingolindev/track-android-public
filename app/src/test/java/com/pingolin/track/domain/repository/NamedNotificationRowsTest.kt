@@ -113,6 +113,7 @@ class NamedNotificationRowsTest {
         every { session.getUserId() } returns ME
         every { session.getNotificationDetailLevel() } answers { detail }
 
+        val destinations = mockk<DestinationRepository> { coEvery { resolveNotificationCopy(any()) } answers { opened } }
         val notificationDao = mockk<NotificationDao>(relaxed = true)
         coEvery { notificationDao.insertAll(any()) } answers { stored += arg<List<NotificationEntity>>(0) }
 
@@ -127,13 +128,16 @@ class NamedNotificationRowsTest {
             sosRepository = dagger.Lazy { sosRepository },
             words = com.pingolin.track.testutil.EnglishWords,
         )
-        repository = NotificationRepository(api, notificationDao, placeDao, mockk(relaxed = true), names, session, com.pingolin.track.testutil.EnglishWords)
+        repository = NotificationRepository(api, notificationDao, placeDao, destinations, names, session, com.pingolin.track.testutil.EnglishWords, crypto)
     }
 
     @After
     fun teardown() {
         server.shutdown()
     }
+
+    /** What this phone opens of a destination's row. */
+    private var opened = DestinationRepository.NotificationCopy(null, null)
 
     private var rowCount = 0
 
@@ -176,8 +180,7 @@ class NamedNotificationRowsTest {
                 """{"needs_key_rotation":true,"needs_delivery":true,"send_location":true,"joined_user_id":"$BOB"}"""),
         )
 
-        assertEquals("Alice arrived at Home", rows[0].title)
-        assertEquals(null, rows[0].body)
+        assertEquals("Arrival" to "Alice arrived at Home", rows[0].title to rows[0].body)
         assertEquals("Bob has checked in safely at Home.", rows[1].body)
         assertEquals("Alice needs attention", rows[2].title)
         assertEquals("Alice asked their circle to check on them", rows[2].body)
@@ -185,12 +188,55 @@ class NamedNotificationRowsTest {
     }
 
     @Test
-    fun `names only drops the place, and generic keeps every row as the server wrote it`() = runTest {
+    fun `names only drops the place, and generic names nobody`() = runTest {
         detail = SessionManager.NOTIF_DETAIL_NAMES
-        assertEquals("Alice arrived at a place", refresh(placeAlertRow).single().title)
+        assertEquals("Arrival" to "Alice arrived at a place", refresh(placeAlertRow).single().let { it.title to it.body })
 
         detail = SessionManager.NOTIF_DETAIL_GENERIC
-        assertEquals("Member arrived at a place", refresh(placeAlertRow).single().title)
+        assertEquals("Arrival" to "A member arrived at a place", refresh(placeAlertRow).single().let { it.title to it.body })
+    }
+
+    @Test
+    fun `a destination's row names who and where, only who, or nobody, as the setting says`() = runTest {
+        opened = DestinationRepository.NotificationCopy("Alice", "Home")
+        suspend fun said() = refresh(
+            row("destination_shared", "Destination shared", "A circle member shared a new destination", "{}"),
+            row("destination_arrival", "Arrived", "A circle member has arrived at their destination", "{}"),
+            row("destination_arrival", "You've arrived!", "You arrived at your destination", """{"self":"true"}"""),
+        ).map { it.body }
+
+        assertEquals(listOf("Alice created a destination for Home", "Alice arrived at Home", "You arrived at Home"), said())
+        detail = SessionManager.NOTIF_DETAIL_NAMES
+        assertEquals(
+            listOf("Alice shared a new destination", "Alice arrived at their destination", "You arrived at your destination"), said(),
+        )
+        detail = SessionManager.NOTIF_DETAIL_GENERIC
+        assertEquals(
+            listOf("A circle member shared a new destination", "A circle member arrived at their destination", "You arrived at your destination"),
+            said(),
+        )
+    }
+
+    @Test
+    fun `the place of an alert that went with it is named only at full detail`() = runTest {
+        val row = { row("place_alert_removed", "Alert removed", "A place alert was removed because the place was deleted", """{"place_id":"$home"}""") }
+        assertEquals("A place alert on Home was removed because the place was deleted", refresh(row()).single().body)
+        for (level in listOf(SessionManager.NOTIF_DETAIL_NAMES, SessionManager.NOTIF_DETAIL_GENERIC)) {
+            detail = level
+            assertEquals("A place alert was removed because the place was deleted", refresh(row()).single().body)
+        }
+    }
+
+    @Test
+    fun `a destination's row that names nothing says what its notification says`() = runTest {
+        val rows = refresh(
+            row("destination_shared", "Destination shared", "A circle member shared a new destination", null),
+            row("destination_arrival", "Arrived", "A circle member has arrived at their destination", """{"destination_id":"d-1"}"""),
+            row("destination_arrival", "You've arrived!", "You arrived at your destination", """{"self":"true"}"""),
+        )
+        assertEquals("Destination shared" to "A circle member shared a new destination", rows[0].title to rows[0].body)
+        assertEquals("Arrived" to "A circle member arrived at their destination", rows[1].title to rows[1].body)
+        assertEquals("You've arrived!" to "You arrived at your destination", rows[2].title to rows[2].body)
     }
 
     @Test
@@ -203,8 +249,8 @@ class NamedNotificationRowsTest {
             row("place_alert", "Member arrived at a place", null,
                 """{"place_id":"0ff00000-0000-4000-8000-0000000000ff","target_user_id":"d1ed0000-0000-4000-8000-0000000000d1"}"""),
         )
-        assertEquals("A member left Home", rows[0].title)
-        assertEquals("Member arrived at a place", rows[1].title)
+        assertEquals("Departure" to "A member left Home", rows[0].title to rows[0].body)
+        assertEquals("Arrival" to "A member arrived at a place", rows[1].title to rows[1].body)
         // One refetch of the roster for the whole page, not one per row.
         coVerify(exactly = 1) { circleRepository.refreshRoster(CIRCLE) }
     }
@@ -225,7 +271,7 @@ class NamedNotificationRowsTest {
                 """{"sos_id":"$unchecked","circle_id":"$CIRCLE"}"""),
         )
 
-        assertEquals("Someone needs attention", rows[0].title)
+        assertEquals("A circle member needs attention", rows[0].title)
         assertEquals("A circle member asked their circle to check on them", rows[0].body)
         assertEquals("A circle member marked the request to check on them resolved", rows[1].body)
         coVerify(exactly = 1) { sosRepository.raiserToName(unchecked, CIRCLE) }

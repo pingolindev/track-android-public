@@ -101,6 +101,10 @@ android {
     // build packages is set per environment below (androidComponents, LANGUAGES_PROD and LANGUAGES_DEV).
     namespace = "com.pingolin.track"
     compileSdk = 36
+    // Named, so the Android Gradle plugin finds llvm-strip. Without it a release packs the native libraries with
+    // their symbol tables, and the build log says so only in an ordinary line ("Unable to strip the following
+    // libraries, packaging them as they are"): 2.9 MB of names in libpingolin_mobile.so. r27c built that library.
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.pingolin.track"
@@ -141,6 +145,11 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            // The names that are stripped go into the bundle's metadata, so Google Play can still say where a native
+            // crash happened. They are read from the libraries here, so the Rust profile must not strip them first.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

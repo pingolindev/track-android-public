@@ -177,6 +177,11 @@ class PlacesViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Save an edit. The outcome is returned, as [savePlaceAlerts]' is: every save reads the places first, so one made
+     * offline fails, and the editor stays open with what was typed and says so itself. An edit kept to sync later
+     * counts as done; [uiState] has its line. Runs in viewModelScope, so a screen that goes away doesn't stop it.
+     */
     fun updatePlace(
         placeId: String,
         name: String? = null,
@@ -186,10 +191,26 @@ class PlacesViewModel @Inject constructor(
         radius: Int? = null,
         icon: String? = null,
         color: String? = null,
-        boundaryRadius: Int? = null
-    ) {
-        viewModelScope.launch {
+        boundaryRadius: Int? = null,
+        /** The spot's line; null looks up the one of [latitude], [longitude]. */
+        address: String? = null,
+        /** [address] was picked from the search, so it is sent even for a nudge. */
+        addressPicked: Boolean = false,
+    ): kotlinx.coroutines.Deferred<Result<Unit>> =
+        viewModelScope.async {
             _uiState.value = PlacesUiState.Loading
+            // As a new place's: the line of the spot, or none.
+            val line = when {
+                latitude == null || longitude == null -> null
+                address != null -> address
+                else -> try {
+                    geocodingRepository.reverseGeocode(latitude, longitude)?.text
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }.orEmpty()
+            }
             val result = placeRepository.updatePlace(
                 placeId = placeId,
                 name = name,
@@ -200,17 +221,26 @@ class PlacesViewModel @Inject constructor(
                 icon = icon,
                 color = color,
                 boundaryRadius = boundaryRadius,
+                address = line,
+                addressPicked = addressPicked,
                 keepIfBehind = true,
             )
-            _uiState.value = result.fold(
-                onSuccess = { PlacesUiState.PlaceUpdated(it) },
+            result.fold(
+                onSuccess = {
+                    _uiState.value = PlacesUiState.PlaceUpdated(it)
+                    Result.success(Unit)
+                },
                 onFailure = {
-                    if (it is QueuedForSync) PlacesUiState.Kept(it.line)
-                    else PlacesUiState.Error(it.plainTextOrNull(), fallback = com.pingolin.track.R.string.place_update_failed)
-                }
+                    if (it is QueuedForSync) {
+                        _uiState.value = PlacesUiState.Kept(it.line)
+                        Result.success(Unit)
+                    } else {
+                        _uiState.value = PlacesUiState.Idle
+                        Result.failure(it)
+                    }
+                },
             )
         }
-    }
 
     /**
      * A circle's members. Kicks off a server refresh as a side effect and returns
@@ -276,7 +306,9 @@ class PlacesViewModel @Inject constructor(
         isActive: Boolean,
         notifyPush: Boolean,
         notifyEmail: Boolean,
-        notifySms: Boolean
+        notifySms: Boolean,
+        /** The place's new alert area, when its owner changed it. Saved first; the alerts only once it is. */
+        areaMeters: Int? = null,
     ): kotlinx.coroutines.Deferred<Result<Unit>> =
         viewModelScope.async {
             _uiState.value = PlacesUiState.Loading
@@ -318,6 +350,23 @@ class PlacesViewModel @Inject constructor(
             val kept = mutableListOf<String>()
             // The kept changes this save made, dropped again if the save fails.
             val keptIds = mutableListOf<String>()
+
+            if (areaMeters != null) {
+                val area = placeRepository.updatePlace(
+                    placeId = placeId, radius = areaMeters, boundaryRadius = areaMeters, keepIfBehind = true,
+                )
+                when (val why = area.exceptionOrNull()) {
+                    null -> Unit
+                    is QueuedForSync -> {
+                        kept += why.line
+                        if (why.created) keptIds += why.changeId
+                    }
+                    else -> {
+                        _uiState.value = PlacesUiState.Idle
+                        return@async Result.failure(why)
+                    }
+                }
+            }
 
             // 1) Create new targets first: the only quota-sensitive step. Doing
             //    every create before touching any existing alert is what guarantees a

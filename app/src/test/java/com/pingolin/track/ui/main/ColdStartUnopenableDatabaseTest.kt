@@ -179,10 +179,12 @@ class ColdStartUnopenableDatabaseTest {
             tracksApi = api, placeDao = dao(), placeAlertDao = dao(), cryptoManager = crypto, locationRepository = locations,
             sessionManager = session, circleRepository = dagger.Lazy { circles }, pendingChanges = mockk(relaxed = true),
             words = com.pingolin.track.testutil.EnglishWords,
+            placeMoves = com.pingolin.track.testutil.quietPlaceMoves(),
         )
         notifications = NotificationRepository(
             tracksApi = api, notificationDao = dao(), placeDao = dao(), destinationRepository = mockk(relaxed = true),
             notificationNames = mockk(relaxed = true), sessionManager = session, words = com.pingolin.track.testutil.EnglishWords,
+            cryptoManager = crypto,
         )
         pending = com.pingolin.track.domain.pending.PendingChanges(
             dao = dao(), sessionManager = session, scheduler = mockk(relaxed = true), circleDao = dao(), circleMemberDao = dao(),

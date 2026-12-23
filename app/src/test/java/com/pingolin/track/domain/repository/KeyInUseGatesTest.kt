@@ -130,6 +130,7 @@ class KeyInUseGatesTest {
             circleRepository = { mockk(relaxed = true) },
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             words = com.pingolin.track.testutil.EnglishWords,
+            placeMoves = com.pingolin.track.testutil.quietPlaceMoves(),
         )
 
         places.refreshPlaces()

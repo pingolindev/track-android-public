@@ -106,6 +106,80 @@ class PlacesViewModelTest {
     }
 
     // =============================================================================
+    // MOVE A PLACE
+    // =============================================================================
+
+    @Test
+    fun `a spot without a line gets the one found there, or an empty one, as a new place's does`() = runTest {
+        val addresses = mutableListOf<String?>()
+        coEvery {
+            placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), captureNullable(addresses), any(), any(), any())
+        } returns Result.success(testPlace)
+
+        coEvery { geocodingRepository.reverseGeocode(38.0, -121.0) } returns mockk { every { text } returns "2 New Rd" }
+        viewModel.updatePlace("place-1", latitude = 38.0, longitude = -121.0)
+        advanceUntilIdle()
+        coEvery { geocodingRepository.reverseGeocode(any(), any()) } returns null
+        viewModel.updatePlace("place-1", latitude = 39.0, longitude = -121.0)
+        advanceUntilIdle()
+        // Picked from the search: its own line, nothing looked up.
+        viewModel.updatePlace("place-1", latitude = 40.0, longitude = -121.0, address = "Pink's Hot Dogs")
+        advanceUntilIdle()
+        // A rename says nothing about where.
+        viewModel.updatePlace("place-1", name = "House")
+        advanceUntilIdle()
+
+        assertEquals(listOf("2 New Rd", "", "Pink's Hot Dogs", null), addresses)
+        coVerify(exactly = 2) { geocodingRepository.reverseGeocode(any(), any()) }
+    }
+
+    @Test
+    fun `an edit answers when it is done, kept for later counts as done, and a failure comes back to the editor`() = runTest {
+        coEvery { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success(testPlace)
+        val done = viewModel.updatePlace("place-1", name = "House")
+        assertFalse("not before the save is", done.isCompleted)
+        advanceUntilIdle()
+        assertTrue(done.await().isSuccess)
+
+        coEvery { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            Result.failure(com.pingolin.track.domain.pending.QueuedForSync("ch-1", "Waiting to sync."))
+        val kept = viewModel.updatePlace("place-1", name = "House")
+        advanceUntilIdle()
+        assertTrue(kept.await().isSuccess)
+        assertEquals(PlacesUiState.Kept("Waiting to sync."), viewModel.uiState.value)
+
+        val offline = Exception("Couldn't update this place.")
+        coEvery { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.failure(offline)
+        val failed = viewModel.updatePlace("place-1", name = "House")
+        advanceUntilIdle()
+        assertEquals(offline, failed.await().exceptionOrNull())
+        assertEquals("said once, in the editor", PlacesUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an alert area that isn't saved stops the alerts with it, and one that is goes first`() = runTest {
+        fun saveWithArea() = viewModel.savePlaceAlerts(
+            "place-1", "c-1", emptyList(), "arrival", null, null, null, true, null, true, true, false, false, areaMeters = 400,
+        )
+        coEvery { placeRepository.createCircleWidePlaceAlert(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success("a-1")
+        val offline = Exception("Couldn't update this place.")
+        coEvery { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.failure(offline)
+        val failed = saveWithArea()
+        advanceUntilIdle()
+        assertEquals(offline, failed.await().exceptionOrNull())
+        coVerify(exactly = 0) { placeRepository.createCircleWidePlaceAlert(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+
+        coEvery { placeRepository.updatePlace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Result.success(testPlace)
+        val saved = saveWithArea()
+        advanceUntilIdle()
+        assertTrue(saved.await().isSuccess)
+        io.mockk.coVerifyOrder {
+            placeRepository.updatePlace("place-1", null, null, null, null, 400, null, null, 400, null, false, true, null)
+            placeRepository.createCircleWidePlaceAlert(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    // =============================================================================
     // CREATE PLACE
     // =============================================================================
 

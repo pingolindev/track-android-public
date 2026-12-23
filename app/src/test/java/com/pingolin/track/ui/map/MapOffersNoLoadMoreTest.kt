@@ -32,13 +32,13 @@ import java.io.File
  * A "Load more" button bound to that missing `has_more` could never become
  * visible, and if it were shown, tapping it would re-fetch the same range.
  *
- * Why a source test
- *   Layouts and Fragments are not reachable from a JVM test here (see
- *   [com.pingolin.track.util.MainSourceSetIsGoogleFreeTest] for the same
- *   reasoning applied to flavours), so a button in a layout and its click
- *   handler in a Fragment can only be checked from the source. What makes the
- *   affordance wrong is that it exists at all, which is a fact about the
- *   source and is checkable here.
+ * Layouts and Fragments are not reachable from a JVM test here
+ * (see [com.pingolin.track.util.MainSourceSetIsGoogleFreeTest]
+ * for the same reasoning applied to flavours), so a button in a
+ * layout and its click handler in a Fragment can only be checked
+ * from the source. What makes the affordance wrong is that it
+ * exists at all, which is a fact about the source and is
+ * checkable here.
  *
  * If this test fails
  *   Do not add paging to make a button work. The remedy for "I want to see

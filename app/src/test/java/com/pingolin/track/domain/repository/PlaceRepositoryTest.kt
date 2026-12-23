@@ -88,6 +88,7 @@ class PlaceRepositoryTest {
             circleRepository = { circleRepositoryMock },
             pendingChanges = com.pingolin.track.testutil.quietPendingChanges(),
             words = com.pingolin.track.testutil.EnglishWords,
+            placeMoves = com.pingolin.track.testutil.quietPlaceMoves(),
         )
     }
 

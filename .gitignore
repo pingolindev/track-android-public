@@ -42,8 +42,8 @@ google-services.json
 *.aab
 *.idsig
 
-# E2E test artifacts (screenshots + JSON reports)
-e2e-screenshots/
+# Screenshots
+screenshots/
 
 # Editor backup / swap files
 *.swp
@@ -53,6 +53,6 @@ e2e-screenshots/
 *.rej
 *.bak
 
-# Local tooling binaries (never committed)
-/bws
-/bws-*.zip
+# Downloads kept beside the code (never committed)
+/downloads/
+/*.zip

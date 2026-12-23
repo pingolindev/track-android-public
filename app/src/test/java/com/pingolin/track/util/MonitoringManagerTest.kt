@@ -61,28 +61,28 @@ import uniffi.pingolin_mobile.EncryptedData
 /**
  * The per-member refresh gate on MonitoringManager's three alert evaluators.
  *
- * What these guard
- *   The local `locations` table is a cache of last-known positions, not a
- *   snapshot of one refresh. A member absent from a response keeps a row whose
- *   timestamp goes on ageing and whose batteryLevel goes on being stale, and an
- *   evaluator that judged those rows would misjudge them. The most reachable
- *   cause of absence is a member who paused sharing (the server filters them
- *   out of the response) so pausing, the control a person reaches for when
- *   they do not want their whereabouts known, would get their circle told they
- *   might need attention.
+ * The local `locations` table is a cache of last-known positions, not
+ * a snapshot of one refresh. A member absent from a response keeps a
+ * row whose timestamp goes on ageing and whose batteryLevel goes on
+ * being stale, and an evaluator that judged those rows would misjudge
+ * them. The most reachable cause of absence is a member who paused
+ * sharing (the server filters them out of the response), so pausing,
+ * the control a person reaches for when they do not want their
+ * whereabouts known, would get their circle told they might need
+ * attention.
  *
- *   The guard is one line in each evaluator: `if (x !in refreshed) continue`.
- *   LocationFetchResultGateTests covers the two derived signals those lines
- *   consume (`refreshedUserIds` and `isComplete`); this file covers the three
- *   consumers. The iOS app pins the same rule as a pure function in
- *   CircleManager.shouldJudge.
+ * The guard is one line in each evaluator: `if (x !in refreshed) continue`.
+ * LocationFetchResultGateTests covers the two derived signals those lines
+ * consume (`refreshedUserIds` and `isComplete`); this file covers the three
+ * consumers. The iOS app pins the same rule as a pure function in
+ * CircleManager.shouldJudge.
  *
- * Why each absent-member test is paired
- *   Every "absent member is not judged" test below has a sibling that differs in
- *   exactly one value, the refreshed set, and asserts the alert does fire.
- *   Without the pair, an absent-member test passes for any reason at all
- *   (no rule, no member row, no location, a null battery level), and would stay
- *   green with the guard deleted.
+ * Every "absent member is not judged" test below has a sibling
+ * that differs in exactly one value, the refreshed set, and
+ * asserts the alert does fire. Without the pair, an absent-member
+ * test passes for any reason at all (no rule, no member row, no
+ * location, a null battery level), and would stay green with the
+ * guard deleted.
  *
  * Seam
  *   MonitoringManager is a @Singleton over thirteen collaborators, but none of

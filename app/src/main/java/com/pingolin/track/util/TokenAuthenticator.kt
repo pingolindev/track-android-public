@@ -189,11 +189,8 @@ class TokenAuthenticator @Inject constructor(
             return null
         }
 
-        // Session-less anonymous requests (X-Pingolin-Anon) are sent with NO
-        // Authorization on purpose. A
-        // 401 there is not a token expiry we can fix by refreshing, and
-        // retrying with a Bearer would leak identity onto a deliberately
-        // anonymous request. Nothing to refresh onto, so bail.
+        // The request went out without a token, so this 401 is not an expiry that
+        // refreshing could fix. Nothing to refresh onto, so bail.
         if (response.request.header("Authorization") == null) {
             return null
         }

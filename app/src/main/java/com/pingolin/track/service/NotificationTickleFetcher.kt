@@ -21,6 +21,7 @@ package com.pingolin.track.service
 import android.util.Log
 import com.pingolin.track.R
 import com.pingolin.track.data.remote.api.TrackApi
+import com.pingolin.track.data.remote.dto.NotificationResponse
 import com.pingolin.track.data.remote.dto.ReceivedInviteResponse
 import com.pingolin.track.util.AlertHandler
 import com.pingolin.track.util.SessionManager
@@ -198,6 +199,15 @@ class NotificationTickleFetcher @Inject constructor(
     }
 
     /**
+     * The server lists the newest first. Place alerts are handed over as they happened, after everything else: a
+     * member's crossings are told apart by what lies between them (PlaceAlertRules.localCopyRepeated).
+     */
+    private fun placeAlertsOldestFirst(rows: List<NotificationResponse>): List<NotificationResponse> {
+        val (places, others) = rows.partition { it.notificationType == AlertHandler.TYPE_PLACE_ALERT }
+        return others + places.asReversed()
+    }
+
+    /**
      * Fetch every unread notification row and render it locally. Safe to call from any
      * transport's tickle branch, and safe to call concurrently: the dedupe set above
      * and the server-side read-marking below each stop a row being shown twice.
@@ -230,7 +240,7 @@ class NotificationTickleFetcher @Inject constructor(
                 // The stored "Member joined" push preference, read once per batch and only if a
                 // member_joined row is in it.
                 var memberJoinedAllowed: Boolean? = null
-                for (notif in notifications) {
+                for (notif in placeAlertsOldestFirst(notifications)) {
                     // Skip rows that this process has already shown via a
                     // previous tickle in the same lifetime. The server-
                     // side markNotificationRead call below tells the next

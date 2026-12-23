@@ -63,9 +63,10 @@ class ServerTimeTest {
     }
 
     @Test
-    fun `place alerts and notification stamps read server times only through it`() {
+    fun `place alerts, notification stamps and replaced personal keys read server times only through it`() {
         for (path in listOf(
             "src/main/java/com/pingolin/track/domain/repository/PlaceRepository.kt",
+            "src/main/java/com/pingolin/track/domain/repository/ReplacedPersonalKeys.kt",
             "src/main/java/com/pingolin/track/util/AlertHandler.kt",
         )) {
             val src = java.io.File(path).readText()

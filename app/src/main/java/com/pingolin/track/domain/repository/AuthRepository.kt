@@ -236,9 +236,8 @@ class AuthRepository @Inject constructor(
     private val boundaryRepository: dagger.Lazy<BoundaryRepository>,
     private val monitoringManager: dagger.Lazy<MonitoringManager>,
     private val hiddenDestinations: com.pingolin.track.util.HiddenDestinationsStore,
-    // Lazy, only touched at logout, to wipe locally-stored crash/exception logs whose
-    // messages can embed ids. CrashReporter transitively takes the shared OkHttpClient
-    // (whose authenticator can reach back here), so keep it Lazy to avoid an init cycle.
+    // Lazy: only touched at logout, to wipe locally-stored crash/exception logs whose
+    // messages can embed ids.
     private val crashReporter: dagger.Lazy<CrashReporter>,
     // Verified marks and key-access approvals: kept across this account's own sign-out,
     // dropped when another account signs in.
@@ -752,6 +751,7 @@ class AuthRepository @Inject constructor(
         // Signed in: the sign-in screen's sync error is cleared, and the banner is set
         // from the store's current state.
         runCatching { keyStoreRecovery.signedIn() }
+        runCatching { locationRepository.get().onSignedIn() }
         // The store's age range is asked at each sign-in, once the app is in front.
         com.pingolin.track.domain.storeage.StoreAgeCheck.noteSignIn()
         return LoginResult.Success(user)

@@ -226,7 +226,7 @@ class PendingExecutors @Inject constructor(
             if (seen == null || !stillAsSeen(place, seen)) return PendingOutcome.Dropped(PendingLines.placeChanged(words, i.placeName))
             return places.get().updatePlace(
                 i.placeId, i.name, i.notes, i.latitude, i.longitude, i.radius, i.icon, i.color, i.boundaryRadius,
-                pendingRun = run,
+                address = i.address, addressPicked = i.address != null, pendingRun = run,
             ).toOutcome(i)
         }
     }

@@ -105,8 +105,8 @@ object MinorPushKinds {
         "circle_invite" -> CIRCLE_INVITE
         "member_joined" -> MEMBER_JOINED
         "place_alert", "place_alert_enter", "place_alert_exit", "boundary_enter", "boundary_exit",
-        // This app's own place crossings.
-        "place_arrival", "place_departure" -> PLACE_ALERT
+        // This app's own place crossings, and its notice of a place that moved.
+        "place_arrival", "place_departure", "place_moved" -> PLACE_ALERT
         "inactivity", "inactivity_alert", "inactivity_recovered", "battery_low",
         // This app's own names for the same alert rules.
         "low_battery", "offline" -> SAFETY_ALERT

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into src/main/AndroidManifest.xml for dev builds only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+
+        <!-- Open to other apps, because the test drivers start the sign-in screen with `am start -n`. -->
+        <activity
+            android:name=".ui.auth.AuthActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+
+    </application>
+
+</manifest>

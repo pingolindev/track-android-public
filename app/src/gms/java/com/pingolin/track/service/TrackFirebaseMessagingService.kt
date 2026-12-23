@@ -210,6 +210,12 @@ class TrackFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
+        if (action == PushSignals.Action.REFRESH_PLACES) {
+            // A place was edited: read the places again now. Nothing is shown for the push itself.
+            com.pingolin.track.worker.PlacesCheckWorker.runNow(applicationContext)
+            return
+        }
+
         if (action == PushSignals.Action.REFRESH_SOS) {
             // An SOS sealed again under a new key: look at the list again, quietly.
             // Nothing rings for it; the receivers' rules decide what it shows.

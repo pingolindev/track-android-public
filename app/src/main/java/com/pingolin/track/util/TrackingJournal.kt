@@ -24,15 +24,15 @@ import com.pingolin.track.R
 /**
  * A durable, bounded record of why tracking started and stopped.
  *
- * Why this exists: the service logs its reason at each exit path (proguard
- * strips only `Log.d`/`Log.v`, so the `Log.i`/`Log.w` survive the release
- * build), but the device's logcat ring rotates past it within the hour,
- * long before anyone looks. The explanation exists and then evaporates.
+ * The service logs its reason at each exit path (proguard strips only
+ * `Log.d`/`Log.v`, so the `Log.i`/`Log.w` survive the release build), but the
+ * device's logcat ring rotates past it within the hour, long before anyone
+ * looks.
  *
- * So the answer is not "log more". It is to keep the last handful of
- * transitions somewhere that outlives a ring buffer, in a form a human can
- * read off the phone. Fifty entries is enough for weeks of ordinary use
- * (a start and a stop per day) and is small enough to sit in prefs.
+ * So this keeps the last handful of transitions somewhere that outlives a ring
+ * buffer, in a form a human can read off the phone. Fifty entries is enough
+ * for weeks of ordinary use (a start and a stop per day) and is small enough
+ * to sit in prefs.
  *
  * Deliberately an enum reason, not a free-text string: the point is to be able
  * to compare "what happened this time" with "what happened last time", and

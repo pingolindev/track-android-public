@@ -64,7 +64,7 @@ class CurrentKeyGateWiringTest {
         val gated = mapOf(
             "LocationRepository" to listOf("suspend fun sendLocation(" to "currentKeyGate.mayStreamLocationTo(circleId)"),
             "BoundaryRepository" to listOf(
-                "suspend fun reportCrossingFromMonitor(" to "circleRepository.holdsCurrentKey(circleId)",
+                "suspend fun sendCrossing(" to "circleRepository.holdsCurrentKey(circleId)",
                 "suspend fun reportCrossing(" to "circleRepository.requireCurrentKey(circleId)",
             ),
             "CheckInRepository" to listOf(

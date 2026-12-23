@@ -134,7 +134,8 @@ class RetainedTrust @Inject constructor(
                 own.forEach { editor.remove(it) }
                 editor.apply()
             }
-        }.onFailure { Log.w(TAG, "Member pins not restored: ${it.message}") }
+        // Its kind only: a parser's message can quote what it read.
+        }.onFailure { Log.w(TAG, "Member pins not restored: ${it.javaClass.simpleName}") }
     }
 
     private companion object {

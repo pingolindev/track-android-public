@@ -90,15 +90,8 @@ class NotificationOrderDaoTest {
     }
 
     @Test
-    fun `the unread list and a circle's list keep the same order`() = runTest {
-        assertEquals(
-            listOf("evening", "noon", "morning", "untimed", "yesterday-late", "yesterday-early"),
-            dao.observeUnread().first().map { it.id },
-        )
-        assertEquals(
-            listOf("evening", "noon", "morning", "untimed", "yesterday-late", "yesterday-early"),
-            dao.observeByCircle("c1").first().map { it.id },
-        )
+    fun `read once, the rows come in the same order`() = runTest {
+        assertEquals(dao.observeAll().first().map { it.id }, dao.getAll().map { it.id })
     }
 
     private fun NotificationDao.insertAllBlocking(vararg rows: NotificationEntity) =

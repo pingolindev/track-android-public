@@ -40,11 +40,11 @@ import kotlin.coroutines.resume
  * [android.location.LocationManager], with no Google Play services anywhere in
  * the path.
  *
- * What fused does that this has to do by hand
- * Fused is a fusion layer: it merges GPS, wifi/cell and the device's motion
- * sensors behind one subscription and hands back a single stream. LocationManager
- * does not fuse anything, it exposes each provider separately, so the two jobs
- * fused does in the gms build are done explicitly here:
+ * Google's fused provider is a fusion layer: it merges GPS, wifi/cell and the
+ * device's motion sensors behind one subscription and hands back a single
+ * stream. LocationManager does not fuse anything, it exposes each provider
+ * separately, so the two jobs fused does in the gms build are done explicitly
+ * here:
  *
  *  1. Both providers at once, for a HIGH subscription. `requestUpdates`
  *     subscribes to GPS *and* NETWORK where both exist. Subscribing to GPS alone

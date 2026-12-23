@@ -147,6 +147,12 @@ class CurrentKeyGate @Inject constructor(
         return runCatching { sosAlertDao.countActiveRaisedBy(userId, circleId) > 0 }.getOrDefault(false)
     }
 
+    /** Whether this account has an SOS active in any circle: nothing on the way of its positions waits for the server then. */
+    suspend fun ownSosActive(): Boolean {
+        val userId = sessionManager.getUserId() ?: return false
+        return runCatching { sosAlertDao.countActiveRaisedBy(userId) > 0 }.getOrDefault(false)
+    }
+
     suspend fun mayStreamLocationTo(circleId: String): Boolean {
         if (holdsCurrentKey(circleId)) return true
         val userId = sessionManager.getUserId() ?: return false

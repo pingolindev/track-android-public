@@ -513,10 +513,9 @@ class TokenAuthenticatorTest {
         coEvery { authRepository.refreshToken() } returns Result.failure(SessionExpiredException("Token refresh rejected: HTTP 401"))
         every { sessionManager.triggerForceLogout(any(), any()) } just Runs
 
-        // Force-logout is reached only on an AUTHED request (Bearer present): a
-        // session-less anonymous request bails before the refresh path via the
-        // geocode-token guard (authenticate() returns null when Authorization is
-        // absent). Without this header the test never exercises the logout branch.
+        // Force-logout is reached only on an authed request (Bearer present):
+        // authenticate() returns null when Authorization is absent. Without this
+        // header the test never exercises the logout branch.
         val request = Request.Builder()
             .url("http://api.example.com/api/v1/users/me")
             .header("Authorization", "Bearer stale-token")
@@ -551,7 +550,7 @@ class TokenAuthenticatorTest {
         every { sessionManager.triggerForceLogout(any(), any()) } just Runs
 
         // Authed request (Bearer present) so authenticate() reaches the refresh
-        // path rather than bailing on the session-less anonymous-request guard.
+        // path rather than bailing for want of a token.
         val request = Request.Builder()
             .url("http://api.example.com/api/v1/users/me")
             .header("Authorization", "Bearer stale-token")
@@ -574,17 +573,15 @@ class TokenAuthenticatorTest {
     }
 
     @Test
-    fun `session-less anonymous request (no Authorization) does not refresh or force logout`() {
-        // A deliberately anonymous request (e.g. geocode token redemption via
-        // POST /geocode/reverse) carries no Authorization. A 401 there is not a
-        // fixable token expiry: refreshing/logging-out would wipe a valid session
-        // and retrying with a Bearer would leak identity onto an anonymous
-        // request. authenticate() must bail with null, touching neither path.
+    fun `a request sent without a token does not refresh or force logout`() {
+        // A 401 on a request that carried no Authorization is not a token expiry:
+        // refreshing can't answer it, and logging out would wipe a valid session.
+        // authenticate() must bail with null, touching neither path.
         every { sessionManager.getRefreshToken() } returns "refresh-token"
         every { sessionManager.getAccessToken() } returns "access-token"
 
         val request = Request.Builder()
-            .url("http://api.example.com/api/v1/geocode/reverse")
+            .url("http://api.example.com/api/v1/config")
             .build() // NO Authorization header
 
         val response = Response.Builder()
@@ -597,7 +594,7 @@ class TokenAuthenticatorTest {
 
         val result = tokenAuthenticator.authenticate(null, response)
 
-        assertNull("Anonymous request must not be retried with a Bearer", result)
+        assertNull("a request sent without a token must not be retried with one", result)
         coVerify(exactly = 0) { authRepository.refreshToken() }
         verify(exactly = 0) { sessionManager.triggerForceLogout(any(), any()) }
     }

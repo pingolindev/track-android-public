@@ -68,10 +68,9 @@ import javax.inject.Inject
  * Since MapFragment is hosted in MainActivity, we launch MainActivity
  * and verify the map UI elements.
  *
- * ## Why a chunk of these tests are @Ignore'd
- *
- * Many of MapFragment's UI elements are *conditionally visible* based on
- * production app state that the test environment doesn't reproduce:
+ * Some tests here are ignored: many of MapFragment's UI elements are
+ * *conditionally visible* based on production app state that the test
+ * environment doesn't reproduce:
  *
  *   * `fabTracking` is always `View.GONE`: location tracking is always
  *     on, nothing in the app shows the toggle, and its handler only
@@ -90,9 +89,10 @@ import javax.inject.Inject
  *     first; if that click fails because the FAB isn't laid out yet,
  *     every downstream assertion in those tests fails too.
  *
- * Running these needs either (a) a fake LocationTrackingService LiveData
- * binding, (b) an Espresso IdlingResource on MapLibre style-loaded, or
- * (c) a fixture that pre-seeds tracking-active state into the ViewModel.
+ * Running the ignored ones needs either (a) a fake LocationTrackingService
+ * LiveData binding, (b) an Espresso IdlingResource on MapLibre
+ * style-loaded, or (c) a fixture that pre-seeds tracking-active state into
+ * the ViewModel.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)

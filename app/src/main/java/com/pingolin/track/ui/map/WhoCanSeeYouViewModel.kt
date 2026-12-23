@@ -24,19 +24,26 @@ import androidx.lifecycle.viewModelScope
 import com.pingolin.track.data.local.dao.CircleDao
 import com.pingolin.track.data.local.dao.CircleMemberDao
 import com.pingolin.track.data.local.dao.PrivacySettingDao
+import com.pingolin.track.data.local.dao.SosAlertDao
 import com.pingolin.track.domain.privacyzones.PrivacyZoneRepository
 import com.pingolin.track.domain.whocansee.SignCircle
 import com.pingolin.track.domain.whocansee.SignState
 import com.pingolin.track.domain.whocansee.WhoCanSeeYou
 import com.pingolin.track.util.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -48,8 +55,10 @@ data class Sign(val state: SignState, val circles: List<SignCircle>, val notific
 /**
  * The map's sign (who can see you): the circles, their members and this account's privacy settings as kept
  * on this phone, the zone the live stream is locked to, and whether the phone can send, read again on any
- * change and every [TICK_MS] (a timed pause ends on its own). The map says whether it can send
- * ([setCanSend]): the same test as its sharing line.
+ * change and every [TICK_MS] (a timed pause ends on its own). The map says whether the phone can send
+ * ([setCanSend]): the same test as its sharing line. While this phone doesn't know the account's privacy
+ * zones it sends no circle anything, so then it can't send either, unless an SOS of this person's is active. Nor while
+ * the server refuses it for want of a push route, SOS or not.
  */
 @HiltViewModel
 class WhoCanSeeYouViewModel @Inject constructor(
@@ -57,6 +66,7 @@ class WhoCanSeeYouViewModel @Inject constructor(
     circleDao: CircleDao,
     circleMemberDao: CircleMemberDao,
     privacySettingDao: PrivacySettingDao,
+    sosAlertDao: SosAlertDao,
     privacyZones: PrivacyZoneRepository,
     private val sessionManager: SessionManager,
 ) : ViewModel() {
@@ -81,6 +91,31 @@ class WhoCanSeeYouViewModel @Inject constructor(
     fun setCanSend(value: Boolean) {
         canSend.value = value
     }
+
+    /** Whether an SOS this person raised is active, in any circle. */
+    private val ownSos = flow {
+        emitAll(sosAlertDao.observeActiveRaisedBy(sessionManager.getUserId().orEmpty()).map { it > 0 })
+    }
+
+    /**
+     * Whether the server takes this phone's positions. It doesn't once it found no push route for the phone, and until one
+     * comes nothing reaches a circle, the positions of an own SOS neither.
+     */
+    private val serverTakesThem = sessionManager.pushSettingsChanged.onSubscription { emit(Unit) }
+        .map { !sessionManager.isPushRouteRefused() || sessionManager.hasPushRoute() }
+
+    /**
+     * [canSend] and [serverTakesThem], and the zones are known here: until then every live position waits
+     * (LocationRepository). Those of an own SOS don't: they go out at once, and exact, so the sign goes on saying who sees
+     * them.
+     */
+    private val sends = combine(
+        canSend,
+        serverTakesThem,
+        // This phone's copy is read first, so that a start doesn't say "Not sending" while it only hasn't looked.
+        privacyZones.knownNow.onStart { withContext(Dispatchers.IO) { privacyZones.known() } },
+        ownSos,
+    ) { phone, server, zones, sos -> phone && server && (zones || sos) }
 
     private val canRestart = MutableStateFlow(true)
 
@@ -118,8 +153,8 @@ class WhoCanSeeYouViewModel @Inject constructor(
         sessionManager.isMinor() && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     /** Null until the first read: the pill stays hidden rather than say "Only you" before it knows. */
-    val sign: StateFlow<Sign?> = combine(circles, canSend, canRestart, privacyZones.liveZone, notificationsLook) { circles, canSend, canRestart, zone, _ ->
-        Sign(WhoCanSeeYou.state(circles, canSend, canRestart, zone), circles, notificationsOff())
+    val sign: StateFlow<Sign?> = combine(circles, sends, canRestart, privacyZones.liveZone, notificationsLook) { circles, sends, canRestart, zone, _ ->
+        Sign(WhoCanSeeYou.state(circles, sends, canRestart, zone), circles, notificationsOff())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private companion object {

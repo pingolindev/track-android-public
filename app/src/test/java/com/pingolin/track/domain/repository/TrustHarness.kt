@@ -130,6 +130,9 @@ internal class TrustHarness(
     /** Profile pictures: a test verifies the calls. */
     val avatars: AvatarRepository = mockk(relaxed = true)
 
+    /** The personal key and this phone's own positions: a test verifies the calls. */
+    val locationRepository: LocationRepository = mockk(relaxed = true)
+
     /** What the stored member rows were last replaced with. */
     var storedRows: List<CircleMemberEntity> = emptyList()
 
@@ -228,7 +231,6 @@ internal class TrustHarness(
                 uniffi.pingolin_mobile.SignedRefreshRecord("record", "record-sig"),
             )
         }
-        val locationRepository = mockk<LocationRepository>(relaxed = true)
         val locationRepositoryLazy = mockk<dagger.Lazy<LocationRepository>>()
         every { locationRepositoryLazy.get() } returns locationRepository
 

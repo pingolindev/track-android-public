@@ -159,6 +159,8 @@ sealed interface PendingInputs {
         @SerializedName("icon") val icon: String? = null,
         @SerializedName("color") val color: String? = null,
         @SerializedName("boundary_radius") val boundaryRadius: Int? = null,
+        /** The address to send: the new spot's when the edit moves the place, "" when it has none; null keeps it. */
+        @SerializedName("address") val address: String? = null,
     ) : PendingInputs
 
     data class PlaceAlert(

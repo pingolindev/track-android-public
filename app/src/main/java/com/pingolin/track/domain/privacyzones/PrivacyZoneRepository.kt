@@ -84,12 +84,12 @@ fun interface PrivacyZonePoint {
 
 /**
  * The account's privacy zones: synced with the server (one list sealed with the personal key, and a revision),
- * kept on this phone ([PrivacyZoneStore]), and applied to every location this phone sends a circle ([lockedLive],
- * [lockedStateless]).
+ * kept on this phone ([PrivacyZoneStore]), and applied to every location this phone sends a circle but an own
+ * SOS's ([lockedLive], [lockedStateless]).
  *
  * Two rules keep a failure from showing where someone is:
- * - Unreadable is not empty. A list this phone can't open (no personal key in use yet, a newer format, a
- *   revision that goes backwards) leaves the phone's copy as it is, and nothing is saved over it.
+ * - Unreadable is not empty. A list this phone can't open (no personal key in use yet, a newer format) or doesn't
+ *   believe ([taken]) leaves the phone's copy as it is, and nothing is saved over it.
  * - No answer is not "no zones". Until this phone has read or saved the account's list once since sign-in
  *   ([known]), the locations it would send a circle are kept instead (LocationRepository), and sent with the
  *   zones applied once they are known.
@@ -119,6 +119,14 @@ class PrivacyZoneRepository @Inject constructor(
     /** The zone the live stream is locked to now, as of the last [lockedLive]: the map's sign shows it. */
     val liveZone: StateFlow<PrivacyZone?> = _liveZone.asStateFlow()
 
+    private val _knownNow = MutableStateFlow(false)
+
+    /**
+     * [known], as it changes. While it is false only an own SOS's positions go to a circle live, and the map's sign
+     * says so. It follows the first read of this phone's copy: ask [known] once before the first value.
+     */
+    val knownNow: StateFlow<Boolean> = _knownNow.asStateFlow()
+
     /** The account the in-memory copy is of, and whether it was read from the store for it. */
     @Volatile
     private var loadedFor: String? = null
@@ -144,6 +152,7 @@ class PrivacyZoneRepository @Inject constructor(
                 liveZoneId = null
                 loadedFor = owner
                 _zones.value = cached?.zones.orEmpty()
+                _knownNow.value = cached != null
             }
         }
         return cached
@@ -155,6 +164,7 @@ class PrivacyZoneRepository @Inject constructor(
         cached = stored
         loadedFor = owner
         _zones.value = stored.zones
+        _knownNow.value = true
     }
 
     /** Whether this phone has the account's zones: read or saved here since sign-in. */
@@ -227,16 +237,45 @@ class PrivacyZoneRepository @Inject constructor(
         val read = fetch() ?: return@withLock known()
         lastSyncAt = clock()
         val local = current()
-        val highest = local?.highest ?: 0
-        when (read) {
-            is Read.Unreadable -> Log.w(TAG, "The account's zones don't open here: this phone's copy stays")
-            is Read.Opened -> if (read.list.revision >= highest) {
-                keep(owner, StoredPrivacyZones(read.list.revision, maxOf(highest, read.list.revision), read.list.zones))
-            } else {
-                Log.w(TAG, "Served revision ${read.list.revision}, below ${highest} seen here: this phone's copy stays")
+        val taken = taken(read, local)
+        if (taken != null) {
+            keep(owner, taken)
+        } else {
+            val why = when (read) {
+                is Read.Unreadable -> "The account's zones don't open here"
+                is Read.NoneSaved -> "Served no zones, and this phone holds a list"
+                is Read.Opened -> "Served revision ${read.list.revision}, older than what this phone goes by"
             }
+            Log.w(TAG, "$why: this phone's copy stays")
         }
         known()
+    }
+
+    /**
+     * What this phone holds once it has [read] the server's answer over its own copy, [local]; null when that copy stays.
+     *
+     * The revision decides, whichever personal key held here opened the list: another of the account's devices can still
+     * save under a key the account has replaced, and a zone added there counts at once. Only a list under the key in use
+     * raises the highest revision seen, though. Whoever has an old key can make a list with it, and one at a high revision
+     * would shut out the account's own lists for good.
+     *
+     * Nor does a list under a replaced key come over a newer one held here. A server needs no key for that, only a list it
+     * stored before the replacement, and a zone added since would be missing.
+     *
+     * That no list was ever saved is believed only while this phone holds none.
+     */
+    private fun taken(read: Read, local: StoredPrivacyZones?): StoredPrivacyZones? {
+        val highest = local?.highest ?: 0
+        return when (read) {
+            is Read.Unreadable -> null
+            is Read.NoneSaved -> StoredPrivacyZones(0, highest, emptyList()).takeIf { local == null || local.revision == 0L }
+            is Read.Opened -> {
+                val revision = read.list.revision
+                val oldest = if (read.keyInUse) highest else maxOf(highest, local?.revision ?: 0)
+                StoredPrivacyZones(revision, if (read.keyInUse) maxOf(highest, revision) else highest, read.list.zones)
+                    .takeIf { revision >= oldest }
+            }
+        }
     }
 
     /** What the server holds, opened; null when it couldn't be asked. */
@@ -247,30 +286,34 @@ class PrivacyZoneRepository @Inject constructor(
             Log.w(TAG, "The zones couldn't be read: ${e.javaClass.simpleName}")
             return null
         }
-        // A server without privacy zones (404) holds none: read as "none saved", which a phone that has seen a
-        // list never believes over it (the highest revision seen). Any other failure is no answer.
-        if (response.code() == 404) return Read.Opened(PrivacyZoneList(0, emptyList()))
+        // A server without privacy zones (404) holds none: read as "none saved", which a phone that holds a list never
+        // believes ([taken]). Any other failure is no answer.
+        if (response.code() == 404) return Read.NoneSaved
         if (!response.isSuccessful) {
             Log.w(TAG, "The zones couldn't be read: HTTP ${response.code()}")
             return null
         }
-        val blob = response.body()?.data ?: return Read.Opened(PrivacyZoneList(0, emptyList()))
-        return open(blob)?.let { Read.Opened(it) } ?: Read.Unreadable
+        val blob = response.body()?.data ?: return Read.NoneSaved
+        return open(blob) ?: Read.Unreadable
     }
 
-    private fun open(blob: PrivacyZonesBlob): PrivacyZoneList? {
+    private fun open(blob: PrivacyZonesBlob): Read.Opened? {
         if (!cryptoManager.hasKeyInUse(PERSONAL_KEY)) return null
-        val json = try {
-            cryptoManager.decryptDataV2(PERSONAL_KEY, EncryptedData(nonce = blob.nonce, ciphertext = blob.ciphertext), FIELD_TAG)
+        val opened = try {
+            cryptoManager.decryptDataV2Opened(PERSONAL_KEY, EncryptedData(nonce = blob.nonce, ciphertext = blob.ciphertext), FIELD_TAG)
         } catch (e: Exception) {
             return null
         }
         // The revision inside is the one the server keeps: a list relabelled as another revision doesn't read.
-        return PrivacyZoneCodec.decode(json)?.takeIf { it.revision == blob.revision }
+        val list = PrivacyZoneCodec.decode(opened.text)?.takeIf { it.revision == blob.revision } ?: return null
+        // The personal keys kept to read with are below version 1.
+        return Read.Opened(list, keyInUse = opened.keyVersion >= 1)
     }
 
     private sealed interface Read {
-        data class Opened(val list: PrivacyZoneList) : Read
+        /** [keyInUse]: sealed under the personal key in use here, not one the account has replaced. */
+        data class Opened(val list: PrivacyZoneList, val keyInUse: Boolean) : Read
+        data object NoneSaved : Read
         data object Unreadable : Read
     }
 
@@ -280,16 +323,15 @@ class PrivacyZoneRepository @Inject constructor(
 
     /**
      * Apply [edit] to the newest list and save it: read the server's list, change it, save naming its revision;
-     * when another device saved in between, read again and apply the same edit once more. A list that doesn't
-     * open here is never saved over ([SaveResult.NOT_LOADED]).
+     * when another device saved in between, read again and apply the same edit once more. An answer this phone
+     * can't open or doesn't believe ([taken]) is never saved over ([SaveResult.NOT_LOADED]). A list that opened with a
+     * replaced personal key goes back under the one in use, and only here, with a person's edit.
      */
     suspend fun save(edit: (List<PrivacyZone>) -> List<PrivacyZone>): SaveResult = mutex.withLock {
         val owner = owner() ?: return@withLock SaveResult.FAILED
         repeat(ATTEMPTS) {
             val read = fetch() ?: return@withLock SaveResult.FAILED
-            val base = (read as? Read.Opened)?.list ?: return@withLock SaveResult.NOT_LOADED
-            val highest = current()?.highest ?: 0
-            if (base.revision < highest) return@withLock SaveResult.NOT_LOADED
+            val base = taken(read, current()) ?: return@withLock SaveResult.NOT_LOADED
             val zones = edit(base.zones)
             if (zones.size > PrivacyZoneRule.MAX_ZONES || !zones.all(PrivacyZoneCodec::isValid)) return@withLock SaveResult.FAILED
             if (!cryptoManager.hasKeyInUse(PERSONAL_KEY)) return@withLock SaveResult.NOT_LOADED
@@ -307,7 +349,7 @@ class PrivacyZoneRepository @Inject constructor(
             when {
                 response.isSuccessful && response.body()?.data?.revision == next.revision -> {
                     lastSyncAt = clock()
-                    keep(owner, StoredPrivacyZones(next.revision, maxOf(highest, next.revision), zones))
+                    keep(owner, StoredPrivacyZones(next.revision, maxOf(base.highest, next.revision), zones))
                     return@withLock SaveResult.SAVED
                 }
                 response.code() == 409 -> Unit
@@ -327,6 +369,7 @@ class PrivacyZoneRepository @Inject constructor(
             lastSyncAt = 0
             _zones.value = emptyList()
             _liveZone.value = null
+            _knownNow.value = false
         }
     }
 

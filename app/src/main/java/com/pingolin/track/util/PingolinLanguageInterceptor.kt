@@ -24,23 +24,18 @@ import okhttp3.Response
 /**
  * Tells auth and Track which language this app's screens show (`Pingolin-Language`, R.string.ui_language), so the
  * emails sent for this account, and the invitations it sends, are in that language. Auth records the language only
- * from this header. Never on an anonymous request (X-Pingolin-Anon) or a crash report, and never over a value the
- * caller set.
+ * from this header. Never over a value the caller set.
  */
 class PingolinLanguageInterceptor(private val language: () -> String) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val anonymous = request.header(ANON) != null || request.url.encodedPath.endsWith(CRASH_REPORT_PATH)
-        if (anonymous || request.header(HEADER) != null) return chain.proceed(request)
+        if (request.header(HEADER) != null) return chain.proceed(request)
         val tag = runCatching(language).getOrNull()?.takeIf { it.isNotBlank() } ?: return chain.proceed(request)
         return chain.proceed(request.newBuilder().header(HEADER, tag).build())
     }
 
     companion object {
         const val HEADER = "Pingolin-Language"
-        private const val ANON = "X-Pingolin-Anon"
-        /** CrashReporter's endpoint: a crash report says nothing about who sent it. */
-        private const val CRASH_REPORT_PATH = "/diagnostics/crash-report"
     }
 }

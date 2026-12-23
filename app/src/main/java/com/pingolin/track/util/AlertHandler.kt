@@ -185,6 +185,9 @@ class AlertHandler @Inject constructor(
         const val TYPE_PLACE_ALERT_ENTER = "place_alert_enter"
         const val TYPE_PLACE_ALERT_EXIT = "place_alert_exit"
         const val TYPE_PLACE_ALERT = "place_alert"
+
+        /** A place this account has an alert on was moved by its owner. Only this phone says so (PlaceMoves). */
+        const val TYPE_PLACE_MOVED = "place_moved"
         const val TYPE_CHECK_IN = "check_in"
         const val TYPE_CIRCLE_INVITE = "circle_invite"
         const val TYPE_MEMBER_JOINED = "member_joined"
@@ -312,6 +315,7 @@ class AlertHandler @Inject constructor(
             TYPE_PLACE_ARRIVAL, TYPE_PLACE_ALERT_ENTER -> handlePlaceArrival(data, alertId)
             TYPE_PLACE_DEPARTURE, TYPE_PLACE_ALERT_EXIT -> handlePlaceDeparture(data, alertId)
             TYPE_PLACE_ALERT -> handleDirectionlessPlaceAlert(data, alertId)
+            TYPE_PLACE_MOVED -> handlePlaceMoved(data, alertId)
             TYPE_CHECK_IN -> handleCheckIn(data, alertId)
             TYPE_CIRCLE_INVITE -> handleCircleInvite(data, alertId)
             TYPE_MEMBER_JOINED -> handleMemberJoined(data, alertId)
@@ -794,7 +798,7 @@ class AlertHandler @Inject constructor(
         // notification metadata uses "target_user_id", the direct push payload uses
         // "crossing_user_id".
         val userId = data["target_user_id"] ?: data["crossing_user_id"] ?: data["user_id"]
-        backgroundScope.launch {
+        inPlacePushOrder {
             val evaluator = placeAlertEvaluator.get()
             val copy = runCatching { evaluator.resolveServerPushCopy(placeId, userId, data["event_type_hash"]) }
                 .onFailure { Log.w(TAG, "place push: couldn't name it here", it) }
@@ -814,8 +818,9 @@ class AlertHandler @Inject constructor(
                 // When it happened: the reporter's sealed event time where there is one
                 // (NotificationTickleFetcher.applyEncryptedOccurredAt), else when the server was told.
                 eventAt = ServerTime.epochMs(data["created_at"]),
+                eventAtOpened = data[com.pingolin.track.service.EncryptedOccurredAt.KEY_TIME_OPENED] == "true",
             )
-            if (outcome == PlaceAlertEvaluator.ServerPushOutcome.ALREADY_SHOWN) return@launch
+            if (outcome == PlaceAlertEvaluator.ServerPushOutcome.ALREADY_SHOWN) return@inPlacePushOrder
             // Named when this device can name it, else in this app's own unnamed words, the
             // local copy's shape ("A member arrived at a place"): never the server's, whose
             // row says "Member {} a place" and whose direct push "A family member arrived at
@@ -845,7 +850,29 @@ class AlertHandler @Inject constructor(
                 dedupeKey = dedupeKey,
                 namesOnlyMessage = withEventStamp(namesOnlyPlaceCopy(said), data),
             )
-            driveLocalEvaluation(placeId, userId, dedupeKey)
+            // Off the line: it waits for the member's position, and the next push doesn't wait for that.
+            backgroundScope.launch { driveLocalEvaluation(placeId, userId, dedupeKey) }
+        }
+    }
+
+    /** The place push that is being posted, or was last. Guarded by [placePushLine]. */
+    private var lastPlacePush: Job? = null
+    private val placePushLine = Any()
+
+    /** How long one place push may hold the next. Tests set it. */
+    internal var placePushTurnMs = 10_000L
+
+    /**
+     * Run [post] once the place pushes handed over before it are done. Whether a push repeats an earlier crossing
+     * depends on what is known to have happened in between: someone who left, came back and left again. One that
+     * hangs holds the ones after it for [placePushTurnMs] at most, and still posts when it gets there.
+     */
+    private fun inPlacePushOrder(post: suspend () -> Unit) = synchronized(placePushLine) {
+        val before = lastPlacePush
+        lastPlacePush = backgroundScope.launch {
+            before?.join()
+            val posting = backgroundScope.launch { post() }
+            withTimeoutOrNull(placePushTurnMs) { posting.join() }
         }
     }
 
@@ -927,6 +954,23 @@ class AlertHandler @Inject constructor(
         !me -> NamedNotificationCopy.crossingCopy(words, arrival, member, place)
         place != null -> words.get(if (arrival) R.string.notif_place_you_arrived else R.string.notif_place_you_left, place)
         else -> words.get(if (arrival) R.string.notif_place_you_arrived_somewhere else R.string.notif_place_you_left_somewhere)
+    }
+
+    /** "Home was moved. Your alert follows it.", as a place alert: its channel, its sound, its group. */
+    private fun handlePlaceMoved(data: Map<String, String>, dedupeKey: String?) {
+        val place = data["place_name"]?.takeIf { it.isNotBlank() } ?: return
+        showNotification(
+            kind = com.pingolin.track.domain.vermont.MinorPushKinds.PLACE_ALERT,
+            channelId = TrackApplication.PLACE_ALERTS_LOCAL_CHANNEL_ID,
+            sound = soundFor(TYPE_PLACE_ALERT, data),
+            localEvaluated = true,
+            title = words.get(R.string.notif_place_moved_title),
+            message = words.get(R.string.notif_place_moved_body, place),
+            group = placesLocalGroup(),
+            dedupeKey = dedupeKey,
+            // Names of people only: the title says it, and no place is named.
+            namesOnlyMessage = "",
+        )
     }
 
     private fun handlePlaceArrival(data: Map<String, String>, dedupeKey: String?) =
@@ -1459,11 +1503,11 @@ class AlertHandler @Inject constructor(
     ) {
         // Display-verbosity is a per-device, render-time choice (mirrors
         // Signal's Settings → Notifications → Show). Titles stay as passed:
-        // they only name the event type ("Arrived", "SOS Alert!"), which
-        // must survive even the generic level: redacting "SOS Alert!" to
+        // they name the event, and an SOS's the person too, whom its caller
+        // leaves out at the generic level. Redacting an SOS title to
         // "Notification" would bury exactly the alert that must never be
-        // ignored. The in-app bell list is untouched; it sits behind the
-        // app lock and always shows full detail.
+        // ignored. The in-app list names its rows by the same setting
+        // (NotificationRepository.refreshNotifications).
         if (com.pingolin.track.domain.vermont.MinorPushGate.holds(context, kind)) {
             Log.i(TAG, "Not posted: held")
             return

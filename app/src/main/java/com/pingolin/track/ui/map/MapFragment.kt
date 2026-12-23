@@ -176,6 +176,9 @@ class MapFragment : Fragment() {
     lateinit var pushRouteSharing: com.pingolin.track.util.PushRouteSharing
 
     @Inject
+    lateinit var pushTokenRetry: com.pingolin.track.util.PushTokenRetry
+
+    @Inject
     lateinit var sessionManager: SessionManager
 
     @Inject
@@ -2668,7 +2671,8 @@ class MapFragment : Fragment() {
             hasCircles = hasCircles,
         )
         val line = mapSharingLine(offLine, pushRouteSharing.isBlocked(), hasCircles)
-        // The sign says "Not sending" exactly while this line has something to say.
+        // The sign says "Not sending" while this line has something to say. It also does while this phone doesn't know the
+        // account's privacy zones, which WhoCanSeeYouViewModel looks at itself.
         whoCanSeeYou.setCanSend(line == null)
         // And sends only while Track runs without "Allow all the time" (read again on every return here).
         whoCanSeeYou.setCanRestart(com.pingolin.track.service.LocationPolicy.hasBackgroundLocation(requireContext()))
@@ -3168,6 +3172,8 @@ class MapFragment : Fragment() {
     private fun setupSendLocationButton() {
         binding.fabSendLocation.setOnClickListener {
             clearFannedCluster()
+            // Without a push route the server takes no position: a phone that waits for its token asks for it again.
+            pushTokenRetry.askNow()
             sendLocationNow()
         }
     }
@@ -5976,8 +5982,9 @@ class MapFragment : Fragment() {
         view.findViewById<TextView>(R.id.tvPlaceName).text = place.name
 
         val tvAddress = view.findViewById<TextView>(R.id.tvPlaceAddress)
-        if (place.address != null) {
-            tvAddress.text = place.address
+        val address = place.address?.takeIf { it.isNotBlank() }
+        if (address != null) {
+            tvAddress.text = address
             tvAddress.visibility = View.VISIBLE
         }
 
@@ -6044,11 +6051,11 @@ class MapFragment : Fragment() {
 
         view.findViewById<MaterialButton>(R.id.btnPlaceShareDest).setOnClickListener {
             dialog.dismiss()
-            showShareDestinationDialog(place.latitude, place.longitude, place.address ?: place.name)
+            showShareDestinationDialog(place.latitude, place.longitude, address ?: place.name)
         }
 
         view.findViewById<MaterialButton>(R.id.btnPlaceCopyCoords).setOnClickListener {
-            copyAddressToClipboard(place.address ?: place.name)
+            copyAddressToClipboard(address ?: place.name)
             dialog.dismiss()
         }
 

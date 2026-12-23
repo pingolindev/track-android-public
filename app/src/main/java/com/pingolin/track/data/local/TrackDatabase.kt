@@ -55,7 +55,7 @@ import com.pingolin.track.data.local.entity.*
         MemberNotSharingSeenEntity::class,
         PlaceAlertShownEntity::class
     ],
-    version = 54,
+    version = 56,
     exportSchema = false
 )
 abstract class TrackDatabase : RoomDatabase() {
@@ -1057,6 +1057,32 @@ abstract class TrackDatabase : RoomDatabase() {
         val MIGRATION_53_54 = object : Migration(53, 54) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `circle_members` ADD COLUMN `historyShownFrom` TEXT")
+            }
+        }
+
+        /**
+         * When a place's centre last moved, as this phone knows it. Nullable with no default, as Room makes it: every
+         * place kept from before has never been seen to move.
+         */
+        val MIGRATION_54_55 = object : Migration(54, 55) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `places` ADD COLUMN `movedAt` INTEGER")
+            }
+        }
+
+        /**
+         * A notification row's place crossings, and whether it was dismissed but kept. This phone's own rows from
+         * before say their crossing in their id ("local-place:<place>:<member>:<enter|exit>:<time>"); the server's
+         * get theirs at the next refresh.
+         */
+        val MIGRATION_55_56 = object : Migration(55, 56) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notifications` ADD COLUMN `crossings` TEXT")
+                db.execSQL("ALTER TABLE `notifications` ADD COLUMN `dismissed` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE `notifications` SET `crossings` = REPLACE(SUBSTR(`id`, LENGTH('local-place:') + 1), ':', ',') " +
+                        "WHERE `id` LIKE 'local-place:%'"
+                )
             }
         }
     }

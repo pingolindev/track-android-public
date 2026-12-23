@@ -58,19 +58,19 @@ import retrofit2.Response
 /**
  * Which devices the Manage Devices screen is willing to show.
  *
- * Why the join matters
- *   The screen is an intersection: the auth server's session list supplies
- *   the names, Track's /tracking-devices supplies "this one actually pushes
- *   location", and the two are joined on session_id. The server deliberately
- *   lists every push row that has a device id, active or not, so that "a
- *   phone that stops receiving notifications" still shows on the one screen
- *   where that question gets asked. But a push row with a NULL session_id
- *   joins to nothing, so a join on session_id alone silently re-applies a
- *   filter of the same shape, and such rows exist.
+ * The screen is an intersection: the auth server's session list
+ * supplies the names, Track's /tracking-devices supplies "this one
+ * actually pushes location", and the two are joined on session_id. The
+ * server deliberately lists every push row that has a device id, active
+ * or not, so that "a phone that stops receiving notifications" still
+ * shows on the one screen where that question gets asked. But a push
+ * row with a NULL session_id joins to nothing, so a join on session_id
+ * alone silently re-applies a filter of the same shape, and such rows
+ * exist.
  *
- *   The symptom is indistinguishable from correctness. The list renders, the
- *   rows in it are right, and a device that is missing looks exactly like a
- *   device that was never registered.
+ * The symptom is indistinguishable from correctness. The list renders, the
+ * rows in it are right, and a device that is missing looks exactly like a
+ * device that was never registered.
  *
  * The rows carry what to say and the list words it, so the words are read here
  * as the list reads them, in English.

@@ -24,12 +24,15 @@ import com.pingolin.track.data.remote.dto.ApiResponse
 import com.pingolin.track.data.remote.dto.PrivacyZonesBlob
 import com.pingolin.track.data.remote.dto.SavePrivacyZonesRequest
 import com.pingolin.track.data.remote.dto.SavedPrivacyZones
+import com.pingolin.track.testutil.InMemoryPrefs
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -45,6 +48,7 @@ import org.robolectric.annotation.Config
 import retrofit2.Response
 import uniffi.pingolin_mobile.CryptoManager
 import uniffi.pingolin_mobile.EncryptedData
+import uniffi.pingolin_mobile.OpenedText
 
 /**
  * The account's privacy zones on this phone: read from the server and opened with the personal key, never
@@ -72,10 +76,14 @@ class PrivacyZoneRepositoryTest {
     private val home = PrivacyZone("0f1e2d3c-0000-4000-8000-000000000001", "Home", 52.52, 13.405, 500)
     private val office = PrivacyZone("0f1e2d3c-0000-4000-8000-000000000002", "", 52.53, 13.38, 200)
 
-    /** The server's list: [list] sealed (as the fake opens it back), or nothing saved. */
-    private fun serves(list: PrivacyZoneList?, revision: Long? = list?.revision) {
+    /**
+     * The server's list: [list] sealed (as the fake opens it back), or nothing saved. [replacedKey]: under a personal
+     * key the account has replaced since, which this phone keeps to read with.
+     */
+    private fun serves(list: PrivacyZoneList?, revision: Long? = list?.revision, replacedKey: Boolean = false) {
+        val nonce = if (replacedKey) REPLACED else "n"
         coEvery { api.getPrivacyZones() } returns Response.success(
-            ApiResponse(success = true, error = null, data = list?.let { PrivacyZonesBlob(revision!!, "n${it.revision}", PrivacyZoneCodec.encode(it)) }),
+            ApiResponse(success = true, error = null, data = list?.let { PrivacyZonesBlob(revision!!, nonce, PrivacyZoneCodec.encode(it)) }),
         )
     }
 
@@ -83,14 +91,22 @@ class PrivacyZoneRepositoryTest {
     fun setup() {
         every { session.getUserId() } returns "a0a0a0a0-0000-4000-8000-0000000000a0"
         every { crypto.hasCircleKeyInUse(PrivacyZoneRepository.PERSONAL_KEY) } returns true
-        // The fake seal: the ciphertext is the plaintext, opened only with the personal key's id and the zones' tag.
-        every { crypto.decryptDataV2(PrivacyZoneRepository.PERSONAL_KEY, any(), PrivacyZoneRepository.FIELD_TAG) } answers {
-            secondArg<EncryptedData>().ciphertext
-        }
+        opens()
         every { crypto.encryptDataV2(PrivacyZoneRepository.PERSONAL_KEY, any(), PrivacyZoneRepository.FIELD_TAG) } answers {
             EncryptedData(nonce = "nn", ciphertext = secondArg())
         }
         repository = PrivacyZoneRepository(mockk(relaxed = true), api, crypto, session).also { it.store = memory }
+    }
+
+    /**
+     * The fake seal: the ciphertext is the plaintext, opened only with the personal key's id and the zones' tag. The key
+     * in use is version 1, and the replaced ones are below it.
+     */
+    private fun opens() {
+        every { crypto.decryptDataV2Opened(PrivacyZoneRepository.PERSONAL_KEY, any(), PrivacyZoneRepository.FIELD_TAG) } answers {
+            val sealed = secondArg<EncryptedData>()
+            OpenedText(sealed.ciphertext, if (sealed.nonce == REPLACED) -2 else 1)
+        }
     }
 
     private fun fix(lat: Double, lng: Double, accuracy: Float = 8f) = Location("test").apply {
@@ -129,6 +145,24 @@ class PrivacyZoneRepositoryTest {
     }
 
     @Test
+    fun `whether the zones are known can be followed, from the first look at this phone's copy to sign-out`() = runTest {
+        serves(PrivacyZoneList(2, listOf(home)))
+        every { crypto.decryptDataV2Opened(PrivacyZoneRepository.PERSONAL_KEY, any(), PrivacyZoneRepository.FIELD_TAG) } throws IllegalStateException("sealed under a key not held here")
+        repository.sync()
+        assertFalse("a list that doesn't open leaves them unknown", repository.knownNow.value)
+        opens()
+        repository.sync()
+        assertTrue(repository.knownNow.value)
+        // The next start: this phone's copy says it, with no answer from the server.
+        val next = PrivacyZoneRepository(mockk(relaxed = true), api, crypto, session).also { it.store = memory }
+        coEvery { api.getPrivacyZones() } throws java.io.IOException("offline")
+        assertTrue(next.known())
+        assertTrue(next.knownNow.value)
+        next.wipe()
+        assertFalse("signed out", next.knownNow.value)
+    }
+
+    @Test
     fun `a server without privacy zones holds none, and a 5xx is no answer`() = runTest {
         coEvery { api.getPrivacyZones() } returns Response.error(503, "{}".toResponseBody(null))
         assertFalse(repository.sync())
@@ -153,6 +187,165 @@ class PrivacyZoneRepositoryTest {
         serves(PrivacyZoneList(6, listOf(office)))
         repository.sync()
         assertEquals(listOf(office), repository.zones.value)
+    }
+
+    // ===== A list under a personal key the account has replaced =====
+
+    /** This phone with the store it has on a phone; with [restarts], each look at the app is a new start of it. */
+    private inner class Phone(private val restarts: Boolean) {
+        val prefs = InMemoryPrefs()
+        private var running = start()
+
+        private fun start() = PrivacyZoneRepository(mockk(relaxed = true), api, crypto, session).also {
+            it.store = SecurePrefsPrivacyZoneStore(mockk(), { session.getUserId() }, { prefs })
+            it.background = CoroutineScope(Dispatchers.Unconfined)
+        }
+
+        fun app(): PrivacyZoneRepository {
+            if (restarts) running = start()
+            return running
+        }
+
+        /** The zones this phone goes by, as it has them now. */
+        fun zones(): List<PrivacyZone> = app().run { if (known()) zones.value else throw AssertionError("not known here") }
+    }
+
+    /** [case] in one run of the app, and again with a restart before every step. */
+    private fun inOneRunAndOverRestarts(case: suspend Phone.() -> Unit) = runTest {
+        for (restarts in listOf(false, true)) Phone(restarts).case()
+    }
+
+    @Test
+    fun `a list under a replaced key, whatever its revision, never shuts out one under the key in use`() = inOneRunAndOverRestarts {
+        serves(PrivacyZoneList(900, listOf(office)), replacedKey = true)
+        assertTrue(app().sync())
+        assertEquals(listOf(office), zones())
+
+        serves(PrivacyZoneList(6, listOf(home)))
+        app().sync()
+        assertEquals(listOf(home), zones())
+    }
+
+    @Test
+    fun `a newer list under a replaced key counts at once, and the one before it is accepted afterwards`() = inOneRunAndOverRestarts {
+        serves(PrivacyZoneList(6, listOf(home)))
+        app().sync()
+        serves(PrivacyZoneList(7, listOf(home, office)), replacedKey = true)
+        app().sync()
+        assertEquals("a zone added on a device that still has the older key", listOf(home, office), zones())
+
+        serves(PrivacyZoneList(6, listOf(home)))
+        app().sync()
+        assertEquals(listOf(home), zones())
+    }
+
+    @Test
+    fun `a list below the highest one seen under the key in use is refused, whichever key opens it`() = inOneRunAndOverRestarts {
+        serves(PrivacyZoneList(6, listOf(home)))
+        app().sync()
+        for (replacedKey in listOf(true, false)) {
+            serves(PrivacyZoneList(5, listOf(office)), replacedKey = replacedKey)
+            app().sync()
+            assertEquals(listOf(home), zones())
+        }
+    }
+
+    @Test
+    fun `an older list under a replaced key never comes over a newer one`() = inOneRunAndOverRestarts {
+        serves(PrivacyZoneList(7, listOf(home, office)), replacedKey = true)
+        app().sync()
+
+        serves(PrivacyZoneList(6, listOf(home)), replacedKey = true)
+        app().sync()
+        assertEquals("a zone added since stays", listOf(home, office), zones())
+        assertEquals("nor does an edit start from it", PrivacyZoneRepository.SaveResult.NOT_LOADED, app().save { it })
+
+        serves(PrivacyZoneList(7, listOf(office)), replacedKey = true)
+        app().sync()
+        assertEquals("one as new as the one held is taken", listOf(office), zones())
+
+        serves(PrivacyZoneList(6, listOf(home)))
+        app().sync()
+        assertEquals("under the key in use only the highest one seen under it counts", listOf(home), zones())
+    }
+
+    @Test
+    fun `that none was saved is believed only by a phone that holds no list`() = inOneRunAndOverRestarts {
+        serves(null)
+        assertTrue(app().sync())
+        assertEquals(emptyList<PrivacyZone>(), zones())
+
+        serves(PrivacyZoneList(3, listOf(home)), replacedKey = true)
+        app().sync()
+        serves(null)
+        app().sync()
+        assertEquals("no list under the key in use was ever seen here, and still", listOf(home), zones())
+        coEvery { api.getPrivacyZones() } returns Response.error(404, "{}".toResponseBody(null))
+        app().sync()
+        assertEquals(listOf(home), zones())
+
+        // Saved over "none", an edit would leave the list held here behind.
+        assertEquals(PrivacyZoneRepository.SaveResult.NOT_LOADED, app().save { it + office })
+        coVerify(exactly = 0) { api.savePrivacyZones(any()) }
+    }
+
+    @Test
+    fun `a person's first zone is saved where none was`() = inOneRunAndOverRestarts {
+        serves(null)
+        app().sync()
+        val sent = slot<SavePrivacyZonesRequest>()
+        coEvery { api.savePrivacyZones(capture(sent)) } returns Response.success(ApiResponse(success = true, error = null, data = SavedPrivacyZones(1)))
+
+        assertEquals(PrivacyZoneRepository.SaveResult.SAVED, app().save { it + home })
+
+        assertEquals(0L, sent.captured.expectedRevision)
+        assertEquals(PrivacyZoneList(1, listOf(home)), PrivacyZoneCodec.decode(sent.captured.ciphertext))
+        assertEquals(listOf(home), zones())
+    }
+
+    @Test
+    fun `a list under a replaced key is saved again only with a person's edit, under the key in use`() = inOneRunAndOverRestarts {
+        val sent = mutableListOf<SavePrivacyZonesRequest>()
+        coEvery { api.savePrivacyZones(capture(sent)) } answers {
+            Response.success(ApiResponse(success = true, error = null, data = SavedPrivacyZones(sent.last().expectedRevision + 1)))
+        }
+        serves(PrivacyZoneList(7, listOf(home)), replacedKey = true)
+        app().sync()
+        app().syncIfDue()
+        assertEquals("never by itself", emptyList<SavePrivacyZonesRequest>(), sent)
+
+        assertEquals(PrivacyZoneRepository.SaveResult.SAVED, app().save { it + office })
+        assertEquals(7L, sent.single().expectedRevision)
+        assertEquals("sealed anew", "nn", sent.single().nonce)
+        assertEquals(PrivacyZoneList(8, listOf(home, office)), PrivacyZoneCodec.decode(sent.single().ciphertext))
+        assertEquals(listOf(home, office), zones())
+
+        for (replacedKey in listOf(true, false)) {
+            serves(PrivacyZoneList(7, listOf(home)), replacedKey = replacedKey)
+            app().sync()
+            assertEquals("the save counts as one seen under the key in use", listOf(home, office), zones())
+        }
+    }
+
+    @Test
+    fun `a copy an earlier version of the app kept still says what this phone has seen`() = runTest {
+        val phone = Phone(restarts = false)
+        phone.prefs.edit().putString("${session.getUserId()}|zones", "7\t" + PrivacyZoneCodec.encode(PrivacyZoneList(7, listOf(home)))).commit()
+        assertEquals(listOf(home), phone.zones())
+        serves(PrivacyZoneList(6, listOf(office)))
+        phone.app().sync()
+        assertEquals(listOf(home), phone.zones())
+    }
+
+    @Test
+    fun `the highest revision seen counts where the list held is below it, whichever key opens the next one`() = runTest {
+        val phone = Phone(restarts = false)
+        phone.prefs.edit().putString("${session.getUserId()}|zones", "9\t" + PrivacyZoneCodec.encode(PrivacyZoneList(7, listOf(home)))).commit()
+        for (replacedKey in listOf(true, false)) {
+            serves(PrivacyZoneList(8, listOf(office)), replacedKey = replacedKey)
+            phone.app().sync()
+            assertEquals(listOf(home), phone.zones())
+        }
     }
 
     @Test
@@ -224,5 +417,10 @@ class PrivacyZoneRepositoryTest {
         assertFalse(repository.known())
         assertFalse(repository.liveLocked())
         assertEquals(emptyList<PrivacyZone>(), repository.zones.value)
+    }
+
+    private companion object {
+        /** The nonce of a list sealed under a replaced personal key, for the fake seal to tell. */
+        const val REPLACED = "old"
     }
 }

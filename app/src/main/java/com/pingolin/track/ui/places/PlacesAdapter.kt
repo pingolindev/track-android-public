@@ -81,11 +81,7 @@ class PlacesAdapter(
 
         // Check if it's the same items in the same order (ignoring sortOrder changes)
         val isSameContent = newList.size == items.size &&
-            newList.zip(items).all { (new, old) ->
-                new.id == old.id &&
-                new.name == old.name &&
-                new.address == old.address
-            }
+            newList.zip(items).all { (new, old) -> sameRow(old, new) }
 
         if (isSameContent) {
             // Just update internal list without notifying (for sortOrder-only changes)
@@ -147,7 +143,7 @@ class PlacesAdapter(
             binding.tvPlaceName.text = place.name
 
             // Show address if available, otherwise show coordinates
-            binding.tvAddress.text = place.address
+            binding.tvAddress.text = place.address?.takeIf { it.isNotBlank() }
                 ?: com.pingolin.track.util.coordinatesText(place.latitude, place.longitude)
 
             // Show emoji for place icon
@@ -252,19 +248,14 @@ class PlacesAdapter(
         }
 
         override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-            val old = oldList[oldItemPosition]
-            val new = newList[newItemPosition]
-            // Compare all fields except sortOrder
-            return old.id == new.id &&
-                    old.circleId == new.circleId &&
-                    old.name == new.name &&
-                    old.address == new.address &&
-                    old.latitude == new.latitude &&
-                    old.longitude == new.longitude &&
-                    old.radius == new.radius &&
-                    old.icon == new.icon &&
-                    old.color == new.color &&
-                    old.placeType == new.placeType
+            return sameRow(oldList[oldItemPosition], newList[newItemPosition])
         }
     }
 }
+
+/**
+ * Whether [new] draws and acts as [old] does: everything but the order, which dragging already shows, and the times of
+ * the sync. A row's buttons hold the place it was drawn with, so any other change draws it again.
+ */
+internal fun sameRow(old: PlaceEntity, new: PlaceEntity): Boolean =
+    new.copy(sortOrder = old.sortOrder, createdAt = old.createdAt, updatedAt = old.updatedAt) == old

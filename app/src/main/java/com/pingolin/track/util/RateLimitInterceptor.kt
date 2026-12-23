@@ -71,6 +71,8 @@ class RateLimitInterceptor @Inject constructor() : Interceptor {
     @Throws(IOException::class)
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        // The path alone in the log: what follows it can name a person (the public-key lookup's e-mail address).
+        val path = request.url.encodedPath
         var response = chain.proceed(request)
         var retryCount = 0
         var totalWaitTime = 0L
@@ -82,11 +84,11 @@ class RateLimitInterceptor @Inject constructor() : Interceptor {
             // Check if this wait would exceed our total retry time budget
             if (totalWaitTime + waitTime > MAX_TOTAL_RETRY_TIME_MS) {
                 Log.w(TAG, "Rate limit retry would exceed max total time " +
-                        "(${totalWaitTime + waitTime}ms > ${MAX_TOTAL_RETRY_TIME_MS}ms) for ${request.url}")
+                        "(${totalWaitTime + waitTime}ms > ${MAX_TOTAL_RETRY_TIME_MS}ms) for $path")
                 break
             }
 
-            Log.w(TAG, "Rate limited (429) on ${request.url}. " +
+            Log.w(TAG, "Rate limited (429) on $path. " +
                     "Retry $retryCount/$MAX_RETRIES after ${waitTime}ms (total: ${totalWaitTime + waitTime}ms)")
 
             // Close the previous response before retrying
@@ -111,7 +113,7 @@ class RateLimitInterceptor @Inject constructor() : Interceptor {
         }
 
         if (response.code == HTTP_TOO_MANY_REQUESTS) {
-            Log.e(TAG, "Rate limit retry exhausted for ${request.url} after ${totalWaitTime}ms total wait time")
+            Log.e(TAG, "Rate limit retry exhausted for $path after ${totalWaitTime}ms total wait time")
         }
 
         return response

@@ -21,13 +21,13 @@ package com.pingolin.track.service
 /**
  * What a push message asks this app to do: the one decision every transport shares.
  *
- * A push is a signal, never content. The server sends mobile devices exactly six
+ * A push is a signal, never content. The server sends mobile devices exactly seven
  * types, all content-free: `tickle` (a notification row is waiting; fetch it over our
  * own authenticated connection and render that), `wake_location`, `alerts_check`,
  * `identities_check` (a restore of pre-reset data; look again), `sos_refresh` (an SOS
- * was sealed again; look again, quietly) and `privacy_check` (this account's privacy
- * changed in a circle; read the circle list again, quietly). Nothing else in a message
- * is read.
+ * was sealed again; look again, quietly), `privacy_check` (this account's privacy
+ * changed in a circle; read the circle list again, quietly) and `places_check` (a place
+ * was edited; read the places again, quietly). Nothing else in a message is read.
  *
  * That matters most for UnifiedPush. A distributor delivers an unsigned, unencrypted
  * POST to an endpoint URL, so whoever runs the distributor (often a public ntfy
@@ -68,6 +68,12 @@ internal object PushSignals {
          */
         REFRESH_PRIVACY,
 
+        /**
+         * Read the places again at once, quietly: one this account can see was edited. Nothing says which, or what
+         * changed; a place that moved is found by comparing (PlaceMoves).
+         */
+        REFRESH_PLACES,
+
         /** A message with no type at all: nothing we sent. */
         IGNORE,
     }
@@ -97,6 +103,10 @@ internal object PushSignals {
         // A privacy change of this account's: no ids, no row, no sound. A forged one makes
         // the app read its own circle list, which the 5-minute refresh does anyway.
         type == "privacy_check" -> Action.REFRESH_PRIVACY
+
+        // A place edited, by its owner on any device: no ids, no row, no sound. A forged one makes the
+        // app read its own places, which the tracking service does every 15 minutes anyway.
+        type == "places_check" -> Action.REFRESH_PLACES
 
         // `tickle`, and any other type, including typed payloads (sos_alert,
         // place_alert_enter, ...): fetch, never render.
@@ -144,6 +154,7 @@ internal object PushSignals {
             Action.FETCH_NOTIFICATIONS -> com.pingolin.track.worker.NotificationTickleWorker.runNow(context)
             Action.CHECK_OWN_ALERTS -> com.pingolin.track.worker.AlertsCheckWorker.runNow(context)
             Action.REFRESH_PRIVACY -> com.pingolin.track.worker.PrivacyCheckWorker.runNow(context)
+            Action.REFRESH_PLACES -> com.pingolin.track.worker.PlacesCheckWorker.runNow(context)
             Action.REFRESH_SOS -> com.pingolin.track.worker.SosRefreshWorker.runNow(context)
             Action.CHECK_IDENTITIES -> com.pingolin.track.worker.IdentitiesCheckWorker.runNow(context)
             Action.WAKE_LOCATION -> com.pingolin.track.receiver.WatchdogAlarmReceiver.scheduleSoon(context)

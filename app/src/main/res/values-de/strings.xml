@@ -39,6 +39,8 @@
     <string name="coord_export_points">Punkte: %d</string>
     <string name="coord_export_button">JSON exportieren</string>
     <string name="places_edit">Ort bearbeiten</string>
+    <string name="place_pick_on_map">Auf der Karte wählen</string>
+    <string name="place_alerts_move_with_it">Benachrichtigungen für diesen Ort ziehen mit um.</string>
     <string name="places_delete">Ort löschen</string>
     <string name="navigate_back">Zurück</string>
     <string name="send_now_sent">Standort an %1$s gesendet</string>
@@ -1708,6 +1710,8 @@
     <string name="notif_place_departure_title">Ort verlassen</string>
     <string name="notif_place_visit_title">Besuch</string>
     <string name="notif_place_alert_title">Orts-Benachrichtigung</string>
+    <string name="notif_place_moved_title">Ort verschoben</string>
+    <string name="notif_place_moved_body">%1$s wurde verschoben. Deine Benachrichtigung zieht mit um.</string>
     <string name="notif_place_arrived">%1$s ist angekommen: %2$s</string>
     <string name="notif_place_left">%1$s ist aufgebrochen: %2$s</string>
     <string name="notif_place_arrived_somewhere">%1$s ist an einem Ort angekommen</string>

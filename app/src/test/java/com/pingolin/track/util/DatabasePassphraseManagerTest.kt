@@ -649,6 +649,35 @@ class DatabasePassphraseManagerTest {
     }
 
     @Test
+    fun `whether the database has its key is remembered across starts, and forgotten with the passphrase`() {
+        manager().getPassphrase()
+        assertFalse(manager().databaseHasItsKey)
+        manager().databaseHasItsKey = true
+        assertTrue(manager().databaseHasItsKey)
+        manager().clearPassphrase()
+        assertFalse(manager().databaseHasItsKey)
+    }
+
+    @Test
+    fun `a database that goes takes a copy left beside it along`() {
+        val left = listOf("-new", "-new-wal", "-new-shm", "-new-journal").map { File(database.path + it) }
+        // Signed out in a process that ended since: no passphrase, and the files are still there.
+        (left + database).forEach { it.writeText("rows") }
+        manager().getPassphrase()
+        assertEquals(emptyList<File>(), (left + database).filter { it.exists() })
+        // Made again because its seal is gone.
+        oldPhone()
+        left.forEach { it.writeText("rows") }
+        vault.keys.clear()
+        manager().getPassphrase()
+        assertEquals(emptyList<File>(), (left + database).filter { it.exists() })
+        // Deleted at a sign-out.
+        (left + database).forEach { it.writeText("rows") }
+        manager().clearPassphrase(deleteDatabase = true)
+        assertEquals(emptyList<File>(), (left + database).filter { it.exists() })
+    }
+
+    @Test
     fun `sign-out removes both keys, the seal, and the note`() {
         val m = manager()
         m.getPassphrase()

@@ -29,6 +29,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.pingolin.track.R
 import com.pingolin.track.data.local.entity.NotificationEntity
+import com.pingolin.track.domain.placealerts.CrossingRows
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -137,7 +138,7 @@ class NotificationsAdapter(
             // send the field), and day-only, since a UTC bucket carries no clock
             // time to show.
             val timeFormat = android.text.format.DateFormat.getTimeFormat(itemView.context)
-            tvTime.text = notification.createdAt
+            tvTime.text = CrossingRows.happenedAt(notification)
                 ?.let { millis ->
                     notificationTimestampLabel(itemView.context, millis, { timeFormat.format(java.util.Date(it)) })
                 }

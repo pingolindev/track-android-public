@@ -237,10 +237,12 @@ class CircleListCopyTest {
         assertTrue(h.locked())
         assertEquals(LockedCircle.PLACEHOLDER_NAME, rows.getValue(fam).name)
         assertEquals("the start-up load", 1, identityGets)
+        coVerify(exactly = 0) { h.locationRepository.onIdentitiesRestored() }
 
         // The restore in the account portal; then the app comes to the foreground. No push, no restart.
         identityAnswers += listOf("before-reset")
         h.repository.onForegroundIdentities()
+        coVerify(exactly = 1) { h.locationRepository.onIdentitiesRestored() }
 
         assertEquals("the foreground looked again", 2, identityGets)
         assertEquals(1, restored)

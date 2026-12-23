@@ -34,16 +34,16 @@ import androidx.security.crypto.MasterKey
  * behind this function, not five call sites each getting the data
  * migration right.
  *
- *   It is deliberately not a migration: same file names, same default master key,
- *   same AES256_SIV/AES256_GCM schemes, so every existing install reads exactly
- *   the bytes it wrote. Nothing to migrate, nothing to lose.
+ * It is deliberately not a migration: same file names, same default master key,
+ * same AES256_SIV/AES256_GCM schemes, so every existing install reads exactly the
+ * bytes it wrote. Nothing to migrate, nothing to lose.
  *
- * Why that caution matters
- *   Moving a store onto a new file and clearing the old one can wipe the SDK's
- *   key file on first launch, and with it users' E2EE keys, so they would have to
- *   sign out and back in to re-derive them from the server. Any change here
- *   migrates LAZILY on read, never bulk-converts-then-clears, and never deletes
- *   the old file. See the note in AppModule.provideEncryptedSharedPreferences.
+ * Moving a store onto a new file and clearing the old one can wipe the SDK's
+ * key file on first launch, and with it users' E2EE keys, so they would have
+ * to sign out and back in to re-derive them from the server. Any change here
+ * migrates lazily on read, never bulk-converts-then-clears, and never
+ * deletes the old file. See the note in
+ * AppModule.provideEncryptedSharedPreferences.
  *
  * Callers keep their own error handling
  *   This only constructs. It does not catch: SessionManager turns a failure into a

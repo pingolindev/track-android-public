@@ -43,13 +43,13 @@ import kotlin.math.sqrt
  * not behind `android.permission.ACTIVITY_RECOGNITION` (that guards the Play
  * services API and the step counter), so nothing here prompts the user.
  *
- * Why there is only one of these
- * Both flavours use this rather than Play services Activity Recognition, which
- * needs ACTIVITY_RECOGNITION. Declaring that makes Play class the app as using a
- * sensitive permission and ask it to declare health features (on top of the
- * ACCESS_BACKGROUND_LOCATION declaration a location-sharing app already carries)
- * to power nothing more than the choice of a GPS poll interval. This uses no
- * Google artifacts, which is what lets it live in `src/main` at all (see
+ * Both flavours use this rather than Play services Activity Recognition,
+ * which needs ACTIVITY_RECOGNITION. Declaring that makes Play class the
+ * app as using a sensitive permission and ask it to declare health
+ * features (on top of the ACCESS_BACKGROUND_LOCATION declaration a
+ * location-sharing app already carries) to power nothing more than the
+ * choice of a GPS poll interval. This uses no Google artifacts, which is
+ * what lets it live in `src/main` at all (see
  * `MainSourceSetIsGoogleFreeTest`).
  *
  * `LocationTrackingService` injects it, calls `start()`/`stop()` and collects

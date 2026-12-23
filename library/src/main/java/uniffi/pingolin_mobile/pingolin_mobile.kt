@@ -1337,6 +1337,8 @@ external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_member_pq
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_own_pq_only(
 ): Short
+external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_retired_personal_copy(
+): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_key_store_status(
 ): Short
 external fun uniffi_pingolin_mobile_checksum_method_cryptomanager_load_persisted_keys(
@@ -2192,6 +2194,8 @@ external fun uniffi_pingolin_mobile_fn_method_cryptomanager_keep_member_pq_only(
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_keep_own_pq_only(`ptr`: Long,`userId`: RustBuffer.ByValue,`signatureB64`: RustBuffer.ByValue,`mldsaSignatureB64`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_pingolin_mobile_fn_method_cryptomanager_keep_retired_personal_copy(`ptr`: Long,`userId`: RustBuffer.ByValue,`encryptedKey`: RustBuffer.ByValue,`senderPublicKey`: RustBuffer.ByValue,`keyVersion`: Int,`wrapSignatureHex`: RustBuffer.ByValue,`pqWrapHex`: RustBuffer.ByValue,`pqWrapSignatureHex`: RustBuffer.ByValue,`pqWrapSignatureMldsaHex`: RustBuffer.ByValue,`retiredAt`: Long,`recordedPseudonym`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_key_store_status(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_pingolin_mobile_fn_method_cryptomanager_load_persisted_keys(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2791,7 +2795,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_func_is_sealed_backup_file() != 36263.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_func_login_key_from_bcrypt() != 13432.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_func_login_key_from_bcrypt() != 52858.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_func_open_backup_file() != 25733.toShort()) {
@@ -3001,7 +3005,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_ensure_tier3() != 2054.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_follow_lists_version() != 55319.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_follow_lists_version() != 37877.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cityindex_is_country_tier_loaded() != 44594.toShort()) {
@@ -3061,7 +3065,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_note_share_seal() != 30922.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption() != 24732.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption() != 44827.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_check_personal_key_adoption_from_seal() != 38836.toShort()) {
@@ -3241,7 +3245,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_evaluate_inactivity_alert() != 61097.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_evaluate_place_alert() != 57523.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_evaluate_place_alert() != 17578.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_export_member_pins() != 46578.toShort()) {
@@ -3343,10 +3347,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_is_current_key_version() != 41381.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_member_pq_only() != 65170.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_member_pq_only() != 41883.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_own_pq_only() != 19226.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_own_pq_only() != 57650.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_keep_retired_personal_copy() != 22583.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_key_store_status() != 34513.toShort()) {
@@ -3457,7 +3464,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_avatar() != 32025.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_circle_key_for_member() != 18483.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_seal_circle_key_for_member() != 63484.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_cryptomanager_sign_circle_creation_wrap() != 52835.toShort()) {
@@ -3775,7 +3782,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_clear_cache() != 1209.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_place_tiles_loaded_within() != 20287.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_place_tiles_loaded_within() != 37940.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_and_neighbors_loaded() != 23003.toShort()) {
@@ -3790,13 +3797,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tile_loaded_by_id() != 55046.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids() != 12267.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids() != 56010.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_ensure_tiles_loaded_by_ids_within() != 8270.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_farther_rings() != 54651.toShort()) {
+    if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_farther_rings() != 21827.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pingolin_mobile_checksum_method_tilegeocoder_fetch_manifest() != 37568.toShort()) {
@@ -7689,11 +7696,9 @@ public interface CityIndexInterface {
      * The town lists the manifest names (`TileGeocoder::cities_version`). When
      * it is not the version the lists here were last checked under, each one
      * is asked about again at its next search instead of up to a week later
-     * (`CITY_LIST_RECHECK_MS`). Otherwise a phone keeps searching with
-     * lists from before a publish (no region names), and takes "roma"
-     * for Roma, TX, which the new lists put after Rome. The web fetches
-     * its lists again on the same field. The lists of well-known places are
-     * not in it.
+     * (`CITY_LIST_RECHECK_MS`): lists from before a publish can rank a name
+     * otherwise than the new ones. The web fetches its lists again on the
+     * same field. The lists of well-known places are not in it.
      */
     fun `followListsVersion`(`version`: kotlin.String)
     
@@ -8003,11 +8008,9 @@ open class CityIndex: Disposable, AutoCloseable, CityIndexInterface
      * The town lists the manifest names (`TileGeocoder::cities_version`). When
      * it is not the version the lists here were last checked under, each one
      * is asked about again at its next search instead of up to a week later
-     * (`CITY_LIST_RECHECK_MS`). Otherwise a phone keeps searching with
-     * lists from before a publish (no region names), and takes "roma"
-     * for Roma, TX, which the new lists put after Rome. The web fetches
-     * its lists again on the same field. The lists of well-known places are
-     * not in it.
+     * (`CITY_LIST_RECHECK_MS`): lists from before a publish can rank a name
+     * otherwise than the new ones. The web fetches its lists again on the
+     * same field. The lists of well-known places are not in it.
      */override fun `followListsVersion`(`version`: kotlin.String)
         = 
     callWithHandle {
@@ -8435,9 +8438,10 @@ public interface CryptoManagerInterface {
     /**
      * Should this device adopt the SERVER's copy of the account's personal
      * key? `Adopt` only when all of these hold:
-     * (a) no personal key this device holds (either slot, any version,
-     * retired ones included, so a retired key is never adopted again)
-     * derives `recorded_pseudonym`;
+     * (a) neither a personal key in use here nor one this device gave up
+     * (either slot) derives `recorded_pseudonym`, so a key given up here
+     * is never adopted again; one kept from the server's list to read
+     * with (`keep_retired_personal_copy`) doesn't count;
      * (b) the server's copy does;
      * (c) the copy's wrap signature verifies under this account's OWN
      * signing key, the one this device holds. The server echoes no
@@ -9071,8 +9075,8 @@ public interface CryptoManagerInterface {
      *
      * The Pingolin apps do not call this: each client evaluates place alerts
      * with its own rules (`PlaceAlertRules` in the Track Android and iOS apps,
-     * and a TypeScript copy in the web client). Do not wire new rules in here
-     * expecting the clients to pick them up; they will not.
+     * and a TypeScript copy in the web client). A rule added here reaches none
+     * of them.
      *
      * This crate cannot reach the web client at all: there is no `wasm32`
      * target and no `wasm-bindgen` (see `Cargo.toml`: `crate-type` is
@@ -9398,8 +9402,7 @@ public interface CryptoManagerInterface {
     fun `isCurrentKeyVersion`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int): kotlin.Boolean
     
     /**
-     * A member's post-quantum-only statement for Track,
-     * verified and kept for good.
+     * A member's post-quantum-only statement for Track, verified and kept for good.
      *
      * An account can sign a one-way statement: keys for it travel only as seals that stand
      * alone, and its signatures count only as pairs. This takes the statement's two signatures
@@ -9417,7 +9420,9 @@ public interface CryptoManagerInterface {
      * keys (so the new identity has made no statement), and an entry that does not read is
      * left as it is (`Unreadable`).
      *
-     * Nothing acts on a kept statement yet: this only keeps it.
+     * Once kept, the member is held to it on this device: a key is sealed only to the X-Wing key
+     * the statement names, a key not held yet is taken from them only as a seal signed by both
+     * halves, and their membership statements and heads count only as pairs.
      */
     fun `keepMemberPqOnly`(`circleId`: kotlin.String, `userId`: kotlin.String, `pqOnlySignatureHex`: kotlin.String, `pqOnlyMldsaSignatureHex`: kotlin.String): PqOnlyKeep
     
@@ -9425,9 +9430,47 @@ public interface CryptoManagerInterface {
      * This account's OWN post-quantum-only statement for Track, as `/auth/me` serves it
      * (base64), verified under the keys this device holds itself (its signing and sharing
      * keys, and the X-Wing and ML-DSA keys its root gives) and kept like a member's.
-     * `NotPinned` until those keys are all here. Nothing acts on it yet.
+     * `NotPinned` until those keys are all here. Once kept, this account is held to pairs
+     * on this device: a membership statement, a record or a head it cannot sign as one is refused.
      */
     fun `keepOwnPqOnly`(`userId`: kotlin.String, `signatureB64`: kotlin.String, `mldsaSignatureB64`: kotlin.String): PqOnlyKeep
+    
+    /**
+     * Keep a personal key the account has replaced, to read with only, from one
+     * of the copies the server lists as retired (`GET
+     * /api/v1/users/me/self-key/retired`). A device that signs in after the
+     * replacement gets the new key alone; what was sealed under the old one
+     * (places, privacy zones, the account's own history, its picture's key)
+     * opens here once that key is kept.
+     *
+     * The copy's fields are the ones `store_circle_key_with_seal` takes:
+     * `encrypted_key` is the wrap's nonce and ciphertext in hex, empty, like
+     * `sender_public_key`, for a copy that is an X-Wing seal alone.
+     * `retired_at` is when the server says it was replaced (unix seconds).
+     * `recorded_pseudonym` is the account's recorded pseudonym, as for
+     * `check_personal_key_adoption`, read after the list: a key that is
+     * recorded again by then is not taken for a replaced one.
+     *
+     * A copy counts only if this account signed it, under the signing key held
+     * here or that of the restored identity that opens it. A seal counts only
+     * with both halves of its signature, and once this account's
+     * post-quantum-only statement is kept here, only such a seal does. The copy
+     * has to open with the keys this device holds, and the recorded key has to
+     * be the personal key in use in every slot that holds one (the nil UUID,
+     * and track-android's "self"). Each of those slots gets the key, in this
+     * one call.
+     *
+     * The kept key is never in use, sealed under, signed, published or handed
+     * on. It isn't one this device gave up either: if the account goes back to
+     * it, `adopt_personal_key` takes it. At most 50 are kept; past that, the
+     * one replaced longest ago goes. They are stored and cleared with the other
+     * keys.
+     *
+     * Call it for each copy listed, newest first, once the published copy is
+     * stored or adopted in every slot the app uses, and again at every start:
+     * for a key held already it changes nothing.
+     */
+    fun `keepRetiredPersonalCopy`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?, `pqWrapHex`: kotlin.String?, `pqWrapSignatureHex`: kotlin.String?, `pqWrapSignatureMldsaHex`: kotlin.String?, `retiredAt`: kotlin.Long, `recordedPseudonym`: kotlin.String): RetiredCopyKeep
     
     /**
      * The key store's state: what the last load found, and whether
@@ -9803,11 +9846,10 @@ public interface CryptoManagerInterface {
      * `recipient_signing_pubkey_hex`, the signing key this device CONFIRMED for them, and name
      * `recipient_sharing_pubkey_hex`, the sharing key it confirmed. A key the server alone
      * vouches for is never sealed to. This account's own copy (recipient = sender) is sealed
-     * to the key its root gives, and only as a pair:
-     * should its ML-DSA half not be made there is no seal, because a reader takes an own-copy
-     * seal only with its half. Ok(None) when anything is missing or does not verify: the
-     * classical wrap then goes alone, as before. A personal key slot is refused (an error):
-     * the personal key is never sealed to anyone.
+     * to the key its root gives, and only as a pair: should its ML-DSA half not be made there
+     * is no seal, because a reader takes an own-copy seal only with its half. Ok(None) when
+     * anything is missing or does not verify: the classical wrap then goes alone, as before. A
+     * personal key slot is refused (an error): the personal key is never sealed to anyone.
      */
     fun `sealCircleKeyForMember`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `domain`: kotlin.String, `recipientSharingPubkeyHex`: kotlin.String?, `recipientSigningPubkeyHex`: kotlin.String?, `recipientKemPubkeyHex`: kotlin.String?, `kemStatementSignatureHex`: kotlin.String?): CircleKeySeal?
     
@@ -10512,9 +10554,10 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     /**
      * Should this device adopt the SERVER's copy of the account's personal
      * key? `Adopt` only when all of these hold:
-     * (a) no personal key this device holds (either slot, any version,
-     * retired ones included, so a retired key is never adopted again)
-     * derives `recorded_pseudonym`;
+     * (a) neither a personal key in use here nor one this device gave up
+     * (either slot) derives `recorded_pseudonym`, so a key given up here
+     * is never adopted again; one kept from the server's list to read
+     * with (`keep_retired_personal_copy`) doesn't count;
      * (b) the server's copy does;
      * (c) the copy's wrap signature verifies under this account's OWN
      * signing key, the one this device holds. The server echoes no
@@ -11854,8 +11897,8 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      *
      * The Pingolin apps do not call this: each client evaluates place alerts
      * with its own rules (`PlaceAlertRules` in the Track Android and iOS apps,
-     * and a TypeScript copy in the web client). Do not wire new rules in here
-     * expecting the clients to pick them up; they will not.
+     * and a TypeScript copy in the web client). A rule added here reaches none
+     * of them.
      *
      * This crate cannot reach the web client at all: there is no `wasm32`
      * target and no `wasm-bindgen` (see `Cargo.toml`: `crate-type` is
@@ -12564,8 +12607,7 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
 
     
     /**
-     * A member's post-quantum-only statement for Track,
-     * verified and kept for good.
+     * A member's post-quantum-only statement for Track, verified and kept for good.
      *
      * An account can sign a one-way statement: keys for it travel only as seals that stand
      * alone, and its signatures count only as pairs. This takes the statement's two signatures
@@ -12583,7 +12625,9 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * keys (so the new identity has made no statement), and an entry that does not read is
      * left as it is (`Unreadable`).
      *
-     * Nothing acts on a kept statement yet: this only keeps it.
+     * Once kept, the member is held to it on this device: a key is sealed only to the X-Wing key
+     * the statement names, a key not held yet is taken from them only as a seal signed by both
+     * halves, and their membership statements and heads count only as pairs.
      */
     @Throws(MobileException::class)override fun `keepMemberPqOnly`(`circleId`: kotlin.String, `userId`: kotlin.String, `pqOnlySignatureHex`: kotlin.String, `pqOnlyMldsaSignatureHex`: kotlin.String): PqOnlyKeep {
             return FfiConverterTypePqOnlyKeep.lift(
@@ -12603,7 +12647,8 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * This account's OWN post-quantum-only statement for Track, as `/auth/me` serves it
      * (base64), verified under the keys this device holds itself (its signing and sharing
      * keys, and the X-Wing and ML-DSA keys its root gives) and kept like a member's.
-     * `NotPinned` until those keys are all here. Nothing acts on it yet.
+     * `NotPinned` until those keys are all here. Once kept, this account is held to pairs
+     * on this device: a membership statement, a record or a head it cannot sign as one is refused.
      */
     @Throws(MobileException::class)override fun `keepOwnPqOnly`(`userId`: kotlin.String, `signatureB64`: kotlin.String, `mldsaSignatureB64`: kotlin.String): PqOnlyKeep {
             return FfiConverterTypePqOnlyKeep.lift(
@@ -12612,6 +12657,54 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
     UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_keep_own_pq_only(
         it,
         FfiConverterString.lower(`userId`),FfiConverterString.lower(`signatureB64`),FfiConverterString.lower(`mldsaSignatureB64`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Keep a personal key the account has replaced, to read with only, from one
+     * of the copies the server lists as retired (`GET
+     * /api/v1/users/me/self-key/retired`). A device that signs in after the
+     * replacement gets the new key alone; what was sealed under the old one
+     * (places, privacy zones, the account's own history, its picture's key)
+     * opens here once that key is kept.
+     *
+     * The copy's fields are the ones `store_circle_key_with_seal` takes:
+     * `encrypted_key` is the wrap's nonce and ciphertext in hex, empty, like
+     * `sender_public_key`, for a copy that is an X-Wing seal alone.
+     * `retired_at` is when the server says it was replaced (unix seconds).
+     * `recorded_pseudonym` is the account's recorded pseudonym, as for
+     * `check_personal_key_adoption`, read after the list: a key that is
+     * recorded again by then is not taken for a replaced one.
+     *
+     * A copy counts only if this account signed it, under the signing key held
+     * here or that of the restored identity that opens it. A seal counts only
+     * with both halves of its signature, and once this account's
+     * post-quantum-only statement is kept here, only such a seal does. The copy
+     * has to open with the keys this device holds, and the recorded key has to
+     * be the personal key in use in every slot that holds one (the nil UUID,
+     * and track-android's "self"). Each of those slots gets the key, in this
+     * one call.
+     *
+     * The kept key is never in use, sealed under, signed, published or handed
+     * on. It isn't one this device gave up either: if the account goes back to
+     * it, `adopt_personal_key` takes it. At most 50 are kept; past that, the
+     * one replaced longest ago goes. They are stored and cleared with the other
+     * keys.
+     *
+     * Call it for each copy listed, newest first, once the published copy is
+     * stored or adopted in every slot the app uses, and again at every start:
+     * for a key held already it changes nothing.
+     */override fun `keepRetiredPersonalCopy`(`userId`: kotlin.String, `encryptedKey`: kotlin.String, `senderPublicKey`: kotlin.String, `keyVersion`: kotlin.Int, `wrapSignatureHex`: kotlin.String?, `pqWrapHex`: kotlin.String?, `pqWrapSignatureHex`: kotlin.String?, `pqWrapSignatureMldsaHex`: kotlin.String?, `retiredAt`: kotlin.Long, `recordedPseudonym`: kotlin.String): RetiredCopyKeep {
+            return FfiConverterTypeRetiredCopyKeep.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_pingolin_mobile_fn_method_cryptomanager_keep_retired_personal_copy(
+        it,
+        FfiConverterString.lower(`userId`),FfiConverterString.lower(`encryptedKey`),FfiConverterString.lower(`senderPublicKey`),FfiConverterInt.lower(`keyVersion`),FfiConverterOptionalString.lower(`wrapSignatureHex`),FfiConverterOptionalString.lower(`pqWrapHex`),FfiConverterOptionalString.lower(`pqWrapSignatureHex`),FfiConverterOptionalString.lower(`pqWrapSignatureMldsaHex`),FfiConverterLong.lower(`retiredAt`),FfiConverterString.lower(`recordedPseudonym`),_status)
 }
     }
     )
@@ -13401,11 +13494,10 @@ open class CryptoManager: Disposable, AutoCloseable, CryptoManagerInterface
      * `recipient_signing_pubkey_hex`, the signing key this device CONFIRMED for them, and name
      * `recipient_sharing_pubkey_hex`, the sharing key it confirmed. A key the server alone
      * vouches for is never sealed to. This account's own copy (recipient = sender) is sealed
-     * to the key its root gives, and only as a pair:
-     * should its ML-DSA half not be made there is no seal, because a reader takes an own-copy
-     * seal only with its half. Ok(None) when anything is missing or does not verify: the
-     * classical wrap then goes alone, as before. A personal key slot is refused (an error):
-     * the personal key is never sealed to anyone.
+     * to the key its root gives, and only as a pair: should its ML-DSA half not be made there
+     * is no seal, because a reader takes an own-copy seal only with its half. Ok(None) when
+     * anything is missing or does not verify: the classical wrap then goes alone, as before. A
+     * personal key slot is refused (an error): the personal key is never sealed to anyone.
      */
     @Throws(MobileException::class)override fun `sealCircleKeyForMember`(`circleId`: kotlin.String, `keyVersion`: kotlin.Int, `senderUserId`: kotlin.String, `recipientUserId`: kotlin.String, `domain`: kotlin.String, `recipientSharingPubkeyHex`: kotlin.String?, `recipientSigningPubkeyHex`: kotlin.String?, `recipientKemPubkeyHex`: kotlin.String?, `kemStatementSignatureHex`: kotlin.String?): CircleKeySeal? {
             return FfiConverterOptionalTypeCircleKeySeal.lift(
@@ -17897,12 +17989,11 @@ public interface TileGeocoderInterface {
     /**
      * The place files of `tile_ids` (never their area files), loaded in the
      * order given, several at a time: the farther-away step of a place
-     * search. No part over `part_cap` bytes when
-     * given (a metered network, once the person asked), and no more than
-     * `total` bytes downloaded in all when given (8 MB by itself on an
-     * unmetered one). A place file already loaded costs nothing. The ids whose
-     * places are loaded after the call, in the order given, and the bytes
-     * downloaded: the next ring is given what is left of the total.
+     * search. No part over `part_cap` bytes when given (a metered network, once
+     * the person asked), and no more than `total` bytes downloaded in all when
+     * given (8 MB by itself on an unmetered one). A place file already loaded
+     * costs nothing. The ids whose places are loaded after the call, in the
+     * order given, and the bytes downloaded: the next ring is given what is left of the total.
      */
     fun `ensurePlaceTilesLoadedWithin`(`tileIds`: List<kotlin.String>, `partCap`: kotlin.UInt?, `total`: kotlin.UInt?): PlaceFilesLoaded
     
@@ -17947,7 +18038,7 @@ public interface TileGeocoderInterface {
     
     /**
      * Download and load several tiles by manifest id, each with its POI tile, up
-     * to four at a time: what a town's search needs at once (its index tiles, a
+     * to six at a time: what a town's search needs at once (its index tiles, a
      * shard's tiles). Ids the manifest doesn't hold are soft misses, as in
      * `ensure_tile_loaded_by_id`, and an id given twice is loaded once. How many
      * are loaded after the call.
@@ -17963,10 +18054,10 @@ public interface TileGeocoderInterface {
     fun `ensureTilesLoadedByIdsWithin`(`tileIds`: List<kotlin.String>, `maxBytes`: kotlin.UInt): kotlin.UInt
     
     /**
-     * The tiles a place search reads when it found nothing near the
-     * map: those of rings 2 and 3 around (`lat`, `lng`) that
-     * have a place file, each ring nearest first. Two empty rings while no
-     * manifest is loaded, or where no tile is under the point.
+     * The tiles a place search reads when it found nothing near the map: those
+     * of rings 2 and 3 around (`lat`, `lng`) that have a place file, each ring
+     * nearest first. Two empty rings while no manifest is loaded, or where no
+     * tile is under the point.
      */
     fun `fartherRings`(`lat`: kotlin.Double, `lng`: kotlin.Double): List<List<kotlin.String>>
     
@@ -18240,12 +18331,11 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     /**
      * The place files of `tile_ids` (never their area files), loaded in the
      * order given, several at a time: the farther-away step of a place
-     * search. No part over `part_cap` bytes when
-     * given (a metered network, once the person asked), and no more than
-     * `total` bytes downloaded in all when given (8 MB by itself on an
-     * unmetered one). A place file already loaded costs nothing. The ids whose
-     * places are loaded after the call, in the order given, and the bytes
-     * downloaded: the next ring is given what is left of the total.
+     * search. No part over `part_cap` bytes when given (a metered network, once
+     * the person asked), and no more than `total` bytes downloaded in all when
+     * given (8 MB by itself on an unmetered one). A place file already loaded
+     * costs nothing. The ids whose places are loaded after the call, in the
+     * order given, and the bytes downloaded: the next ring is given what is left of the total.
      */override fun `ensurePlaceTilesLoadedWithin`(`tileIds`: List<kotlin.String>, `partCap`: kotlin.UInt?, `total`: kotlin.UInt?): PlaceFilesLoaded {
             return FfiConverterTypePlaceFilesLoaded.lift(
     callWithHandle {
@@ -18349,7 +18439,7 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
     
     /**
      * Download and load several tiles by manifest id, each with its POI tile, up
-     * to four at a time: what a town's search needs at once (its index tiles, a
+     * to six at a time: what a town's search needs at once (its index tiles, a
      * shard's tiles). Ids the manifest doesn't hold are soft misses, as in
      * `ensure_tile_loaded_by_id`, and an id given twice is loaded once. How many
      * are loaded after the call.
@@ -18389,10 +18479,10 @@ open class TileGeocoder: Disposable, AutoCloseable, TileGeocoderInterface
 
     
     /**
-     * The tiles a place search reads when it found nothing near the
-     * map: those of rings 2 and 3 around (`lat`, `lng`) that
-     * have a place file, each ring nearest first. Two empty rings while no
-     * manifest is loaded, or where no tile is under the point.
+     * The tiles a place search reads when it found nothing near the map: those
+     * of rings 2 and 3 around (`lat`, `lng`) that have a place file, each ring
+     * nearest first. Two empty rings while no manifest is loaded, or where no
+     * tile is under the point.
      */override fun `fartherRings`(`lat`: kotlin.Double, `lng`: kotlin.Double): List<List<kotlin.String>> {
             return FfiConverterSequenceSequenceString.lift(
     callWithHandle {
@@ -24635,8 +24725,7 @@ public object FfiConverterTypePqOnlyKeep: FfiConverterRustBuffer<PqOnlyKeep> {
 
 
 /**
- * What this device has kept about an identity's post-quantum-only
- * statement.
+ * What this device has kept about an identity's post-quantum-only statement.
  */
 
 enum class PqOnlyKept {
@@ -25000,6 +25089,66 @@ public object FfiConverterTypeRefreshRecordKind: FfiConverterRustBuffer<RefreshR
     override fun allocationSize(value: RefreshRecordKind) = 4UL
 
     override fun write(value: RefreshRecordKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * What `keep_retired_personal_copy` did with a copy of a personal key the
+ * account has replaced.
+ */
+
+enum class RetiredCopyKeep {
+    
+    /**
+     * Its key is kept here now, to read with only: what was sealed under it
+     * opens from now on.
+     */
+    ADDED,
+    /**
+     * This device holds its key already. Nothing to do.
+     */
+    ALREADY_HELD,
+    /**
+     * This device can't take any copy yet, and stored nothing: the personal
+     * key in use here isn't the recorded one in every slot that holds a key,
+     * no signing key is loaded, or the key store can't be read. Leave the
+     * rest of the list, and ask again later with the list and the record read
+     * anew.
+     */
+    NOT_YET,
+    /**
+     * No key held here opens this copy. One made before a password reset may
+     * open once that identity is restored here. Go on with the next copy.
+     */
+    CANNOT_OPEN,
+    /**
+     * The copy doesn't count: it is malformed, it isn't signed by this account
+     * as it has to be, or this device already keeps as many keys as it can,
+     * all of them replaced more recently. Go on with the next copy.
+     */
+    REFUSED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRetiredCopyKeep: FfiConverterRustBuffer<RetiredCopyKeep> {
+    override fun read(buf: ByteBuffer) = try {
+        RetiredCopyKeep.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: RetiredCopyKeep) = 4UL
+
+    override fun write(value: RetiredCopyKeep, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -27863,8 +28012,7 @@ public object FfiConverterMapStringSequenceString: FfiConverterRustBuffer<Map<ko
         /**
          * The login key, standard base64 of BLAKE3 derive_key("pingolin.login_key.v1", the bcrypt
          * output as UTF-8), for a client that runs bcrypt itself (both Android apps). The same bcrypt
-         * output its SRP `x` starts from; the account site derives the same
-         * (auth account/src/lib/srp.ts loginKeyFromBcrypt).
+         * output its SRP `x` starts from; the account site derives the same key.
          */ fun `loginKeyFromBcrypt`(`bcryptOutput`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
     uniffiRustCall() { _status ->

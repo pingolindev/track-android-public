@@ -36,11 +36,14 @@ import com.pingolin.track.location.LocationUpdateListener
 import com.pingolin.track.location.LocationUpdateRequest
 import com.pingolin.track.util.QueueMonitor
 import com.pingolin.track.util.SessionManager
+import com.pingolin.track.util.messageForLogs
 import com.pingolin.track.util.Words
 import com.pingolin.track.util.hasKeyInUse
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +53,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.pingolin_mobile.CryptoManager
@@ -224,6 +230,8 @@ class LocationRepository @Inject constructor(
         com.pingolin.track.domain.privacyzones.PrivacyZoneLock.NONE,
     /** Whether a minor's phone is in Vermont: told with the registration, and looked at again with each upload. */
     private val vermontStatus: dagger.Lazy<com.pingolin.track.domain.vermont.VermontStatus>? = null,
+    /** This account's picture opens with a personal key too. Lazy: it holds this repository. */
+    private val avatars: dagger.Lazy<AvatarRepository>? = null,
 ) {
     /**
      * The (circle, member, fix time) of each of [rows] whose fix is already held with alerts on its
@@ -391,6 +399,16 @@ class LocationRepository @Inject constructor(
         /** Whether a refusal at [nowElapsedMs] may re-register, the last one at [lastElapsedMs] (null: never). */
         internal fun rejectionReregistrationDue(nowElapsedMs: Long, lastElapsedMs: Long?): Boolean =
             lastElapsedMs == null || nowElapsedMs - lastElapsedMs >= REJECTION_REREGISTRATION_COOLDOWN_MS
+
+        /** Well longer than the longest pause between two sends, half an hour in battery saver. */
+        internal const val REFUSAL_GOES_ON_MS = 2 * 60 * 60_000L
+
+        /**
+         * Whether a refusal at [nowElapsedMs] is the last one, at [lastElapsedMs] (null: never), still going on. A server
+         * that takes the registration and refuses the positions all the same must not cost a fix every time.
+         */
+        internal fun refusalGoesOn(nowElapsedMs: Long, lastElapsedMs: Long?): Boolean =
+            lastElapsedMs != null && nowElapsedMs - lastElapsedMs < REFUSAL_GOES_ON_MS
 
         /**
          * A circle the server refused as gone is checked against the circle list at most this often,
@@ -1184,6 +1202,46 @@ class LocationRepository @Inject constructor(
         return zones.known() && !zones.inZone(lat, lng)
     }
 
+    /** Whose live position left a circle out ([noteCircleLeftOut]); null when nobody's did. */
+    private val circleLeftOut = MutableStateFlow<String?>(null)
+
+    /**
+     * A live position of [account]'s left a circle out: after a sign-in or at a start, when the circles, their privacy
+     * settings or the privacy zones weren't here yet, or the server didn't have this phone registered and takes nothing
+     * from it. The schedule counts it as sent, and a kept one reaches the circle's history alone, so the circle would see
+     * nothing new until the next one, minutes later. One fresh position is due instead ([freshPositionDue]).
+     */
+    fun noteCircleLeftOut(account: String? = sessionManager.getUserId()) {
+        circleLeftOut.value = account
+    }
+
+    /**
+     * Emits when that fresh position is due: once the circles with their privacy settings and the zones ([zonesKnown])
+     * are all here and this phone is registered, one time however many positions came too early. Not when no circle would
+     * get it, and only for the account it was noted for. A push route that comes is registered elsewhere
+     * ([com.pingolin.track.util.PushTokenRetry]).
+     */
+    fun freshPositionDue(zonesKnown: Flow<Boolean>): Flow<Unit> = combine(
+        circleLeftOut,
+        zonesKnown,
+        registrations,
+        circleDao.observeAll().orWhenUnopenable(emptyList()),
+        privacySettingDao.observeAll().orWhenUnopenable(emptyList()),
+    ) { account, zones, _, circles, settings ->
+        val theirs = circles.map { circle -> settings.find { it.circleId == circle.id } }
+        val allHere = zones && theirs.isNotEmpty() && null !in theirs
+        val circleGetsIt = account == sessionManager.getUserId() && theirs.any { it != null && !it.isSharingPausedAt() && it.shareRealtime }
+        // Settled by this, whether or not a circle gets one. The registration is only waited for where one would.
+        account != null && allHere && (!circleGetsIt || sessionManager.isDeviceRegistered()) &&
+            circleLeftOut.compareAndSet(account, null) && circleGetsIt
+    }.filter { it }.map { }
+
+    /** Counts the times the server registered this phone, for [freshPositionDue]. */
+    private val registrations = MutableStateFlow(0)
+
+    /** A live position for a circle was handed to the stream since the last one the server refused was noted. */
+    @Volatile private var circleSentLive = false
+
     /** Send-now's send to [circleId]: what became of it, said as it is ([SendOutcome]). */
     suspend fun sendLocation(
         circleId: String,
@@ -1229,8 +1287,9 @@ class LocationRepository @Inject constructor(
                 return Result.success(SendOutcome.WAITING_FOR_CIRCLE)
             }
 
-            // Kept points for this circle go out first, as history (see sendEnvelope).
-            sendKeptBefore(listOf(circleId))
+            // Kept points for this circle go out first, as history (see sendEnvelope), but none
+            // of them hold an SOS point up while the zones they need aren't known.
+            if (privacyZones.known() || !currentKeyGate.ownSosActiveIn(circleId)) sendKeptBefore(listOf(circleId))
 
             // Fail-closed privacy priming (defense in depth): if this circle has no
             // local privacy row, coarsenRadiusMetersFor below fails open (null -> 0.0 ->
@@ -1366,7 +1425,7 @@ class LocationRepository @Inject constructor(
                 encryptedData = sessionResult.encrypted
                 locationKeyId = sessionResult.keyId
             } catch (e: Exception) {
-                Log.w(TAG, "Session key encryption failed, falling back to circle key: ${e.message}")
+                Log.w(TAG, "Session key encryption failed, falling back to circle key: ${e.messageForLogs()}")
                 encryptedData = if (senderPseudonym != null) {
                     cryptoManager.encryptLocationBound(circleId, sdkLocation, senderPseudonym)
                 } else {
@@ -1589,31 +1648,35 @@ class LocationRepository @Inject constructor(
             // Skipped for history replay: an old point is not our live position.
             publishSelfPosition(location, isHistoryReplay)
 
+            val live = !isHistoryReplay && !historyOnly
+            val circleTargetIds = targetIds.filter { it != SELF_CIRCLE_ID && it != SELF_CIRCLE_UUID }
             if (!ensureDeviceRegistered()) {
                 Log.e(TAG, "sendEnvelopeLocation failed: Device registration failed")
+                if (live && circleTargetIds.isNotEmpty()) noteCircleLeftOut(userId)
                 return Result.failure(IllegalStateException("Device registration failed"))
             }
 
             val deviceId = sessionManager.getDeviceId()
 
             // Circles whose key moved on without this device get nothing: a member
-            // removed since holds the key we would seal under. The exception is a circle
-            // where this user has an SOS active (mayStreamLocationTo). The point is still
+            // removed since holds the key we would seal under. The exception is a circle where
+            // this user has an SOS active (mayStreamLocationTo). The point is still
             // kept locally below, under the first target.
             // Privacy zones: every circle is sent a zone's centre while this phone is in one, never where it is.
             // Until this phone has the account's zones (PrivacyZoneRepository.known), what would go to a circle
             // is kept instead, and goes with the zones applied once they are known: a kept point is refused here
             // and stays kept, a liveness check-in ("here now") is not kept. The own (self) target is not a circle.
             // A circle where this account's own SOS is active gets the live point exact, as the SOS itself does.
+            // That point waits for no list of zones either: they are read beside it (settleBesideSos).
             val zones = privacyZones
-            val live = !isHistoryReplay && !historyOnly
-            if (live) zones.syncIfDue()
-            val circleTargetIds = targetIds.filter { it != SELF_CIRCLE_ID && it != SELF_CIRCLE_UUID }
             val sosTargetIds = if (live) circleTargetIds.filter { currentKeyGate.ownSosActiveIn(it) }.toSet() else emptySet()
             val zonedTargetIds = circleTargetIds - sosTargetIds
-            val zonesKnown = zonedTargetIds.isEmpty() || zones.known() || zones.sync()
+            val waits = sosTargetIds.isEmpty() || zones.known()
+            if (live && waits) zones.syncIfDue()
+            val zonesKnown = zonedTargetIds.isEmpty() || zones.known() || (waits && zones.sync())
             if (!zonesKnown) {
                 if (historyOnly) return Result.failure(IllegalStateException("Privacy zones not known yet; kept for later"))
+                if (live) noteCircleLeftOut(userId)
                 if (!livenessOnly && !isHistoryReplay) for (c in zonedTargetIds) queueForCircle(c, location, batteryLevel)
                 Log.d(TAG, "sendEnvelope: ${zonedTargetIds.size} circle(s) kept until this phone has the privacy zones")
             }
@@ -1622,10 +1685,11 @@ class LocationRepository @Inject constructor(
 
             val sealable = zoneTargets.filter { currentKeyGate.mayStreamLocationTo(it) }
             // What was kept for these circles while this device could not share with
-            // them goes out first, as history: just before this live point, so this
-            // point is the one that lands last, on a server that treats history as
-            // live, whatever lands last is the member's position.
-            if (!isHistoryReplay) sendKeptBefore(sealable)
+            // them goes out first, as history, just before this live point, so this
+            // point is the one that lands last: on a server that treats history as
+            // live, whatever lands last is the member's position. Without the zones none
+            // of it can go, and an SOS point doesn't wait to find that out.
+            if (!isHistoryReplay && zones.known()) sendKeptBefore(sealable)
             if (sealable.size < zoneTargets.size) {
                 Log.d(TAG, "sendEnvelope: ${zoneTargets.size - sealable.size} circle(s) skipped — this device does not hold their current key")
                 // Kept on the phone for them; not a liveness check-in, which
@@ -1854,6 +1918,8 @@ class LocationRepository @Inject constructor(
                 var handedOff = false
                 if (livenessOnly) livenessAttempted = true
                 if (!needsQueue) {
+                    // Said first: the server's refusal can come before the call returns.
+                    if (live && !isSelfTarget) circleSentLive = true
                     try {
                         if (livenessOnly) {
                             locationManager?.sendEnvelopeLivenessRefresh(
@@ -2026,6 +2092,10 @@ class LocationRepository @Inject constructor(
                     Log.w(TAG, "Device still refused; it re-registers again after the cooldown")
                     return@sdkCallback
                 }
+                // The refused position is lost, for the SDK doesn't send it again: owed to its account once it is
+                // registered, but not at every registration while the server goes on refusing.
+                val owedTo = sessionManager.getUserId().takeIf { circleSentLive && !refusalGoesOn(now, lastRejectionReregistrationAt) }
+                if (owedTo != null) circleSentLive = false
                 lastRejectionReregistrationAt = now
                 Log.w(TAG, "Device registration invalid, will re-register and restart streaming")
                 sessionManager.setDeviceRegistered(false)
@@ -2040,6 +2110,7 @@ class LocationRepository @Inject constructor(
                     } else {
                         Log.e(TAG, "Device re-registration failed")
                     }
+                    if (owedTo != null) noteCircleLeftOut(owedTo)
                 }
             }
 
@@ -2236,8 +2307,94 @@ class LocationRepository @Inject constructor(
      * Never creates a local-only key: if the server sync fails this returns false and
      * self-tracking stays off, because a divergent local key silently breaks every
      * other platform's view of this user's own history.
+     *
+     * With a key here, what the server knows about it follows ([settlePersonalKey]). While an own
+     * SOS is active nobody waits for that: every position comes this way, and those the SOS lets
+     * through are sealed with the circle's key and need none of it.
      */
     suspend fun ensurePersonalKeyExists(): Boolean {
+        val held = cryptoManager.hasKeyInUse(SELF_CIRCLE_ID)
+        if (!readyPersonalKey()) return false
+        if (currentKeyGate.ownSosActive()) settleBesideSos(held) else settlePersonalKey(held)
+        return true
+    }
+
+    @Volatile
+    private var besideSos: kotlinx.coroutines.Job? = null
+
+    /**
+     * [settlePersonalKey] beside an own SOS's positions, one at a time. The privacy zones are read
+     * here too while they aren't known, because those positions don't wait for them ([sendEnvelope]).
+     */
+    private fun settleBesideSos(held: Boolean) {
+        if (besideSos?.isActive == true) return
+        // Nothing waits for it, so nothing else would catch what goes wrong in it.
+        besideSos = replacedKeys.scope.launch { runCatching { settlePersonalKey(held, readsZones = true) } }
+    }
+
+    /**
+     * The personal key against what the server has: both slots against the account's record, for a
+     * key [held] here before, and then the keys this account has replaced ([ReplacedPersonalKeys]).
+     * Those are waited for only while the privacy zones aren't known here: they may be sealed under
+     * one, and until they open only an own SOS's live positions go to a circle.
+     *
+     * A key that has just come opens the zones for the first time, so they are read right away
+     * rather than with the first position: until then the map's sign says "Not sending".
+     */
+    private suspend fun settlePersonalKey(held: Boolean, readsZones: Boolean = !held) {
+        if (held) verifySelfKeySlots()
+        replacedKeys.keep(wait = !zonesKnown())
+        if (readsZones && !zonesKnown()) runCatching { privacyZones.sync() }
+    }
+
+    private fun zonesKnown(): Boolean = runCatching { privacyZones.known() }.getOrDefault(false)
+
+    /** The personal keys this account has replaced, kept here to read with. */
+    internal val replacedKeys = ReplacedPersonalKeys(
+        tracksApi, cryptoManager, sessionManager, now = { elapsedNow() }, onKept = { readAgainWithReplacedKeys() },
+    )
+
+    /**
+     * Keep the personal keys this account has replaced ([ReplacedPersonalKeys]): what is still
+     * sealed under one opens here then. For whatever reads the places or the privacy zones, before
+     * it does. Once done it costs a comparison; without a personal key in use it does nothing.
+     */
+    suspend fun keepReplacedPersonalKeys() = replacedKeys.keep()
+
+    /** An identity from before a password reset was restored: a replaced key that didn't open here may open now. */
+    suspend fun onIdentitiesRestored() {
+        replacedKeys.askAgain()
+        keepReplacedPersonalKeys()
+    }
+
+    /**
+     * Signed in, over a forced sign-out too, which keeps the keys and leaves the app running: what was found before
+     * doesn't count, nor the pause after a refusal, nor a circle left out in the session before.
+     */
+    fun onSignedIn() {
+        replacedKeys.askAgain()
+        circleLeftOut.value = null
+    }
+
+    /**
+     * A replaced personal key came to this phone: what may not have opened before is read again.
+     * The privacy zones first, while the caller waits: no live position but an own SOS's goes to
+     * a circle until they are known, and the caller may be a send. Then, off its path, the places
+     * with their alerts and geofences, and this account's picture.
+     */
+    private suspend fun readAgainWithReplacedKeys() {
+        runCatching { privacyZones.sync() }
+        currentCoroutineContext().ensureActive()
+        replacedKeys.scope.launch {
+            val circleIds = runCatching { circleDao.getAll().map { it.id } }.getOrDefault(emptyList())
+            runCatching { boundaryRepository.get().loadBoundariesForAllCircles(circleIds) }
+            ensureActive()
+            runCatching { avatars?.get()?.scheduleShareCheck() }
+        }
+    }
+
+    /** The personal key in use: held here and working, or taken from the server, or made. */
+    private suspend fun readyPersonalKey(): Boolean {
         // A key in use, not merely held: after a reset and a restore the slot can hold only
         // the old key, retired for reading old history (`hasCircleKey` counts it) and a
         // gate on "held" would never publish the new one below.
@@ -2274,10 +2431,11 @@ class LocationRepository @Inject constructor(
                 Log.d(TAG, "Migrating self key to also be stored under nil UUID...")
                 migratePersonalKeyToNilUuid()
             }
-            verifySelfKeySlots()
             return true
         }
 
+        // No personal key here, and so none of the replaced ones that were kept beside it.
+        replacedKeys.askAgain()
         return try {
             Log.d(TAG, "Checking server for existing self key...")
             val response = tracksApi.getSelfKey(sealAlone = sealAloneParam())
@@ -2813,13 +2971,15 @@ class LocationRepository @Inject constructor(
      * A wake from the server: run the check now rather than at the next hourly one when
      * `republish_requested` is set (another phone of this account can't use the published
      * copy; the holder's check decides whether anything is signed or published), or when the
-     * record names a personal key this phone doesn't hold (another device
-     * replaced the key, as a reset does). Until it adopts that key, this
-     * phone seals under the old one, whose fixes no reader shows as current.
+     * record names a personal key this phone doesn't hold (another device replaced the
+     * key). Until it adopts that one, this phone seals under the old key, whose
+     * fixes no reader shows as current. The keys the account has replaced are kept
+     * from here too: a phone nobody opens is only ever woken.
      */
     suspend fun onSilentWake() {
         val bundle = runCatching { tracksApi.getSelfKey(sealAlone = sealAloneParam()).body()?.data }.getOrNull() ?: return
         if (bundle.republishRequested || recordNamesAnotherKey(bundle)) verifySelfKeySlots(force = true)
+        keepReplacedPersonalKeys()
     }
 
     /** Whether the account's record names a personal key other than the one in use here. */
@@ -3263,7 +3423,7 @@ class LocationRepository @Inject constructor(
     /**
      * Whether a registration has to wait for the personal key: only when it carries no push route.
      *
-     * The server keeps nothing of a device but its push route (the encrypted name and type are
+     * The server registers a device only with a push route (the encrypted name and type are
      * accepted and discarded, empty ones too), and refuses every location send from a device
      * without one. So a registration carrying a token never waits for the key: dropping it
      * whenever the key isn't there yet gets the first sign-in's fixes refused.
@@ -3365,6 +3525,7 @@ class LocationRepository @Inject constructor(
                         return Registration.NO_PUSH_ROUTE
                     }
                     noRouteAttempt = null
+                    registrations.update { it + 1 }
                     Log.d(TAG, "Device registered successfully (pushToken=${pushToken != null}, endpoint=${pushEndpoint != null})")
                     return Registration.REGISTERED
                 }
@@ -4600,7 +4761,7 @@ class LocationRepository @Inject constructor(
                     cryptoManager.decryptLocationWithSessionKeyBoundForUser(circleId, encData, keyId, userId)
                         .opened(circleId)
                 } catch (e: Exception) {
-                    Log.w(TAG, "Session key decryption failed for $keyId, falling back to circle key: ${e.message}")
+                    Log.w(TAG, "Session key decryption failed for $keyId, falling back to circle key: ${e.messageForLogs()}")
                     cryptoManager.decryptLocationBoundForUser(
                         keyCircleId,
                         uniffi.pingolin_mobile.EncryptedData(
@@ -4651,7 +4812,7 @@ class LocationRepository @Inject constructor(
                             ciphertext = dto.encryptedPayload.ciphertext
                         )
                     )
-                    parseLocationFromJson(locationJson.text) to locationJson.keyVersion
+                    com.pingolin.track.util.PositionJson.parse(locationJson.text) to locationJson.keyVersion
                 }
             }
 
@@ -4725,8 +4886,8 @@ class LocationRepository @Inject constructor(
             } else {
                 "hasWrappedMsgKey=${wrappedMsgKey != null}, hasRowKeyId=${rowKeyId != null}"
             }
-            Log.e(TAG, "Failed to decrypt location for circle $circleId ($detail): ${e.message}")
-            DecryptionResult.DecryptionFailed(circleId, e.message ?: "Unknown error")
+            Log.e(TAG, "Failed to decrypt location for circle $circleId ($detail): ${e.messageForLogs()}")
+            DecryptionResult.DecryptionFailed(circleId, e.messageForLogs() ?: "Unknown error")
         }
     }
 
@@ -4747,40 +4908,6 @@ class LocationRepository @Inject constructor(
             Log.d(TAG, "v3 sender-verified location for circle $circleId")
         }
         return location to keyVersion
-    }
-
-    /**
-     * Parse location from JSON format (web-created locations).
-     * Supports both field naming conventions:
-     * - Web format: { lat, lng }
-     * - SDK format: { latitude, longitude, altitude, speed, heading, accuracy, timestamp, ... }
-     */
-    private fun parseLocationFromJson(json: String): uniffi.pingolin_mobile.Location {
-        val jsonObj = org.json.JSONObject(json)
-
-        val latitude = if (jsonObj.has("latitude")) {
-            jsonObj.getDouble("latitude")
-        } else {
-            jsonObj.getDouble("lat")
-        }
-
-        val longitude = if (jsonObj.has("longitude")) {
-            jsonObj.getDouble("longitude")
-        } else {
-            jsonObj.getDouble("lng")
-        }
-
-        return uniffi.pingolin_mobile.Location(
-            latitude = latitude,
-            longitude = longitude,
-            altitude = jsonObj.optDouble("altitude").takeIf { !it.isNaN() },
-            speed = jsonObj.optDouble("speed").takeIf { !it.isNaN() },
-            heading = jsonObj.optDouble("heading").takeIf { !it.isNaN() },
-            accuracy = jsonObj.optDouble("accuracy").takeIf { !it.isNaN() },
-            timestamp = jsonObj.optLong("timestamp", System.currentTimeMillis()),
-            batteryLevel = null,
-            isCharging = false
-        )
     }
 
     // ===== Session Keys =====
@@ -4918,6 +5045,8 @@ class LocationRepository @Inject constructor(
         approximateMembers.clear()
         // The signed-out account's own newest position (it is held per account as well).
         newestOwnFix.clear()
+        replacedKeys.forget()
+        circleLeftOut.value = null
     }
 }
 

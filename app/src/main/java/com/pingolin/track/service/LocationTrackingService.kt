@@ -68,6 +68,7 @@ import com.pingolin.track.data.local.entity.isSharingPausedAt
 import com.pingolin.track.util.storeRefusal
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.catch
 import javax.inject.Inject
 
 /**
@@ -264,8 +265,9 @@ class LocationTrackingService : Service() {
         getSystemService(Context.POWER_SERVICE) as? PowerManager
     }
 
-    // Set when motion transitions to MOVING, which causes the next fresh fix to bypass the
-    // distance/time filter so the trip anchor is the actual start of the trip.
+    // Set when motion transitions to MOVING; makes the next fresh fix bypass the
+    // distance/time filter so the trip anchor is the actual start of the trip. Set too for a
+    // circle that missed the last position (followCirclesLeftOut).
     @Volatile private var forceSendNextFix: Boolean = false
 
     // Last observed battery tier (0 = <20%, 1 = 20-50%, 2 = >=50% or charging).
@@ -283,6 +285,8 @@ class LocationTrackingService : Service() {
     @Volatile private var cachedActiveAlerts: List<PlaceAlertEntity> = emptyList()
     @Volatile private var lastCacheRefreshTime = 0L
     private val cacheRefreshIntervalMs = 5 * 60 * 1000L // Refresh every 5 minutes
+    /** The server's circle list was read since this service was made: only then does no circle here say there is none. */
+    @Volatile private var circleListRead = false
 
     /** What the ongoing notification may say about sharing; see [sharingNowFor]. */
     enum class SharingNow { SHARING, PAUSED, OFF }
@@ -1272,6 +1276,7 @@ class LocationTrackingService : Service() {
                 maybeSendLivenessCheckIn(force = force, answersWake = force)
             }
         }
+        followCirclesLeftOut()
 
         serviceScope.launch {
             try {
@@ -1284,6 +1289,26 @@ class LocationTrackingService : Service() {
             } catch (e: Exception) {
                 Log.w(TAG, "FGS cold-start importCircleKeys threw: ${e.message}")
             }
+        }
+    }
+
+    /**
+     * A circle that missed the last position, because it or this phone wasn't ready for it yet, gets the next one at once
+     * ([LocationRepository.freshPositionDue]). One fix is asked for now, and it goes whatever the schedule says, as a
+     * trip's first does, to the circles as they are read again then.
+     */
+    internal fun followCirclesLeftOut() {
+        serviceScope.launch {
+            locationRepository.freshPositionDue(privacyZones.knownNow)
+                // Never this service's end: the circles then wait for the schedule.
+                .catch { Log.w(TAG, "Circles left out aren't followed any more: ${it.javaClass.simpleName}") }
+                .collect {
+                    // Not sharing: the next start sends its first fix anyway.
+                    if (!isTracking) return@collect
+                    lastCacheRefreshTime = 0L
+                    forceSendNextFix = true
+                    requestPreciseFix("a circle missed the last position")
+                }
         }
     }
 
@@ -1311,7 +1336,8 @@ class LocationTrackingService : Service() {
             // cadence. refreshCircles only ever inserts (no prune), so a partial or failed
             // response can never blank the circles we already hold; on failure we simply fall
             // through to the retained local rows.
-            runCatching { circleRepository.refreshCircles() }
+            runCatching { circleRepository.refreshCircles().getOrThrow() }
+                .onSuccess { circleListRead = true }
                 .onFailure { Log.w(TAG, "refreshCircles failed; using retained local circles: ${it.message}") }
             cachedCircles = circleDao.getAll()
             cachedActiveAlerts = placeAlertDao.getActive()
@@ -2940,6 +2966,7 @@ class LocationTrackingService : Service() {
 
                 if (circles.isEmpty()) {
                     Log.d(TAG, "No circles found - sending for self-tracking only")
+                    if (!circleListRead) locationRepository.noteCircleLeftOut()
                     sharingNow = sharingNowFor(emptyList(), emptyMap(), System.currentTimeMillis())
                     val selfTargets = listOf(LocationRepository.SELF_CIRCLE_ID)
                     val result = if (decision == LocationSendDecision.LIVENESS) {
@@ -3037,6 +3064,7 @@ class LocationTrackingService : Service() {
                     // user's own history.
                     if (settings == null) {
                         Log.w(TAG, "Skipping circle ${circle.id} - privacy posture unknown (unprimed), fail closed")
+                        locationRepository.noteCircleLeftOut()
                         return@filter false
                     }
 

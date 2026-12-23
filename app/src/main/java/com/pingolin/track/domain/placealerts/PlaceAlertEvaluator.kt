@@ -278,7 +278,7 @@ class PlaceAlertEvaluator @Inject constructor(
                 if (usable.isEmpty()) continue
 
                 try {
-                    evaluateMember(geofence, place, watchedBy, userId, usable, now)
+                    evaluateMember(place, watchedBy, userId, usable, now)
                 } catch (e: Exception) {
                     Log.e(TAG, "Place-alert evaluation failed for place $placeId", e)
                 }
@@ -342,12 +342,21 @@ class PlaceAlertEvaluator @Inject constructor(
         radiusMeters = place.boundaryRadius ?: place.radius,
     )
 
+    /**
+     * Forget every member's standing at [placeIds], then run [write], which stores the places with their new centres,
+     * as one step: an evaluation runs wholly before it or wholly after it. The standing goes first, so a process that
+     * dies in between finds the move again instead of judging the new ring from the old one.
+     */
+    suspend fun <T> forgetting(placeIds: List<String>, write: suspend () -> T): T = stateGate.withLock {
+        for (id in placeIds) stateDao.deleteByPlace(id)
+        write()
+    }
+
     private suspend fun evaluateMember(
-        geofence: PlaceAlertRules.PlaceGeofence,
-        place: PlaceEntity,
+        listed: PlaceEntity,
         alerts: List<PlaceAlertEntity>,
         userId: String,
-        points: List<LocationEntity>,
+        usable: List<LocationEntity>,
         now: Long,
     ) {
         // Read state, reconcile and write it back as one atomic step.
@@ -362,7 +371,17 @@ class PlaceAlertEvaluator @Inject constructor(
         //
         // A separate mutex from [gate] on purpose: Mutex is not reentrant, and the
         // surfacing step below takes [gate], so sharing one would deadlock.
-        val reconciliation = stateGate.withLock {
+        val (place, reconciliation) = stateGate.withLock {
+            // Read again under the lock: the place may have moved since this batch began ([forgetting]).
+            val place = placeDao.getById(listed.id) ?: return
+            val geofence = geofenceOf(place)
+            // A fix from before the place moved says nothing about where it is now, however late it came.
+            val movedAt = PlaceMoveRule.unlessAhead(place.movedAt, now) ?: Long.MIN_VALUE
+            val points = usable.filter {
+                it.timestamp > movedAt &&
+                    PlaceAlertRules.canResolve(geofence, it.accuracy, it.zoneLocked == true)
+            }
+            if (points.isEmpty()) return
             val prior = stateDao.get(geofence.placeId, userId)?.let {
                 // A watermark kept from beyond the clock reads as none, and where they
                 // were stays: no reset, so no arrival fired again.
@@ -389,7 +408,7 @@ class PlaceAlertEvaluator @Inject constructor(
                     lastLocationAt = reconciled.state.lastLocationAt,
                 )
             )
-            reconciled
+            place to reconciled
         }
         if (reconciliation.crossings.isEmpty()) return
 
@@ -546,6 +565,8 @@ class PlaceAlertEvaluator @Inject constructor(
                     // a caught-up crossing lands in the timeline where it belongs.
                     createdDayBucket = dayBucket,
                     createdAt = surfacing.at,
+                    // What the list knows it by, beside the server's rows of the same crossing (CrossingRows).
+                    crossings = CrossingKey.write(surfacing.crossings.mapNotNull { CrossingKey.of(it) }),
                 )
             )
         } catch (e: Exception) {
@@ -720,6 +741,8 @@ class PlaceAlertEvaluator @Inject constructor(
         userId: String?,
         transition: PlaceAlertRules.Transition?,
         eventAt: Long?,
+        /** [eventAt] is the reporter's own sealed time, not when the server was told. */
+        eventAtOpened: Boolean = false,
     ): ServerPushOutcome {
         if (notificationId.isNullOrBlank()) return ServerPushOutcome.POST
         val now = System.currentTimeMillis()
@@ -736,7 +759,11 @@ class PlaceAlertEvaluator @Inject constructor(
                     shownDao.unpaired(PlaceAlertShownEntity.KIND_LOCAL, placeId, user),
                     transition?.wire,
                     eventAt,
+                    known = shownDao.about(placeId, user),
                 )
+                // Another push of a crossing the shade already shows: the server sends one for every alert that
+                // matched. By then the first has taken the pairing.
+                val again = local == null && eventAtOpened && shownAlready(placeId, user, transition, eventAt)
                 shownDao.insert(
                     PlaceAlertShownEntity(
                         notificationId = notificationId,
@@ -747,9 +774,13 @@ class PlaceAlertEvaluator @Inject constructor(
                         eventAt = eventAt,
                         shownAt = now,
                         // Paired already when the local copy has it: a later local pass pairs with nothing here.
-                        consumed = local != null,
+                        consumed = local != null || again,
                     )
                 )
+                if (again) {
+                    Log.d(TAG, "Another server place push of a crossing already shown — not posting it")
+                    return@withLock ServerPushOutcome.ALREADY_SHOWN
+                }
                 if (local != null) {
                     shownDao.consume(local.notificationId)
                     Log.d(TAG, "Server place push repeats the local copy already shown — not posting it")
@@ -763,6 +794,23 @@ class PlaceAlertEvaluator @Inject constructor(
             Log.e(TAG, "Server place push pairing failed; posting it", e)
             ServerPushOutcome.POST
         }
+    }
+
+    /** Whether a notification about this crossing is kept already, this phone's or a push's, paired or not. */
+    private suspend fun shownAlready(placeId: String, user: String, transition: PlaceAlertRules.Transition?, at: Long?): Boolean {
+        val pushed = CrossingKey.of(placeId, user, transition?.let { it == PlaceAlertRules.Transition.ENTER }, at) ?: return false
+        val known = shownDao.about(placeId, user).mapNotNull { row ->
+            CrossingKey.of(
+                row.placeId, row.userId,
+                when (row.transition) {
+                    PlaceAlertRules.Transition.ENTER.wire -> true
+                    PlaceAlertRules.Transition.EXIT.wire -> false
+                    else -> null
+                },
+                row.eventAt,
+            )
+        }
+        return known.any { CrossingRows.same(it, pushed, known) }
     }
 
     /** What [planServerPush] decided. */
@@ -791,6 +839,7 @@ class PlaceAlertEvaluator @Inject constructor(
             shownDao.unpaired(PlaceAlertShownEntity.KIND_SERVER, placeId, user),
             transition,
             crossedAt,
+            known = shownDao.about(placeId, user),
         ) ?: return null
         shownDao.consume(push.notificationId)
         return push.notificationId

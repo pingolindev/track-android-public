@@ -28,7 +28,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** Pingolin-Language: the screens' language on auth and Track calls, never on anonymous ones or crash reports. */
+/** Pingolin-Language: the screens' language on auth and Track calls. */
 class PingolinLanguageInterceptorTest {
 
     private val server = MockWebServer()
@@ -54,9 +54,7 @@ class PingolinLanguageInterceptorTest {
     }
 
     @Test
-    fun `never on an anonymous call or a crash report, never over the caller's value`() {
-        assertNull(sent("/api/v1/geocode/token", "X-Pingolin-Anon" to "1").getHeader("Pingolin-Language"))
-        assertNull(sent("/api/v1/diagnostics/crash-report").getHeader("Pingolin-Language"))
+    fun `never over the caller's value, and nothing while the language isn't known`() {
         assertEquals("de", sent("/api/v1/auth/me", "Pingolin-Language" to "de").getHeader("Pingolin-Language"))
         language = ""
         assertNull(sent("/api/v1/auth/me").getHeader("Pingolin-Language"))

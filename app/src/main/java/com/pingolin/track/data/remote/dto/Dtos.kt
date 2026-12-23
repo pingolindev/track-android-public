@@ -750,6 +750,8 @@ data class CircleKeyBundleResponse(
      * asked (within 7 days) for it to be put right.
      */
     @SerializedName("republish_requested") val republishRequested: Boolean = false,
+    /** Only in the list of the personal copies this account has replaced: when this one was (RFC 3339, for ServerTime). */
+    @SerializedName("retired_at") val retiredAt: String? = null,
 )
 
 /**
@@ -2199,7 +2201,16 @@ data class ReportBoundaryCrossingRequest(
      * server day-granularity timing (the plaintext timestamp is deprecated, the
      * encrypted timestamp is required, and a day bucket serves ranges).
      */
-    @SerializedName("encrypted_occurred_at") val encryptedOccurredAt: EncryptedPayload? = null
+    @SerializedName("encrypted_occurred_at") val encryptedOccurredAt: EncryptedPayload? = null,
+    /** Which code is which, for this crossing: a stored alert may still hold the ones of the circle's previous key. */
+    @SerializedName("codes") val codes: CrossingCodes? = null
+)
+
+/** What [circleId]'s key makes of "enter" and "exit": one of the two is the report's `event_type_hash`. */
+data class CrossingCodes(
+    @SerializedName("circle_id") val circleId: String,
+    @SerializedName("enter") val enter: String,
+    @SerializedName("exit") val exit: String
 )
 
 /**

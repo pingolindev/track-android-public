@@ -46,20 +46,20 @@ import java.util.concurrent.TimeoutException
  * - Location update handling
  * - Battery saver mode behavior
  *
- * ## Why this whole class is @Ignore'd
- *
- * Every test here calls `context.startForegroundService(...)`. On Android
- * 8+ the OS gives the service 5 seconds to call `Service.startForeground()`
- * or else kills the host process with RemoteServiceException. Under
- * `com.pingolin.track.HiltTestRunner`, the production service's onStartCommand
- * path can't reliably complete that contract, location-permission checks,
- * Hilt field injection on a background thread, and notification-channel init
- * can add up past 5s on a mid-range phone. A missed deadline crashes the
- * instrumentation process, taking every subsequent test with it.
+ * Every test here calls `context.startForegroundService(...)`. On Android 8+
+ * the OS gives the service 5 seconds to call `Service.startForeground()` or
+ * else kills the host process with RemoteServiceException. Under
+ * `com.pingolin.track.HiltTestRunner`, the production service's
+ * onStartCommand path can't reliably complete that contract:
+ * location-permission checks, Hilt field injection on a background thread,
+ * and notification-channel init can add up past 5s on a mid-range phone. A
+ * missed deadline crashes the instrumentation process, taking every
+ * subsequent test with it.
  *
  * Running these tests needs a testable seam in the service that doesn't
- * require actually starting it (e.g. the ACTION_START/ACTION_STOP dispatch
- * as a pure function), or a RobolectricShadowService-style stub.
+ * require actually starting it (e.g. the ACTION_START/ACTION_STOP
+ * dispatch as a pure function), or a RobolectricShadowService-style
+ * stub.
  *
  * The lifecycle-free aspects of the service (constants, action extras,
  * channel id, `isRunning` readback) are covered by

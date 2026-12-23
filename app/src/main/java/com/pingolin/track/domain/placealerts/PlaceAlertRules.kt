@@ -147,18 +147,20 @@ object PlaceAlertRules {
      * A push of the same direction, or one that couldn't read its own. Paired by its event time where it
      * carried one; else by when it was shown: back by [SERVER_PUSH_SUPERSEDE_WINDOW_MS], forward by clock
      * skew only, since a push can only be about a crossing that has already happened. The closest wins.
-     * The caller consumes it, so it replaces exactly one.
+     * The caller consumes it, so it replaces exactly one. Not one from before the member went the other way
+     * ([known]): that is an earlier crossing, and its notification stays.
      */
     fun serverPushToReplace(
         unpaired: List<PlaceAlertShownEntity>,
         transition: String,
         crossedAt: Long,
+        known: List<PlaceAlertShownEntity> = emptyList(),
     ): PlaceAlertShownEntity? = unpaired
         .filter { it.kind == PlaceAlertShownEntity.KIND_SERVER && (it.transition == null || it.transition == transition) }
         .filter { push ->
             val at = push.eventAt
             if (at != null) {
-                kotlin.math.abs(crossedAt - at) <= CROSSING_EVENT_MATCH_MS
+                kotlin.math.abs(crossedAt - at) <= CROSSING_EVENT_MATCH_MS && !otherWayBetween(known, transition, crossedAt, at)
             } else {
                 crossedAt >= push.shownAt - SERVER_PUSH_SUPERSEDE_WINDOW_MS &&
                     crossedAt <= push.shownAt + SERVER_PUSH_SUPERSEDE_SKEW_MS
@@ -171,17 +173,27 @@ object PlaceAlertRules {
      * or null to post the push. Never on a guess: no direction or no event time, null. A push paired with
      * the wrong crossing isn't shown, and if that crossing then never surfaces here it's never shown at
      * all; a push shown beside the local copy is one notification too many, which is the better failure.
+     * Nor when the member went the other way in between ([known]): leaving, coming back and leaving again
+     * within minutes is two departures.
      */
     fun localCopyRepeated(
         unpaired: List<PlaceAlertShownEntity>,
         transition: String?,
         eventAt: Long?,
+        known: List<PlaceAlertShownEntity> = emptyList(),
     ): PlaceAlertShownEntity? {
         if (transition == null || eventAt == null) return null
         return unpaired
             .filter { it.kind == PlaceAlertShownEntity.KIND_LOCAL && it.transition == transition }
             .filter { local -> local.eventAt?.let { kotlin.math.abs(it - eventAt) <= CROSSING_EVENT_MATCH_MS } == true }
+            .filterNot { local -> otherWayBetween(known, transition, local.eventAt!!, eventAt) }
             .minByOrNull { kotlin.math.abs(it.eventAt!! - eventAt) }
+    }
+
+    /** Whether one of [known], this member's notifications about this place, went the other way between [a] and [b]. */
+    private fun otherWayBetween(known: List<PlaceAlertShownEntity>, transition: String, a: Long, b: Long): Boolean = known.any {
+        val at = it.eventAt
+        it.transition != null && it.transition != transition && at != null && at > minOf(a, b) && at < maxOf(a, b)
     }
 
     /** Mean Earth radius, matching the native BoundaryChecker (boundary.rs). */

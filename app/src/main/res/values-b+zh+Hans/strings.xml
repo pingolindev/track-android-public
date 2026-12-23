@@ -39,6 +39,8 @@
     <string name="coord_export_points">%d 个点</string>
     <string name="coord_export_button">导出 JSON</string>
     <string name="places_edit">编辑地点</string>
+    <string name="place_pick_on_map">在地图上选择</string>
+    <string name="place_alerts_move_with_it">此地点的提醒会随之移动。</string>
     <string name="places_delete">删除地点</string>
     <string name="navigate_back">返回</string>
     <string name="send_now_sent">已向%1$s发送位置</string>
@@ -1653,6 +1655,8 @@
     <string name="notif_place_departure_title">离开</string>
     <string name="notif_place_visit_title">到访</string>
     <string name="notif_place_alert_title">地点提醒</string>
+    <string name="notif_place_moved_title">地点已移动</string>
+    <string name="notif_place_moved_body">%1$s已移动。你的提醒会随之移动。</string>
     <string name="notif_place_arrived">%1$s已到达%2$s</string>
     <string name="notif_place_left">%1$s已离开%2$s</string>
     <string name="notif_place_arrived_somewhere">%1$s已到达某个地点</string>

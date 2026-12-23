@@ -31,9 +31,9 @@ import java.io.File
  * keep-alive would undo it at its next delivery, and nobody else could see it. The stops others can
  * see are per circle: a pause, the real-time switch, leaving.
  *
- * Why a source test
- *   As [MapOffersNoLoadMoreTest]: instrumentation tests need a device, and a layout's button and a
- *   Fragment's click handler are not otherwise reachable from a JVM test.
+ * It reads the source, as [MapOffersNoLoadMoreTest] does: instrumentation tests need a device,
+ * and a layout's button and a Fragment's click handler are not otherwise reachable from a JVM
+ * test.
  */
 class TrackingButtonOnlyStartsTest {
 

@@ -24,11 +24,16 @@ import com.pingolin.track.data.local.dao.NotificationDao
 import com.pingolin.track.data.local.dao.PlaceDao
 import com.pingolin.track.data.local.entity.NotificationEntity
 import com.pingolin.track.data.remote.api.TrackApi
+import com.pingolin.track.domain.placealerts.CrossingKey
+import com.pingolin.track.domain.placealerts.CrossingRows
 import com.pingolin.track.util.AccountIds
 import com.pingolin.track.util.Words
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,35 +49,57 @@ class NotificationRepository @Inject constructor(
     private val notificationNames: NotificationNames,
     private val sessionManager: com.pingolin.track.util.SessionManager,
     private val words: Words,
+    /** Opens the sealed time of a place crossing's row. */
+    private val cryptoManager: uniffi.pingolin_mobile.CryptoManager,
 ) {
     companion object {
         /** Notifications recorded on-device for client-only alerts use this id prefix.
          *  They have no server row, so read/delete must skip the server round-trip. */
         const val LOCAL_ID_PREFIX = "local-"
         private const val TAG = "NotificationRepo"
+
+        /** The most rows the list shows. */
+        private const val LIST_LIMIT = 200
     }
 
     /**
      * Observe all notifications.
      */
-    fun observeAll(): Flow<List<NotificationEntity>> = notificationDao.observeAll().orWhenUnopenable(emptyList())
+    fun observeAll(): Flow<List<NotificationEntity>> = observeShown().map { shown -> shown.take(LIST_LIMIT).map { it.row } }
 
-    /**
-     * Observe unread notifications.
-     */
-    fun observeUnread(): Flow<List<NotificationEntity>> = notificationDao.observeUnread().orWhenUnopenable(emptyList())
+    /** The rows as the list reads them, one crossing to a row ([CrossingRows]). */
+    private fun observeShown(): Flow<List<CrossingRows.Shown>> =
+        notificationDao.observeAll().orWhenUnopenable(emptyList()).map { CrossingRows.shown(it) }.flowOn(Dispatchers.Default)
 
     /**
      * Observe unread notification count for badge display.
      *
      * A database that can't be opened counts nothing, and says so, rather than crashing.
      */
-    fun observeUnreadCount(): Flow<Int> = notificationDao.observeUnreadCount().orWhenUnopenable(0)
+    fun observeUnreadCount(): Flow<Int> =
+        observeShown().map { shown -> shown.count { !it.row.isRead } }.distinctUntilChanged()
 
-    /**
-     * Get the unread notification count.
-     */
-    suspend fun getUnreadCount(): Int = notificationDao.getUnreadCount()
+    /** What a server row says happened, from its own words and its sealed time; null when anything is unknown. */
+    private fun crossingOf(dto: com.pingolin.track.data.remote.dto.NotificationResponse): String? {
+        if (dto.notificationType != com.pingolin.track.util.AlertHandler.TYPE_PLACE_ALERT) return null
+        // Only what the server may say: what this phone found out itself has keys of its own, set below.
+        val said = com.pingolin.track.service.NotificationTickleFetcher.alertDataFor(dto)
+        com.pingolin.track.service.EncryptedOccurredAt.applyEncryptedOccurredAt(said) { circleId, nonce, ciphertext ->
+            cryptoManager.decryptDataV2(
+                circleId,
+                uniffi.pingolin_mobile.EncryptedData(nonce = nonce, ciphertext = ciphertext),
+                com.pingolin.track.service.EncryptedOccurredAt.OCCURRED_AT_FIELD_TAG,
+            )
+        }
+        val opened = said[com.pingolin.track.service.EncryptedOccurredAt.KEY_TIME_OPENED] == "true"
+        val key = CrossingKey.of(
+            said["place_id"],
+            said["target_user_id"],
+            NamedNotificationCopy.placeRowIsArrival(dto.title),
+            if (opened) com.pingolin.track.util.ServerTime.epochMs(said["created_at"]) else null,
+        )
+        return CrossingKey.write(listOfNotNull(key))
+    }
 
     /**
      * Refresh notifications from the server.
@@ -99,12 +126,13 @@ class NotificationRepository @Inject constructor(
                     val (title, body) = when (dto.notificationType) {
                         // E2EE: server sends generic copy + place_id; render the cached place
                         // name here if we still have it, else keep the generic body.
-                        "place_alert_removed" -> dto.title to placeAlertRemovedBody(dto.body, dto.metadata)
+                        "place_alert_removed" -> dto.title to placeAlertRemovedBody(dto.body, dto.metadata, detail)
                         "destination_shared", "destination_arrival" -> personalizeDestinationCopy(
                             dto.notificationType,
                             dto.title,
                             dto.body,
-                            dto.metadata
+                            dto.metadata,
+                            detail,
                         )
                         // Who and where, from the ids the row carries (NotificationNames).
                         else -> NamedNotificationCopy.rowCopy(
@@ -131,12 +159,19 @@ class NotificationRepository @Inject constructor(
                         metadata = dto.metadata?.toString(),
                         isRead = dto.isRead,
                         createdDayBucket = dto.createdDayBucket ?: 0,
-                        createdAt = parseIsoToEpochMillis(dto.createdAt)
+                        createdAt = parseIsoToEpochMillis(dto.createdAt),
+                        crossings = crossingOf(dto),
                     )
                 }
                 }
-                notificationDao.insertAll(notifications)
+                // Written over the rows here, which know two things the server doesn't: that one was dismissed, and
+                // a crossing whose time was opened with a key this phone may not have just now.
+                val held = notificationDao.getAll().associateBy { it.id }
+                notificationDao.insertAll(notifications.map { row ->
+                    held[row.id]?.let { row.copy(dismissed = it.dismissed, crossings = row.crossings ?: it.crossings) } ?: row
+                })
                 reconcileDeletions(notifications, limit, offset)
+                settleCrossings()
                 Result.success(notifications)
             } else {
                 Result.failure(IllegalStateException("Failed to fetch notifications"))
@@ -242,9 +277,11 @@ class NotificationRepository @Inject constructor(
     /**
      * "A place alert on <name> was removed because the place was deleted" when we still have the
      * place cached locally (the server is E2EE-blind to the name, and the place is already gone),
-     * otherwise the server's generic copy. Keyed by place_id in the notification metadata.
+     * otherwise, and when [detail] names no places, the server's generic copy. Keyed by place_id in the notification
+     * metadata.
      */
-    private suspend fun placeAlertRemovedBody(genericBody: String?, metadata: Map<String, Any?>?): String? {
+    private suspend fun placeAlertRemovedBody(genericBody: String?, metadata: Map<String, Any?>?, detail: NamedNotificationCopy.Detail): String? {
+        if (detail != NamedNotificationCopy.Detail.FULL) return genericBody
         val placeId = metadata?.get("place_id")?.toString()?.takeIf { it.isNotBlank() } ?: return genericBody
         val name = try {
             placeDao.getById(placeId)?.name
@@ -260,96 +297,138 @@ class NotificationRepository @Inject constructor(
 
     /**
      * Best-effort E2EE personalisation for destination notification rows. Any failure
-     * (missing keys, unknown circle, departed member) keeps the server's generic
-     * title/body.
+     * (missing keys, unknown circle, departed member) leaves the row unnamed, in the phone's language, and so does
+     * [detail] where it is generic; with names only, the row says who and not where.
      */
     private suspend fun personalizeDestinationCopy(
         type: String,
         title: String,
         body: String?,
-        metadata: Map<String, Any?>?
+        metadata: Map<String, Any?>?,
+        detail: NamedNotificationCopy.Detail,
     ): Pair<String, String?> {
-        if (metadata == null ||
-            (type != "destination_shared" && type != "destination_arrival")
-        ) return title to body
+        if (type != "destination_shared" && type != "destination_arrival") return title to body
+        val unnamed = NamedNotificationCopy.unnamedDestination(words, title) ?: (title to body)
+        if (metadata == null || detail == NamedNotificationCopy.Detail.GENERIC) return unnamed
+        val said = NamedNotificationCopy.titleOf(words, title)
 
         return try {
             val meta = HashMap<String, String>()
             metadata.forEach { (k, v) -> if (v != null) meta[k] = v.toString() }
             val copy = destinationRepository.resolveNotificationCopy(meta)
             val actor = copy.actorName
-            val label = copy.destLabel
+            val label = copy.destLabel.takeIf { detail == NamedNotificationCopy.Detail.FULL }
             val isSelf = meta["self"] == "true"
 
             when {
                 type == "destination_shared" && actor != null && label != null ->
-                    title to words.get(R.string.notif_destination_created_for, actor, label)
+                    said to words.get(R.string.notif_destination_created_for, actor, label)
                 type == "destination_shared" && actor != null ->
-                    title to words.get(R.string.notif_destination_shared_new, actor)
+                    said to words.get(R.string.notif_destination_shared_new, actor)
                 type == "destination_shared" && label != null ->
-                    title to words.get(R.string.notif_destination_new, label)
+                    said to words.get(R.string.notif_destination_new, label)
                 type == "destination_arrival" && isSelf && label != null ->
-                    title to words.get(R.string.notif_self_arrived_at, label)
+                    said to words.get(R.string.notif_self_arrived_at, label)
                 type == "destination_arrival" && !isSelf && actor != null ->
-                    title to (if (label != null) words.get(R.string.notif_destination_arrived, actor, label)
+                    said to (if (label != null) words.get(R.string.notif_destination_arrived, actor, label)
                         else words.get(R.string.notif_destination_arrived_theirs, actor))
                 type == "destination_arrival" && !isSelf && label != null ->
-                    title to words.get(R.string.notif_destination_arrived_no_name, label)
-                else -> title to body
+                    said to words.get(R.string.notif_destination_arrived_no_name, label)
+                else -> unnamed
             }
         } catch (e: Exception) {
-            title to body
+            unnamed
         }
     }
 
+    /** The row the list shows for [notificationId], with the rows of the same crossing it hides. */
+    private suspend fun shownWith(notificationId: String): CrossingRows.Shown? =
+        CrossingRows.shown(notificationDao.getAll()).firstOrNull { shown -> shown.all.any { it.id == notificationId } }
+
+    private fun isLocal(row: NotificationEntity) = row.id.startsWith(LOCAL_ID_PREFIX)
+
     /**
-     * Mark a notification as read.
+     * Mark a notification as read, and every row of the same crossing it stands for.
      */
     suspend fun markRead(notificationId: String): Result<Unit> {
+        val shown = shownWith(notificationId)
+        val rows = shown?.all?.filterNot { it.isRead && it.id != shown.row.id }
         // Local-only rows have no server counterpart; mark read locally and skip the network.
         if (notificationId.startsWith(LOCAL_ID_PREFIX)) {
             notificationDao.markRead(notificationId)
+            // One the server doesn't take now goes again after the next refresh ([settleCrossings]).
+            rows.orEmpty().filterNot { isLocal(it) }.forEach { markReadOnServer(it.id) }
             return Result.success(Unit)
         }
-        return try {
-            val response = tracksApi.markNotificationRead(notificationId)
-            if (response.isSuccessful) {
-                notificationDao.markRead(notificationId)
-                Result.success(Unit)
-            } else {
-                Result.failure(IllegalStateException("Failed to mark notification as read"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+        val results = (rows?.map { it.id } ?: listOf(notificationId)).map { markReadOnServer(it) }
+        return results.firstOrNull { it.isFailure } ?: Result.success(Unit)
+    }
+
+    private suspend fun markReadOnServer(id: String): Result<Unit> = try {
+        val response = tracksApi.markNotificationRead(id)
+        if (response.isSuccessful) {
+            notificationDao.markRead(id)
+            Result.success(Unit)
+        } else {
+            Result.failure(IllegalStateException("Failed to mark notification as read"))
         }
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     /**
-     * Delete a single notification (swipe-to-dismiss). Optimistic: removes the
-     * local row first so the list updates instantly via the Room flow, then
-     * deletes server-side. A 404 counts as success (already gone). On any other
-     * server failure the local row is restored so the swiped item reappears
-     * rather than silently resurrecting on the next refresh.
+     * Delete a single notification (swipe-to-dismiss), and every row of the same
+     * crossing it stands for. Optimistic: takes the local rows first so the list
+     * updates instantly via the Room flow, then deletes server-side. A 404 counts
+     * as success (already gone). On any other server failure a row that showed is
+     * restored so the swiped item reappears rather than silently resurrecting on
+     * the next refresh; one that was hidden stays away and is tried again.
      */
     suspend fun deleteNotification(notificationId: String): Result<Unit> {
+        val rows = shownWith(notificationId)?.all ?: listOfNotNull(notificationDao.getById(notificationId))
+        // A crossing's rows are kept, marked: another row of it may still come.
+        rows.forEach { takeAway(it) }
         // Local-only rows have no server counterpart; delete locally and skip the network.
         if (notificationId.startsWith(LOCAL_ID_PREFIX)) {
-            notificationDao.deleteById(notificationId)
+            if (rows.isEmpty()) notificationDao.deleteById(notificationId)
+            rows.filterNot { isLocal(it) }.forEach { hidden ->
+                if (deleteOnServer(hidden.id).isFailure) notificationDao.setDismissed(hidden.id, false)
+            }
             return Result.success(Unit)
         }
-        val existing = notificationDao.getById(notificationId)
-        notificationDao.deleteById(notificationId)
-        return try {
-            val response = tracksApi.deleteNotification(notificationId)
-            if (response.isSuccessful || response.code() == 404) {
-                Result.success(Unit)
-            } else {
-                existing?.let { notificationDao.insert(it) }
-                Result.failure(IllegalStateException("Failed to delete notification: ${response.code()}"))
+        val results = rows.ifEmpty { null }?.map { row ->
+            deleteOnServer(row.id).onFailure { notificationDao.insert(row) }
+        } ?: listOf(deleteOnServer(notificationId))
+        return results.firstOrNull { it.isFailure } ?: Result.success(Unit)
+    }
+
+    private suspend fun takeAway(row: NotificationEntity) {
+        if (row.crossings != null) notificationDao.setDismissed(row.id, true) else notificationDao.deleteById(row.id)
+    }
+
+    private suspend fun deleteOnServer(id: String): Result<Unit> = try {
+        val response = tracksApi.deleteNotification(id)
+        if (response.isSuccessful || response.code() == 404) Result.success(Unit)
+        else Result.failure(IllegalStateException("Failed to delete notification: ${response.code()}"))
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    /**
+     * What was read or dismissed in the list, carried to rows of the same crossing that came since, or that the
+     * server didn't take then. Each is asked once a refresh; one that fails waits for the next.
+     */
+    private suspend fun settleCrossings() {
+        for (group in CrossingRows.group(notificationDao.getAll())) {
+            if (group.all.size < 2) continue
+            if (group.dismissed) {
+                for (row in group.all) {
+                    if (row.dismissed) continue
+                    if (isLocal(row) || deleteOnServer(row.id).isSuccess) notificationDao.setDismissed(row.id, true)
+                }
+            } else if (group.own?.isRead == true) {
+                group.server.filterNot { it.isRead }.forEach { markReadOnServer(it.id) }
             }
-        } catch (e: Exception) {
-            existing?.let { notificationDao.insert(it) }
-            Result.failure(e)
         }
     }
 

@@ -18,7 +18,6 @@
 
 package com.pingolin.track.util
 
-import android.util.Log
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -38,21 +37,30 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  * still fail with [DeviceLockedException], but the app survives and resumes
  * once unlocked.
  */
-class LazyPassphraseOpenHelperFactory(
-    private val passphraseManager: DatabasePassphraseManager
+class LazyPassphraseOpenHelperFactory internal constructor(
+    private val passphraseManager: DatabasePassphraseManager,
+    private val databaseKey: DatabaseKey,
+    /** SQLCipher's helper, given the key it opens with (a seam for the tests, which have no native library). */
+    private val helperWith: (ByteArray, SupportSQLiteOpenHelper.Configuration) -> SupportSQLiteOpenHelper,
 ) : SupportSQLiteOpenHelper.Factory {
 
-    override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper {
-        return LazyOpenHelper(passphraseManager, configuration)
-    }
+    constructor(passphraseManager: DatabasePassphraseManager) : this(
+        passphraseManager,
+        DatabaseKey(passphraseManager),
+        { key, configuration -> SupportOpenHelperFactory(key).create(configuration) },
+    )
 
-    private class LazyOpenHelper(
-        private val passphraseManager: DatabasePassphraseManager,
+    override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper =
+        LazyOpenHelper(configuration)
+
+    private inner class LazyOpenHelper(
         private val config: SupportSQLiteOpenHelper.Configuration
     ) : SupportSQLiteOpenHelper {
 
         @Volatile private var delegate: SupportSQLiteOpenHelper? = null
         @Volatile private var writeAheadLoggingEnabled: Boolean = false
+        /** The array [delegate] opens every connection with. */
+        private var key: ByteArray? = null
 
         override val databaseName: String?
             get() = config.name
@@ -69,8 +77,12 @@ class LazyPassphraseOpenHelperFactory(
         }
 
         override fun close() {
-            delegate?.close()
-            delegate = null
+            synchronized(this) {
+                delegate?.close()
+                delegate = null
+                key?.fill(0)
+                key = null
+            }
         }
 
         private fun requireDelegate(): SupportSQLiteOpenHelper {
@@ -78,19 +90,19 @@ class LazyPassphraseOpenHelperFactory(
             synchronized(this) {
                 delegate?.let { return it }
                 val passphrase = passphraseManager.getPassphrase()
-                try {
-                    val d = SupportOpenHelperFactory(passphrase).create(config)
-                    d.setWriteAheadLoggingEnabled(writeAheadLoggingEnabled)
-                    delegate = d
-                    return d
+                val opening = try {
+                    databaseKey.opening(config.context.getDatabasePath(requireNotNull(config.name)), passphrase)
                 } finally {
                     DatabasePassphraseManager.clearPassphraseBytes(passphrase)
                 }
+                // SQLCipher keeps this array, not a copy, and reads it again for every connection it opens. So it
+                // stays as it is until the database is closed: [close] clears it, nothing earlier.
+                key = opening
+                val d = helperWith(opening, config)
+                d.setWriteAheadLoggingEnabled(writeAheadLoggingEnabled)
+                delegate = d
+                return d
             }
-        }
-
-        companion object {
-            private const val TAG = "LazyOpenHelper"
         }
     }
 }

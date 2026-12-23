@@ -24,7 +24,7 @@ import javax.inject.Singleton
 /**
  * Is this phone's location going nowhere for want of a push route?
  *
- * The server keeps nothing of a device but its push route, and refuses every location from one
+ * The server registers a device only with a push route, and refuses every location from one
  * without it. So on a phone with no notification app the circle gets nothing, while the phone
  * still has a marker of its own to draw and nothing to show for the failure. A Google-free build
  * with no UnifiedPush distributor lands here, and so does a normal build with no Play services.
@@ -32,7 +32,7 @@ import javax.inject.Singleton
  * Asks what the server said rather than the build flavour or the push settings alone, so it can't
  * cry wolf: a phone that has not been refused says nothing. Firebase is left out because a phone
  * that has it is waiting for a token that is on its way, and a first sign-in's first fix can beat
- * it; the words here would be false a few seconds later.
+ * it; the words here would be false a few seconds later. The map's sign says meanwhile that nothing is sent.
  */
 @Singleton
 class PushRouteSharing @Inject constructor(
@@ -49,7 +49,7 @@ class PushRouteSharing @Inject constructor(
     }
 
     companion object {
-        /** The rule on its own. A route clears it at once: the next send registers the device. */
+        /** The rule on its own. A route clears it at once: it is registered as it comes ([PushTokenRetry]). */
         fun blocked(
             refused: Boolean,
             hasRoute: Boolean,

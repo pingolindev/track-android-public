@@ -111,7 +111,8 @@ class BoundaryRepositoryTest {
             circleRepository = mockCircleRepository,
             pendingCrossingDao = mockPendingCrossingDao,
             // Kept for this process only: nothing here pauses a circle.
-            pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory()
+            pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
+            words = com.pingolin.track.util.ContextWords(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext),
         )
     }
 

@@ -174,7 +174,7 @@ class BlockedPeopleTest {
         assertTrue(screen.contains("""android:text="@string/blocked_people_description""""))
         // The hint on the layout is the field's label.
         assertTrue(screen.contains("""android:hint="@string/blocked_people_email_label""""))
-        assertTrue(screen.contains("""android:inputType="textEmailAddress""""))
+        assertTrue(screen.contains("""android:inputType="textEmailAddress|textNoSuggestions""""))
         assertTrue(screen.contains("""android:text="@string/blocked_people_block""""))
         assertTrue(screen.contains("""android:text="@string/blocked_people_empty""""))
         // Off until there is an address to send.

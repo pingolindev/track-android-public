@@ -197,6 +197,28 @@ class AlertHandlerSoundsTest {
     }
 
     @Test
+    fun `a moved place is told as a place alert, and names no place at the smaller detail levels`() {
+        store.setType(SoundRule.PLACE_ALERT, "chime")
+        fun moved(id: String): Notification {
+            handler.handleAlert(AlertHandler.TYPE_PLACE_MOVED, mapOf("alert_id" to id, "circle_id" to family, "place_name" to "Home"))
+            return posted(id)!!
+        }
+        val full = moved("moved-1")
+        assertEquals(SoundChannels.presetId("chime"), full.channelId)
+        assertEquals("Place moved", full.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals("Home was moved. Your alert follows it.", full.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        for (level in listOf(SessionManager.NOTIF_DETAIL_NAMES, SessionManager.NOTIF_DETAIL_GENERIC)) {
+            every { sessionManager.getNotificationDetailLevel() } returns level
+            val less = moved("moved-$level")
+            assertEquals("Place moved", less.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            assertTrue(level, !less.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Home"))
+        }
+        // With no name there is nothing to say.
+        handler.handleAlert(AlertHandler.TYPE_PLACE_MOVED, mapOf("alert_id" to "moved-blank"))
+        assertNull(shadowOf(notificationManager).getNotification(stableId("moved-blank")))
+    }
+
+    @Test
     fun `whom an alert is about is never the server's to say`() {
         assertTrue(AlertHandler.KEY_SOUND_PERSON !in com.pingolin.track.service.NotificationTickleFetcher.SERVER_METADATA_KEYS)
         val row = com.pingolin.track.service.NotificationTickleFetcher.alertDataFor(

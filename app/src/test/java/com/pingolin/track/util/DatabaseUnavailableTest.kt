@@ -170,8 +170,8 @@ class DatabaseUnavailableTest {
 
     @Test
     fun `the unread count with a database that can't be opened is none - no crash`() = runTest {
-        val dao = mockk<NotificationDao> { every { observeUnreadCount() } returns flow { throw refused } }
-        val repository = NotificationRepository(mockk(relaxed = true), dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), com.pingolin.track.testutil.EnglishWords)
+        val dao = mockk<NotificationDao> { every { observeAll() } returns flow { throw refused } }
+        val repository = NotificationRepository(mockk(relaxed = true), dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), com.pingolin.track.testutil.EnglishWords, mockk())
         assertEquals(0, repository.observeUnreadCount().first())
         assertSame(refused, DatabaseUnavailable.failure.value)
     }
@@ -184,7 +184,8 @@ class DatabaseUnavailableTest {
             "domain/repository/CircleRepository.kt" to "fun observeCircles(): Flow<List<CircleEntity>>",
             "domain/repository/SosRepository.kt" to "fun observeActiveAlerts(): Flow<List<SosAlertEntity>>",
             "domain/repository/SosRepository.kt" to "fun observeMappableAlerts(): Flow<List<SosAlertEntity>>",
-            "domain/repository/NotificationRepository.kt" to "fun observeUnreadCount(): Flow<Int>",
+            // The unread count is read off the same rows as the list.
+            "domain/repository/NotificationRepository.kt" to "fun observeShown(): Flow<List<CrossingRows.Shown>>",
             "domain/repository/PlaceRepository.kt" to "fun observePersonalPlaces(): Flow<List<PlaceEntity>>",
             "domain/repository/PlaceRepository.kt" to "fun observePlacesByCircleIncludingShared(circleId: String): Flow<List<PlaceEntity>>",
             "domain/repository/PlaceRepository.kt" to "fun observeAlertedPlaceIds(): Flow<List<String>>",

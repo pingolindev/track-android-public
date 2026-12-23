@@ -28,8 +28,10 @@ import com.pingolin.track.util.StoreUnreadable
 
 /**
  * This phone's copy of the account's privacy zones, as last read or saved: what the lock uses between syncs and
- * offline. [highest] is the highest revision this phone has seen, so a server that hands an older list back is
- * not believed. Per account, in its own encrypted file (zone centres say where someone lives or goes).
+ * offline. [highest] is the highest revision this phone has seen under the personal key in use, so a server that
+ * hands an older list back is not believed. It can be below [revision]: a list under a key the account has replaced
+ * doesn't raise it (PrivacyZoneRepository). Per account, in its own encrypted file (zone centres say where someone
+ * lives or goes).
  */
 data class StoredPrivacyZones(val revision: Long, val highest: Long, val zones: List<PrivacyZone>)
 
@@ -70,7 +72,7 @@ class SecurePrefsPrivacyZoneStore(
         // Revision 0 is "none was ever saved", stored so it counts as read; the codec wants 1 and up.
         if (parts[1] == EMPTY) return StoredPrivacyZones(0, highest, emptyList())
         val list = PrivacyZoneCodec.decode(parts[1]) ?: return null
-        return StoredPrivacyZones(list.revision, maxOf(highest, list.revision), list.zones)
+        return StoredPrivacyZones(list.revision, highest, list.zones)
     }
 
     override fun write(stored: StoredPrivacyZones) {
@@ -78,7 +80,7 @@ class SecurePrefsPrivacyZoneStore(
         val body = if (stored.revision == 0L) EMPTY else PrivacyZoneCodec.encode(PrivacyZoneList(stored.revision, stored.zones))
         runCatching {
             prefs.all
-            prefs.edit().putString(key, "${maxOf(stored.highest, stored.revision)}\t$body").commit()
+            prefs.edit().putString(key, "${stored.highest}\t$body").commit()
         }.onFailure { Log.w(TAG, "$STORE not written: ${it.javaClass.simpleName}") }
     }
 

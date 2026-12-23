@@ -1078,10 +1078,12 @@ class CircleRepository @Inject constructor(
         currentKeyGate.catchUp = { circleId -> catchUp(circleId) }
         // Seals wait for a re-key this device owes, as on iPhone.
         currentKeyGate.reKeyPending = { circle -> reKeysHere(circle) }
-        // A restore that opened something: the circles load again.
+        // A restore that opened something: the circles load again, and the personal keys replaced
+        // before the reset are looked at again.
         previousIdentityLoader.onNewlyOpened = {
             runCatching { importCircleKeys() }
             runCatching { refreshCircles() }
+            runCatching { locationRepository.get().onIdentitiesRestored() }
         }
     }
 

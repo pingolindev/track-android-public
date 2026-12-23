@@ -248,105 +248,12 @@ class PlacesFragment : Fragment() {
             } catch (_: Exception) { /* location unavailable */ }
         }
 
-        // ---- Address search ------------------------------------------------
-        // Debounced FTS over the local tile cache + the global city index.
         // Picking a result overwrites currentLat/currentLng and surfaces
-        // the address in the existing layoutAddress block. The query
-        // string never leaves the device (see GeocodingRepository).
-        val searchAdapter = AddressSearchAdapter(
-            onCachedClick = { hit ->
-                currentLat = hit.lat
-                currentLng = hit.lng
-                showSelectedAddress(dialogBinding, hit.fullAddress())
-                // Picking "Pink's Hot Dogs" should leave the user with the
-                // place already named: they came here to save that POI, not
-                // to retype its name. Only when they haven't typed one
-                // themselves; their own text always wins.
-                hit.suggestedLabel()?.let { suggested ->
-                    if (dialogBinding.etPlaceName.text.isNullOrBlank()) {
-                        dialogBinding.etPlaceName.setText(suggested)
-                    }
-                }
-                // A POI often has no street of its own: venue records in the
-                // geocoder carry none, and a tile can only derive one when the
-                // right cell is cached. Resolve it from the coordinates and
-                // upgrade the line in place if that turns up something fuller.
-                enrichPickedStreet(dialogBinding, hit)
-            },
-            onCityClick = { city ->
-                currentLat = city.lat
-                currentLng = city.lng
-                showSelectedAddress(dialogBinding, city.label())
-                // Kick off the city's tile download so a follow-up
-                // reverse-geocode can refine the address from "Munich, DE"
-                // to a specific street. Best-effort, no UI blocking.
-                if (city.tileId.isNotBlank()) {
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        runCatching {
-                            geocodingRepository.reverseGeocode(city.lat, city.lng)
-                        }
-                    }
-                }
-            }
-        )
-        dialogBinding.rvSearchResults.layoutManager = LinearLayoutManager(requireContext())
-        dialogBinding.rvSearchResults.adapter = searchAdapter
-
-        dialogBinding.etSearch.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) {
-                val q = s?.toString().orEmpty().trim()
-                addressSearchJob?.cancel()
-                if (q.isEmpty()) {
-                    searchAdapter.clear()
-                    dialogBinding.rvSearchResults.visibility = View.GONE
-                    dialogBinding.tvSearchEmpty.visibility = View.GONE
-                    dialogBinding.tvSearchLoading.visibility = View.GONE
-                    return
-                }
-                addressSearchJob = viewLifecycleOwner.lifecycleScope.launch {
-                    // 250 ms debounce: fast enough to feel live but
-                    // sparse enough to avoid spawning an FTS query on
-                    // every keystroke for fast typers.
-                    kotlinx.coroutines.delay(250)
-                    dialogBinding.tvSearchLoading.text = getString(R.string.places_searching)
-                    dialogBinding.tvSearchLoading.visibility = View.VISIBLE
-
-                    // One call into the smart-fallback helper: it does the direct +
-                    // city search, then the comma/whitespace candidate peel, shard
-                    // lookup and re-search. Everything below only translates its
-                    // return shape into an adapter submit plus empty-state copy.
-                    val result = geocodingRepository.smartSearch(
-                        query = q,
-                        limit = 6,
-                        onProgress = { scope ->
-                            if (scope != null) {
-                                dialogBinding.tvSearchLoading.text = requireContext().searchScopeLine(scope, R.string.places_search_loading, R.string.places_search_loading_this_area)
-                                dialogBinding.tvSearchLoading.visibility = View.VISIBLE
-                            } else {
-                                dialogBinding.tvSearchLoading.visibility = View.GONE
-                            }
-                        },
-                    )
-                    dialogBinding.tvSearchLoading.visibility = View.GONE
-
-                    if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
-                        val scopeLabel = result.scopedTo?.let { scope -> requireContext().searchScopeLine(scope, R.string.places_search_in, R.string.places_search_in_this_area) }
-                        searchAdapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
-                        dialogBinding.rvSearchResults.visibility = View.VISIBLE
-                        dialogBinding.tvSearchEmpty.visibility = View.GONE
-                    } else {
-                        searchAdapter.clear()
-                        dialogBinding.rvSearchResults.visibility = View.GONE
-                        dialogBinding.tvSearchEmpty.text = result.scopedTo?.let { scope ->
-                            requireContext().searchScopeLine(scope, R.string.places_search_no_match_in, R.string.places_search_no_match_in_this_area)
-                        } ?: getString(R.string.places_search_no_match)
-                        dialogBinding.tvSearchEmpty.visibility = View.VISIBLE
-                    }
-                }
-            }
-        })
+        // the address in the existing layoutAddress block.
+        bindAddressSearch(dialogBinding) { lat, lng, _ ->
+            currentLat = lat
+            currentLng = lng
+        }
 
         // City scope picker: tap the chip to open a dedicated bottom-
         // sheet for picking a city/region by name. The user gets a
@@ -484,23 +391,128 @@ class PlacesFragment : Fragment() {
         dialog.show()
     }
 
+    /**
+     * The address search of the create and edit dialogs: the field, its rows, and the picked line shown under them.
+     * [onPicked] gets the spot and its line, and again when a place's own street turns up later.
+     */
+    private fun bindAddressSearch(
+        dialogBinding: DialogCreatePlaceBinding,
+        onPicked: (latitude: Double, longitude: Double, line: String) -> Unit,
+    ) {
+        // Debounced FTS over the local tile cache + the global city index.
+        // The query string never leaves the device (see GeocodingRepository).
+        val searchAdapter = AddressSearchAdapter(
+            onCachedClick = { hit ->
+                val line = hit.fullAddress()
+                showSelectedAddress(dialogBinding, line)
+                onPicked(hit.lat, hit.lng, line)
+                // Picking "Pink's Hot Dogs" should leave the user with the
+                // place already named: they came here to save that POI, not
+                // to retype its name. Only when they haven't typed one
+                // themselves; their own text always wins.
+                hit.suggestedLabel()?.let { suggested ->
+                    if (dialogBinding.etPlaceName.text.isNullOrBlank()) {
+                        dialogBinding.etPlaceName.setText(suggested)
+                    }
+                }
+                // A POI often has no street of its own: venue records in the
+                // geocoder carry none, and a tile can only derive one when the
+                // right cell is cached. Resolve it from the coordinates and
+                // upgrade the line in place if that turns up something fuller.
+                enrichPickedStreet(dialogBinding, hit, shown = line) { fuller -> onPicked(hit.lat, hit.lng, fuller) }
+            },
+            onCityClick = { city ->
+                showSelectedAddress(dialogBinding, city.label())
+                onPicked(city.lat, city.lng, city.label())
+                // Kick off the city's tile download so a follow-up
+                // reverse-geocode can refine the address from "Munich, DE"
+                // to a specific street. Best-effort, no UI blocking.
+                if (city.tileId.isNotBlank()) {
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        runCatching {
+                            geocodingRepository.reverseGeocode(city.lat, city.lng)
+                        }
+                    }
+                }
+            }
+        )
+        dialogBinding.rvSearchResults.layoutManager = LinearLayoutManager(requireContext())
+        dialogBinding.rvSearchResults.adapter = searchAdapter
+
+        dialogBinding.etSearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val q = s?.toString().orEmpty().trim()
+                addressSearchJob?.cancel()
+                if (q.isEmpty()) {
+                    searchAdapter.clear()
+                    dialogBinding.rvSearchResults.visibility = View.GONE
+                    dialogBinding.tvSearchEmpty.visibility = View.GONE
+                    dialogBinding.tvSearchLoading.visibility = View.GONE
+                    return
+                }
+                addressSearchJob = viewLifecycleOwner.lifecycleScope.launch {
+                    // 250 ms debounce: fast enough to feel live but
+                    // sparse enough to avoid spawning an FTS query on
+                    // every keystroke for fast typers.
+                    kotlinx.coroutines.delay(250)
+                    dialogBinding.tvSearchLoading.text = getString(R.string.places_searching)
+                    dialogBinding.tvSearchLoading.visibility = View.VISIBLE
+
+                    // One call into the smart-fallback helper: it does the direct +
+                    // city search, then the comma/whitespace candidate peel, shard
+                    // lookup and re-search. Everything below only translates its
+                    // return shape into an adapter submit plus empty-state copy.
+                    val result = geocodingRepository.smartSearch(
+                        query = q,
+                        limit = 6,
+                        onProgress = { scope ->
+                            if (scope != null) {
+                                dialogBinding.tvSearchLoading.text = requireContext().searchScopeLine(scope, R.string.places_search_loading, R.string.places_search_loading_this_area)
+                                dialogBinding.tvSearchLoading.visibility = View.VISIBLE
+                            } else {
+                                dialogBinding.tvSearchLoading.visibility = View.GONE
+                            }
+                        },
+                    )
+                    dialogBinding.tvSearchLoading.visibility = View.GONE
+
+                    if (result.addresses.isNotEmpty() || result.cities.isNotEmpty()) {
+                        val scopeLabel = result.scopedTo?.let { scope -> requireContext().searchScopeLine(scope, R.string.places_search_in, R.string.places_search_in_this_area) }
+                        searchAdapter.submit(result.addresses, result.cities, cachedSectionTitle = scopeLabel, query = q)
+                        dialogBinding.rvSearchResults.visibility = View.VISIBLE
+                        dialogBinding.tvSearchEmpty.visibility = View.GONE
+                    } else {
+                        searchAdapter.clear()
+                        dialogBinding.rvSearchResults.visibility = View.GONE
+                        dialogBinding.tvSearchEmpty.text = result.scopedTo?.let { scope ->
+                            requireContext().searchScopeLine(scope, R.string.places_search_no_match_in, R.string.places_search_no_match_in_this_area)
+                        } ?: getString(R.string.places_search_no_match)
+                        dialogBinding.tvSearchEmpty.visibility = View.VISIBLE
+                    }
+                }
+            }
+        })
+    }
+
     private fun showEditPlaceDialog(place: PlaceEntity) {
         val dialogBinding = DialogCreatePlaceBinding.inflate(layoutInflater)
 
-        // Editing an existing place: the location is already chosen,
-        // so the address-search section would just be confusing. Hide it.
-        dialogBinding.layoutSearch.visibility = View.GONE
+        // Where the place goes, once the person picks a spot; null leaves it where it is.
+        var spot: PlaceSpot? = null
+        bindMove(dialogBinding, place) { spot = it }
 
-        var selectedIcon = place.icon ?: "home"
-        var selectedColor = place.color ?: "#2196F3"
+        var selectedIcon = place.icon ?: PlaceEdit.DEFAULT_ICON
+        var selectedColor = place.color ?: PlaceEdit.DEFAULT_COLOR
 
         dialogBinding.etPlaceName.setText(place.name)
         dialogBinding.etPlaceNotes.setText(place.notes ?: "")
         dialogBinding.tvDialogTitle.text = getString(R.string.places_edit)
 
-        // This editor owns the place's identity only: name, notes, icon, colour.
+        // This editor owns the place's identity and where it is: name, notes, icon, colour, spot.
         // Alerts and the alert-area radius belong to the per-place bell dialog
-        // (showPlaceAlertEditor), because the radius IS the alert's trigger ring. So
+        // (showPlaceAlertEditor), because the radius is the alert's trigger ring. So
         // the save below passes radius=null and updatePlace keeps the stored radius.
 
         val iconButtons = mapOf(
@@ -576,19 +588,132 @@ class PlacesFragment : Fragment() {
                 return@setOnClickListener
             }
 
-            viewModel.updatePlace(
+            val edit = PlaceEdit.of(place, name, notes, selectedIcon, selectedColor)
+            if (edit.isEmpty && spot == null) {
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            val saving = viewModel.updatePlace(
                 placeId = place.id,
-                name = name,
-                notes = notes,
-                icon = selectedIcon,
-                color = selectedColor,
+                name = edit.name,
+                notes = edit.notes,
+                icon = edit.icon,
+                color = edit.color,
                 radius = null,
-                boundaryRadius = null
+                boundaryRadius = null,
+                latitude = spot?.latitude,
+                longitude = spot?.longitude,
+                address = spot?.line,
+                addressPicked = spot?.picked == true,
             )
-            dialog.dismiss()
+            // One save at a time, and it shows. The dialog closes once it's done; one that didn't go leaves
+            // everything as typed, and says why.
+            dialogBinding.btnCreate.isEnabled = false
+            dialogBinding.progressSave.visibility = View.VISIBLE
+            dialogBinding.tvSaveError.visibility = View.GONE
+            dialog.setCanceledOnTouchOutside(false)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val failure = saving.await().exceptionOrNull()
+                if (failure == null) {
+                    dialog.dismiss()
+                    return@launch
+                }
+                val why = failure.plainTextOrNull() ?: getString(R.string.place_update_failed)
+                if (!dialog.isShowing) {
+                    // Closed with Cancel meanwhile: said on the screen instead.
+                    Toast.makeText(requireContext(), why, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                dialogBinding.btnCreate.isEnabled = true
+                dialogBinding.progressSave.visibility = View.GONE
+                dialogBinding.tvSaveError.text = why
+                dialogBinding.tvSaveError.visibility = View.VISIBLE
+                dialog.setCanceledOnTouchOutside(true)
+            }
         }
 
         dialog.show()
+    }
+
+    /** [look]'s answer, or null when it failed. A screen that went away meanwhile is no failure: it stops there. */
+    private suspend fun <T> orNull(look: suspend () -> T?): T? = try {
+        look()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** A spot picked for a place. [line] is null until something names it: the save then looks it up. */
+    private data class PlaceSpot(
+        val latitude: Double,
+        val longitude: Double,
+        val line: String?,
+        /** Whether the person picked [line] itself, from the search. */
+        val picked: Boolean = false,
+    )
+
+    /**
+     * The edit dialog's ways to move [place], for its owner only: the address search, this phone's position, or a
+     * spot on the map. Each shows what was picked; nothing is sent before Save.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun bindMove(b: DialogCreatePlaceBinding, place: PlaceEntity, onSpot: (PlaceSpot) -> Unit) {
+        // The search area is for a new place: its chip would put this one in the middle of a town.
+        b.chipSearchScope.visibility = View.GONE
+        if (!place.isOwner) {
+            b.layoutSearch.visibility = View.GONE
+            return
+        }
+        b.layoutMove.visibility = View.VISIBLE
+        b.tvAlertsMoveWithIt.visibility = if (place.alertsEnabled) View.VISIBLE else View.GONE
+        place.address?.takeIf { it.isNotBlank() }?.let {
+            b.tvAddress.text = it
+            b.layoutAddress.visibility = View.VISIBLE
+        }
+
+        var latest = PlaceSpot(place.latitude, place.longitude, null)
+        fun choose(spot: PlaceSpot) {
+            latest = spot
+            onSpot(spot)
+        }
+        bindAddressSearch(b) { lat, lng, line -> choose(PlaceSpot(lat, lng, line, picked = true)) }
+
+        // A spot with no line of its own: its coordinates, then its address when this phone finds one.
+        fun chooseUnnamed(lat: Double, lng: Double) {
+            val spot = PlaceSpot(lat, lng, null)
+            choose(spot)
+            showSelectedAddress(b, com.pingolin.track.util.coordinatesText(lat, lng))
+            viewLifecycleOwner.lifecycleScope.launch {
+                val line = orNull { geocodingRepository.reverseGeocode(lat, lng) }?.text
+                if (!line.isNullOrBlank() && latest === spot) {
+                    b.tvAddress.text = line
+                    choose(spot.copy(line = line))
+                }
+            }
+        }
+
+        b.btnMoveToCurrentLocation.setOnClickListener {
+            b.btnMoveToCurrentLocation.isEnabled = false
+            viewLifecycleOwner.lifecycleScope.launch {
+                // A fix taken now: the last one kept may be from somewhere else.
+                val here = orNull { locationProvider.currentLocation() }
+                b.btnMoveToCurrentLocation.isEnabled = true
+                if (here == null) {
+                    Toast.makeText(requireContext(), R.string.privacy_zone_location_unavailable, Toast.LENGTH_SHORT).show()
+                } else {
+                    chooseUnnamed(here.latitude, here.longitude)
+                }
+            }
+        }
+        childFragmentManager.setFragmentResultListener(PickOnMapDialog.RESULT, viewLifecycleOwner) { _, picked ->
+            chooseUnnamed(picked.getDouble(PickOnMapDialog.ARG_LAT), picked.getDouble(PickOnMapDialog.ARG_LNG))
+        }
+        b.btnPickOnMap.setOnClickListener {
+            if (childFragmentManager.findFragmentByTag(PickOnMapDialog.TAG) == null) {
+                PickOnMapDialog.startingAt(latest.latitude, latest.longitude).show(childFragmentManager, PickOnMapDialog.TAG)
+            }
+        }
     }
 
     private fun showListOrEmpty() {
@@ -845,6 +970,9 @@ class PlacesFragment : Fragment() {
     private fun enrichPickedStreet(
         b: DialogCreatePlaceBinding,
         hit: uniffi.pingolin_mobile.GeocodingResult,
+        /** The line this fills in; another pick since then has its own, and keeps it. */
+        shown: String,
+        onFuller: (String) -> Unit,
     ) {
         if (hit.resultType != "poi") return
         if (!hit.address.isNullOrBlank()) return // already has a street
@@ -861,7 +989,9 @@ class PlacesFragment : Fragment() {
             val upgraded = listOf(street, hit.localityLine())
                 .filter { it.isNotBlank() }
                 .joinToString(", ")
+            if (b.tvAddress.text.toString() != shown) return@launch
             b.tvAddress.text = upgraded
+            onFuller(upgraded)
         }
     }
 

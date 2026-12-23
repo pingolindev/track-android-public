@@ -858,7 +858,9 @@ open class SessionManager @Inject constructor(
      */
     private val _pushSettingsChanged = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
         replay = 0,
-        extraBufferCapacity = 1
+        extraBufferCapacity = 1,
+        // Somebody may still be busy with the change before: the last one always gets through, and what it finds is current.
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
     )
     val pushSettingsChanged: kotlinx.coroutines.flow.SharedFlow<Unit> = _pushSettingsChanged
 
@@ -906,6 +908,9 @@ open class SessionManager @Inject constructor(
     fun getPushType(): String? = prefs.getString(KEY_PUSH_TYPE, null)
 
     fun getPushEndpoint(): String? = prefs.getString(KEY_PUSH_ENDPOINT, null)
+
+    /** Whether pushes have a way to this phone: a Firebase token or a UnifiedPush endpoint. */
+    fun hasPushRoute(): Boolean = getPushToken() != null || getPushEndpoint() != null
 
     /**
      * Has the user already been shown why Track wants their location, and said
@@ -2034,9 +2039,9 @@ open class SessionManager @Inject constructor(
     fun isPushUnavailableShown(): Boolean = prefs.getBoolean(KEY_PUSH_UNAVAILABLE_SHOWN, false)
 
     /**
-     * Whether the server last took this device without a push route. It keeps nothing of a
-     * device but that route and refuses every location from one without it, so until a
-     * route arrives nothing this phone sends gets anywhere: see [PushRouteSharing].
+     * Whether the server last left this device unregistered for want of a push route. It
+     * registers a device only with one and refuses every location from one without it, so
+     * until a route arrives nothing this phone sends gets anywhere: see [PushRouteSharing].
      */
     fun isPushRouteRefused(): Boolean = prefs.getBoolean(KEY_PUSH_ROUTE_REFUSED, false)
 

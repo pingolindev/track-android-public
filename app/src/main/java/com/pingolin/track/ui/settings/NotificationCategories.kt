@@ -26,24 +26,24 @@ import com.pingolin.track.R
  * The rows of the notification-categories dialog, and (the point of this file)
  * which of them are actually preferences.
  *
- * Why the emergency row is not a switch
- *   The server's preference gate treats the emergency family as undeniable. It
- *   bypasses the global switch, quiet hours and every per-category opt-out, and it
- *   is checked before the preferences are loaded, so it cannot even be silenced by
- *   a failed query. `sos_resolved` is undeniable for the same reason: an alarm
- *   nobody can silence, paired with an all-clear they can, would leave a permanent
- *   "someone needs attention" marker with nothing able to clear it.
+ * The emergency row is not a switch. The server's preference gate treats the
+ * emergency family as undeniable. It bypasses the global switch, quiet hours and
+ * every per-category opt-out, and it is checked before the preferences are loaded,
+ * so it cannot even be silenced by a failed query. `sos_resolved` is undeniable for
+ * the same reason: an alarm nobody can silence, paired with an all-clear they can,
+ * would leave a permanent "someone needs attention" marker with nothing able to
+ * clear it.
  *
- *   So `sos_push` and `sos_email` govern nothing. A row bound to them would render
- *   a promise the system does not keep: a switch a worried user could turn off,
- *   believing they had, while the alerts kept arriving. That is worse than no
- *   switch, and it is worse in the direction that matters: it teaches someone that
- *   the emergency channel is theirs to configure.
+ * So `sos_push` and `sos_email` govern nothing. A row bound to them would render a
+ * promise the system does not keep: a switch a worried user could turn off,
+ * believing they had, while the alerts kept arriving. That is worse than no switch,
+ * and it is worse in the direction that matters: it teaches someone that the
+ * emergency channel is theirs to configure.
  *
- *   The row is kept, and locked, rather than deleted. Someone who goes looking for
- *   that switch should learn why it is not there instead of finding a silent gap,
- *   and a bare gap invites a change that "restores" it by making emergencies
- *   deniable again, which is the exact outcome the lock exists to prevent.
+ * The row is kept, and locked, rather than deleted. Someone who goes looking for
+ * that switch should learn why it is not there instead of finding a silent gap, and
+ * a bare gap invites a change that "restores" it by making emergencies deniable
+ * again, which is the exact outcome the lock exists to prevent.
  *
  * A locked category is modelled as one with no server keys at all, so it is not
  * that the dialog declines to write it: there is nothing there to write. See

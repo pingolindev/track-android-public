@@ -194,7 +194,11 @@ data class PlaceEntity(
      * matches the v29→30 migration's NOT NULL DEFAULT 1 (owner is the common
      * case) so Room's schema check passes. */
     @ColumnInfo(defaultValue = "1")
-    val isOwner: Boolean = true
+    val isOwner: Boolean = true,
+    /** When this place's centre last moved, as this phone knows it (PlaceMoveRule.movedAt), or null when it
+     * never saw it move. Local only, carried across refreshes like [sortOrder]. No fix at or before it is
+     * judged against this centre. */
+    val movedAt: Long? = null,
 )
 
 @Entity(
@@ -565,22 +569,22 @@ data class QueuedCircleLocationEntity(
 /**
  * A boundary crossing that has not reached the server yet.
  *
- * Crossings need an outbox just as locations have one ([PendingLocationEntity]):
- * a crossing that loses its request, radio down on a cold wake, a 5xx, the
- * process dying mid-flight, would otherwise be gone with no trace. That failure
- * is invisible: the alert simply never fires, and nothing
- * distinguishes that from a crossing nobody subscribed to.
+ * Crossings need an outbox just as locations have one
+ * ([PendingLocationEntity]): a crossing that loses its request, radio
+ * down on a cold wake, a 5xx, the process dying mid-flight, would
+ * otherwise be gone with no trace. That failure is invisible: the alert
+ * simply never fires, and nothing distinguishes that from a crossing
+ * nobody subscribed to.
  *
- * ## Why this queues the inputs, not a ciphertext
- *
- * [PendingLocationEntity] stores an encrypted payload and therefore has to carry
- * `wrappedKey` / `keyId` so the drain can name the key that sealed it, a whole
- * class of "undecryptable forever" failures documented on those columns. A
- * crossing needs none of that: `BoundaryRepository.reportCrossingFromMonitor`
- * derives the circle set, the BLAKE3 hash and every ciphertext from these
- * plaintext inputs at send time, so replaying the inputs re-derives everything
- * under whatever key is current. A rotation between crossing and replay is then
- * a non-event.
+ * [PendingLocationEntity] stores an encrypted payload and therefore has
+ * to carry `wrappedKey` / `keyId` so the drain can name the key that
+ * sealed it, a whole class of "undecryptable forever" failures documented
+ * on those columns. A crossing needs none of that:
+ * `BoundaryRepository.reportCrossingFromMonitor` derives the circle set,
+ * the BLAKE3 hash and every ciphertext from these plaintext inputs at
+ * send time, so replaying the inputs re-derives everything under whatever
+ * key is current. A rotation between crossing and replay is then a
+ * non-event.
  *
  * Two consequences of replaying through that function, both deliberate:
  *
@@ -786,7 +790,13 @@ data class NotificationEntity(
     /** Exact creation time (epoch millis), when the server provides it. Drives
      *  local-timezone "Today"/"Yesterday" labels; null falls back to the
      *  UTC-based [createdDayBucket]. */
-    val createdAt: Long? = null
+    val createdAt: Long? = null,
+    /** The place crossings this row is about (CrossingKey.write), when all about them is known: a crossing's rows
+     *  show as one in the list. */
+    val crossings: String? = null,
+    /** Dismissed, and kept so that another row of the same crossing coming later stays away too. */
+    @ColumnInfo(defaultValue = "0")
+    val dismissed: Boolean = false,
 )
 
 /**

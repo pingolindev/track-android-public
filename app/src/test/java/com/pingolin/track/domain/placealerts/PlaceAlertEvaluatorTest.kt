@@ -123,6 +123,8 @@ class PlaceAlertEvaluatorTest {
         override suspend fun unpaired(kind: String, placeId: String, userId: String) =
             rows.values.filter { it.kind == kind && it.placeId == placeId && it.userId == userId && !it.consumed }
                 .sortedBy { it.shownAt }
+        override suspend fun about(placeId: String, userId: String) =
+            rows.values.filter { it.placeId == placeId && it.userId == userId }
         override suspend fun consume(notificationId: String) {
             rows[notificationId]?.let { rows[notificationId] = it.copy(consumed = true) }
         }
@@ -597,6 +599,34 @@ class PlaceAlertEvaluatorTest {
         // ...and ends up with the named copy.
         assertEquals("Alice arrived at Home", posted.single().second["body"])
         assertTrue("the wake stops driving once it is named", evaluator.pushPaired("row-1"))
+    }
+
+    @Test
+    fun `leaving again minutes after coming back is told, though this phone's copy of the first departure waits for its push`() = runTest {
+        withAlerts(alert())
+        val evaluator = newEvaluator()
+        evaluator.onLocationsPersisted(listOf(inside(ALICE, NOW - 200_000L)))
+        evaluator.onLocationsPersisted(listOf(outside(ALICE, NOW - 150_000L)))
+        assertEquals(1, posted.size)
+
+        assertEquals(POST, evaluator.push("back", ENTER, NOW - 90_000L))
+        assertEquals("another departure", POST, evaluator.push("left-again", EXIT, NOW - 3_000L))
+        assertEquals("the first one's own push, late", ALREADY_SHOWN, evaluator.push("left", EXIT, NOW - 150_000L))
+    }
+
+    @Test
+    fun `a second departure never takes the place of the first one's push`() = runTest {
+        withAlerts(alert())
+        val evaluator = newEvaluator()
+        evaluator.onLocationsPersisted(listOf(inside(ALICE, NOW - 200_000L)))
+        assertEquals(POST, evaluator.push("left", EXIT, NOW - 150_000L))
+        assertEquals(POST, evaluator.push("back", ENTER, NOW - 90_000L))
+
+        evaluator.onLocationsPersisted(listOf(outside(ALICE, NOW - 5_000L)))
+
+        assertEquals(1, posted.size)
+        assertFalse("under its own id", posted.single().second["alert_id"] == "left")
+        assertFalse("the first departure's push still waits for its own copy", evaluator.pushPaired("left"))
     }
 
     @Test
@@ -1644,5 +1674,39 @@ class PlaceAlertEvaluatorTest {
             2,
             uxEvents.count { it is com.pingolin.track.util.UxEvent.PlaceAlertsTooCoarse },
         )
+    }
+
+    // ===== The second push of one crossing =====
+
+    private val home2 = "d0000000-0000-4000-8000-00000000000d"
+    private suspend fun PlaceAlertEvaluator.push(id: String, at: Long, enter: Boolean? = true, opened: Boolean = true) = planServerPush(
+        id, home2, ALICE,
+        enter?.let { if (it) PlaceAlertRules.Transition.ENTER else PlaceAlertRules.Transition.EXIT }, at, eventAtOpened = opened,
+    )
+
+    @Test
+    fun `a second push of one crossing isn't posted, after this phone's own copy or after the first push`() = runTest {
+        val evaluator = newEvaluator()
+        val at = NOW - 60_000L
+        shownDao.insert(PlaceAlertShownEntity("local-place:x", PlaceAlertShownEntity.KIND_LOCAL, home2, ALICE, "enter", at + 15_000, NOW, false))
+        assertEquals("pairs with the copy", PlaceAlertEvaluator.ServerPushOutcome.ALREADY_SHOWN, evaluator.push("n-1", at))
+        assertEquals("the copy is taken, and still shown", PlaceAlertEvaluator.ServerPushOutcome.ALREADY_SHOWN, evaluator.push("n-2", at))
+
+        shownDao.rows.clear()
+        assertEquals(PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-3", at))
+        assertEquals(PlaceAlertEvaluator.ServerPushOutcome.ALREADY_SHOWN, evaluator.push("n-4", at))
+        assertEquals("the first is still there for this phone's copy to replace", false, shownDao.rows["n-3"]?.consumed)
+    }
+
+    @Test
+    fun `a later arrival, one after a departure, and a push that isn't sure of itself all post`() = runTest {
+        val evaluator = newEvaluator()
+        val at = NOW - 10 * 60_000L
+        assertEquals(PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-1", at))
+        assertEquals("the other way", PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-2", at + 60_000, enter = false))
+        assertEquals("left and came back within the window", PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-3", at + 120_000))
+        assertEquals("much later", PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-4", at + 9 * 60_000))
+        assertEquals("the server's time, not theirs", PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-5", at, opened = false))
+        assertEquals("no direction", PlaceAlertEvaluator.ServerPushOutcome.POST, evaluator.push("n-6", at, enter = null))
     }
 }

@@ -165,6 +165,63 @@ class ServerPlacePushTest {
         coVerify(timeout = WAIT_MS, exactly = 3) { locationRepository.refreshLatestLocations("circle-1") }
     }
 
+    @Test
+    fun `pushes are judged in the order they are handed over, however long naming one takes`() {
+        val judged = java.util.Collections.synchronizedList(mutableListOf<String>())
+        coEvery { evaluator.resolveServerPushCopy("slow", any(), any()) } coAnswers { kotlinx.coroutines.delay(300); null }
+        coEvery { evaluator.planServerPush(any(), any(), any(), any(), any()) } answers {
+            judged += firstArg<String>()
+            PlaceAlertEvaluator.ServerPushOutcome.POST
+        }
+
+        handler.handleAlert(AlertHandler.TYPE_PLACE_ALERT, pushData + mapOf("alert_id" to "first", "place_id" to "slow"))
+        handler.handleAlert(AlertHandler.TYPE_PLACE_ALERT, pushData + ("alert_id" to "second"))
+
+        assertEquals(2, awaitShade(2).size)
+        assertEquals(listOf("first", "second"), judged)
+    }
+
+    @Test
+    fun `a push that hangs holds the next ones for its turn only, and they keep their order`() {
+        val judged = java.util.Collections.synchronizedList(mutableListOf<String>())
+        handler.placePushTurnMs = 200
+        coEvery { evaluator.resolveServerPushCopy("stuck", any(), any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        coEvery { evaluator.resolveServerPushCopy("slow", any(), any()) } coAnswers { kotlinx.coroutines.delay(100); null }
+        coEvery { evaluator.planServerPush(any(), any(), any(), any(), any()) } answers {
+            judged += firstArg<String>()
+            PlaceAlertEvaluator.ServerPushOutcome.POST
+        }
+
+        for ((id, place) in listOf("first" to "stuck", "second" to "slow", "third" to "p-1")) {
+            handler.handleAlert(AlertHandler.TYPE_PLACE_ALERT, pushData + mapOf("alert_id" to id, "place_id" to place))
+        }
+
+        assertEquals(2, awaitShade(2).size)
+        assertEquals(listOf("second", "third"), judged)
+    }
+
+    @Test
+    fun `a destination's notification names who and where, only who, or nobody, as the setting says`() {
+        val named = mapOf("actor_name" to "Alice", "dest_label" to "Home", "destination_id" to "d", "created_at" to "2026-10-25T21:02:48Z")
+        val expected = mapOf(
+            SessionManager.NOTIF_DETAIL_FULL to listOf("Alice created a destination for Home", "Alice arrived at Home", "You arrived at Home"),
+            SessionManager.NOTIF_DETAIL_NAMES to
+                listOf("Alice shared a new destination", "Alice arrived at their destination", "You arrived at your destination"),
+            SessionManager.NOTIF_DETAIL_GENERIC to listOf("Tap to view", "Tap to view", "Tap to view"),
+        )
+        for ((level, words) in expected) {
+            every { sessionManager.getNotificationDetailLevel() } returns level
+            handler.handleAlert(AlertHandler.TYPE_DESTINATION_SHARED, named + ("alert_id" to "shared"))
+            handler.handleAlert(AlertHandler.TYPE_DESTINATION_ARRIVAL, named + ("alert_id" to "arrived"))
+            handler.handleAlert(AlertHandler.TYPE_DESTINATION_ARRIVAL, named + mapOf("alert_id" to "mine", "self" to "true"))
+            listOf("shared", "arrived", "self-arrival-d").zip(words).forEach { (id, said) ->
+                val posted = shadowOf(notificationManager).getNotification(stableId(id))
+                assertTrue("$level: ${posted.text()}", posted.text().startsWith(said))
+                if (level != SessionManager.NOTIF_DETAIL_FULL) assertFalse("${posted.title()} ${posted.text()}".contains("Home"))
+            }
+        }
+    }
+
     /**
      * Amber drove past Church, and two notifications said "Place Alert" with no way to tell the arrival
      * from the departure, though the Alerts list said both. The row's title carries the direction whether

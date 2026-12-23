@@ -27,22 +27,22 @@ import org.junit.Test
 /**
  * The two signals the alert evaluators gate on.
  *
- * Why a set of members
- *   The local `locations` table is a cache of last-known positions, not a
- *   snapshot of one refresh: `persistAndEvaluate` only inserts, and the only
- *   deletes are keyed on circle membership (`deleteForMissingMembers`) and a
- *   90-day sweep, while an inactivity timeout is measured in hours. So a member
- *   absent from a response keeps a row whose timestamp goes on ageing, and
- *   reading that row would call it silence.
+ * One is the set of members a refresh brought. The local `locations` table is
+ * a cache of last-known positions, not a snapshot of one refresh:
+ * `persistAndEvaluate` only inserts, and the only deletes are keyed on circle
+ * membership (`deleteForMissingMembers`) and a 90-day sweep, while an
+ * inactivity timeout is measured in hours. So a member absent from a response
+ * keeps a row whose timestamp goes on ageing, and reading that row would call
+ * it silence.
  *
- *   `keyMissingCount == 0 && decryptionFailures == 0` cannot catch it, because
- *   an absent member produces no row to fail. The most reachable cause of
- *   absence is a member who paused sharing, filtered out server-side, so
- *   pausing, the control a person reaches for when they do not want their
- *   whereabouts known, would tell their circle they might need attention.
+ * `keyMissingCount == 0 && decryptionFailures == 0` cannot catch it, because an
+ * absent member produces no row to fail. The most reachable cause of absence is
+ * a member who paused sharing, filtered out server-side, so pausing, the
+ * control a person reaches for when they do not want their whereabouts known,
+ * would tell their circle they might need attention.
  *
- *   The iOS app applies the same two-tier rule; see
- *   MemberLocationRefreshGateTests there.
+ * The iOS app applies the same two-tier rule; see
+ * MemberLocationRefreshGateTests there.
  */
 class LocationFetchResultGateTests {
 

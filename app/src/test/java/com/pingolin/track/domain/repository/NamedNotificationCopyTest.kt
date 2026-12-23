@@ -37,11 +37,11 @@ class NamedNotificationCopyTest {
     @Test
     fun `an arrival and a departure name the person and the place`() {
         assertEquals(
-            "Alice arrived at Home" to null,
+            "Arrival" to "Alice arrived at Home",
             copy("place_alert", "Member arrived at a place", null, Names(person = "Alice", place = "Home")),
         )
         assertEquals(
-            "Alice left Home" to null,
+            "Departure" to "Alice left Home",
             copy("place_alert", "Member left a place", null, Names(person = "Alice", place = "Home")),
         )
     }
@@ -49,20 +49,86 @@ class NamedNotificationCopyTest {
     @Test
     fun `names only says who, never where, and a missing half falls back to plain words`() {
         assertEquals(
-            "Alice left a place" to null,
+            "Departure" to "Alice left a place",
             copy("place_alert", "Member left a place", null, Names(person = "Alice", place = "Home"), Detail.NAMES),
         )
         assertEquals(
-            "A member arrived at Home" to null,
+            "Arrival" to "A member arrived at Home",
             copy("place_alert", "Member arrived at a place", null, Names(place = "Home")),
         )
     }
 
     @Test
-    fun `generic, or nothing resolved, keeps the server's words`() {
-        val server = "Member arrived at a place" to null
-        assertEquals(server, copy("place_alert", server.first, null, Names(person = "Alice", place = "Home"), Detail.GENERIC))
-        assertEquals(server, copy("place_alert", server.first, null, Names()))
+    fun `generic, or nothing resolved, a crossing names nobody and nothing`() {
+        for (named in listOf(Names(person = "Alice", place = "Home") to Detail.GENERIC, Names() to Detail.FULL)) {
+            assertEquals("Arrival" to "A member arrived at a place", copy("place_alert", "A member arrived at a place", null, named.first, named.second))
+            assertEquals("Departure" to "A member left a place", copy("place_alert", "A member left a place", null, named.first, named.second))
+            assertEquals("no way said", "Place Alert" to null, copy("place_alert", "Place Alert", null, named.first, named.second))
+        }
+    }
+
+    @Test
+    fun `generic, or nothing resolved, a join says someone, and what they can see`() {
+        for (seen in listOf("They can see its location history.", "They can see its locations from now on.")) {
+            val body = "Someone joined a circle you are in. $seen"
+            val said = "New circle member" to body
+            assertEquals(said, copy("member_joined", "New circle member", body, Names(person = "Ana", circle = "Family"), Detail.GENERIC))
+            assertEquals(said, copy("member_joined", "New circle member", body, Names(circle = "Family")))
+        }
+        assertEquals("other words stay", "New circle member" to "Someone joined.", copy("member_joined", "New circle member", "Someone joined.", Names()))
+    }
+
+    /** Each word answered with its own name, so that what still comes from the server shows. */
+    private val named = object : com.pingolin.track.util.Words {
+        private fun of(id: Int) = com.pingolin.track.R.string::class.java.fields.first { it.getInt(null) == id }.name
+        override fun get(id: Int, vararg args: Any): String = (listOf(of(id)) + args).joinToString(" ")
+        override fun plural(id: Int, count: Int, vararg args: Any): String = "plural"
+    }
+
+    @Test
+    fun `rows that name nobody are in the app's own words, none of the server's`() {
+        fun said(type: String, title: String, body: String?) = NamedNotificationCopy.rowCopy(named, type, title, body, Names(), Detail.GENERIC)
+        assertEquals(
+            "notif_place_departure_title" to "notif_place_left_somewhere notif_unnamed_member",
+            said("place_alert", "A member left a place", null),
+        )
+        assertEquals(
+            "notif_member_joined_title" to "notif_joined_any_from_now notif_someone",
+            said("member_joined", "New circle member", "Someone joined a circle you are in. They can see its locations from now on."),
+        )
+        assertEquals(
+            "notif_destination_shared_title" to "notif_destination_shared_new notif_unnamed_circle_member",
+            NamedNotificationCopy.unnamedDestination(named, "Destination shared"),
+        )
+        assertEquals(
+            "notif_destination_arrived_title" to "notif_destination_arrived_theirs notif_unnamed_circle_member",
+            NamedNotificationCopy.unnamedDestination(named, "Arrived"),
+        )
+        assertEquals("notif_self_arrived_title" to "notif_self_arrived", NamedNotificationCopy.unnamedDestination(named, "You've arrived!"))
+        assertEquals(null, NamedNotificationCopy.unnamedDestination(named, "Something else"))
+        for ((body, word) in listOf(
+            "A circle member has checked in." to "notif_row_checked_in",
+            "A circle member has checked in safely." to "notif_row_checked_in_safely",
+            "A circle member has confirmed they are OK." to "notif_row_confirmed_ok",
+        )) assertEquals("notif_check_in_title" to "$word notif_unnamed_circle_member", said("check_in", "Check-in", body))
+        assertEquals(
+            "notif_sos_title_unnamed" to "notif_sos_row_body notif_unnamed_circle_member",
+            said("sos_alert", "Someone needs attention", "A circle member asked their circle to check on them"),
+        )
+        assertEquals(
+            "notif_responding notif_someone" to "notif_sos_acknowledged_by notif_unnamed_circle_member",
+            said("sos_acknowledged", "Someone is responding", "A circle member acknowledged your request to check on you"),
+        )
+        assertEquals(
+            "the title has no words yet", "Alert resolved" to "notif_sos_resolved_body",
+            said("sos_resolved", "Alert resolved", "A circle member marked the request to check on them resolved"),
+        )
+        assertEquals("ownership_claim_title" to "Refuse by Oct 28.", said("circle_ownership_claim", "Someone asked to take over your circle", "Refuse by Oct 28."))
+        assertEquals("ownership_transferred_title" to "b", said("circle_ownership_transferred", "Circle ownership changed", "b"))
+    }
+
+    @Test
+    fun `generic, or nothing resolved, keeps the server's words for the rest`() {
         assertEquals(
             "Check-in" to "A circle member has checked in.",
             copy("check_in", "Check-in", "A circle member has checked in.", Names(place = "Home"), Detail.NAMES),

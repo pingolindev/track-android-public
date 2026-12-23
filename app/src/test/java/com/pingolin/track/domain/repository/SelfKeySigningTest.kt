@@ -26,6 +26,7 @@ import com.pingolin.track.data.remote.dto.OwnWrapSignatureRequest
 import com.pingolin.track.data.remote.dto.OwnWrapSignatureResponse
 import com.pingolin.track.data.remote.dto.StoreSelfKeyRequest
 import com.pingolin.track.testutil.EnglishWords
+import com.pingolin.track.testutil.readsKeysOnThisThread
 import com.pingolin.track.util.SessionManager
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -106,7 +107,7 @@ class SelfKeySigningTest {
             pauseIntervals = com.pingolin.track.util.PauseIntervals.inMemory(),
             approximateIntervals = com.pingolin.track.util.ApproximateIntervals.inMemory(),
             words = EnglishWords,
-        )
+        ).readsKeysOnThisThread()
     }
 
     private fun noPersonalKeyAnywhere() {

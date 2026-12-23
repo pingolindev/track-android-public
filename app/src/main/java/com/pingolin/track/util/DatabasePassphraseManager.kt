@@ -77,7 +77,7 @@ class DatabasePassphraseManager internal constructor(
     private val vault: DbKeyVault,
     private val screenLock: ScreenLock,
     private val clock: BootClock = AndroidBootClock(context),
-) {
+) : DatabaseKey.Marker {
     @Inject
     constructor(context: Context, masterKey: dagger.Lazy<MasterKey>) : this(
         context,
@@ -122,6 +122,8 @@ class DatabasePassphraseManager internal constructor(
          * one, which the new passphrase can't open. Deleted, and this with it, before any open.
          */
         internal const val PREFS_KEY_STALE_DATABASE = "database_stale"
+        /** The database is under its key ([DatabaseKey]). Absent: an earlier version's, or not looked at yet. */
+        internal const val PREFS_KEY_HAS_ITS_KEY = "database_has_its_key"
         private const val PASSPHRASE_LENGTH = 32 // 256 bits
         private const val GCM_TAG_LENGTH = 128
         private const val DATABASE_NAME = "tracks_database"
@@ -130,6 +132,9 @@ class DatabasePassphraseManager internal constructor(
          * Securely clears a passphrase from memory by overwriting with zeros.
          * Must be called after the passphrase has been used to prevent sensitive data
          * from lingering in memory where it could be extracted via memory dumps.
+         *
+         * Never on an array SQLCipher was given: it keeps the array, not a copy, and reads
+         * it again for every connection ([LazyPassphraseOpenHelperFactory]).
          *
          * @param passphrase The ByteArray to clear
          */
@@ -167,6 +172,13 @@ class DatabasePassphraseManager internal constructor(
             )
         }
     }
+
+    /** Kept with the passphrase, and gone with it: after a sign-out the next database is looked at again. */
+    override var databaseHasItsKey: Boolean
+        get() = prefs.getBoolean(PREFS_KEY_HAS_ITS_KEY, false)
+        set(value) {
+            prefs.edit().putBoolean(PREFS_KEY_HAS_ITS_KEY, value).commit()
+        }
 
     /**
      * Gets the database passphrase, generating one if it doesn't exist.
@@ -438,6 +450,8 @@ class DatabasePassphraseManager internal constructor(
                 Log.d(TAG, "Deleted ${file.name}: $deleted")
             }
         }
+        // A copy a killed start left behind holds the same rows.
+        with(DatabaseKey) { copyOf(databaseFile).deleteWithLogs() }
     }
 
     /**
@@ -469,6 +483,7 @@ class DatabasePassphraseManager internal constructor(
                 .remove(PREFS_KEY_REBUILT_AT)
                 .remove(PREFS_KEY_REFUSED)
                 .remove(PREFS_KEY_STALE_DATABASE)
+                .remove(PREFS_KEY_HAS_ITS_KEY)
                 .commit() // Use commit() instead of apply() for immediate effect
         }.onFailure { Log.w(TAG, "Database passphrase store not cleared: ${it.javaClass.simpleName}") }
 

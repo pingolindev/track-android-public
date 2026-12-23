@@ -127,7 +127,7 @@ class PlaceAlertCascadeTest {
         db.placeDao().upsert(place)
         db.placeAlertDao().insert(alert)
 
-        // The 2-minute boundary reload calls refreshPlaces over and over.
+        // The boundary reload calls refreshPlaces over and over.
         repeat(5) { i ->
             db.placeDao().upsertAll(listOf(place.copy(alertsEnabled = true, name = "PrivateHome $i")))
             assertEquals("alert lost on refresh $i", 1, db.placeAlertDao().getActive().size)

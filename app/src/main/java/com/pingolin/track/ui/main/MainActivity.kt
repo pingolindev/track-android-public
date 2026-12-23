@@ -107,6 +107,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var pushNotificationManager: com.pingolin.track.util.PushNotificationManager
 
+    @Inject
+    lateinit var pushTokenRetry: com.pingolin.track.util.PushTokenRetry
+
     /** Used only by [reconcilePushRegistrationWithServer] to ask the server what it can
      * deliver here.
      */
@@ -799,6 +802,8 @@ class MainActivity : AppCompatActivity() {
 
             checkAppVersionAndReregisterDevice()
             reconcilePushTokenRegistration()
+            // Before the first request, so that one that fails is made again.
+            pushTokenRetry.start()
             pushNotificationManager.autoDetectAndRegister()
         }
     }
@@ -1212,12 +1217,12 @@ class MainActivity : AppCompatActivity() {
      * A Google-free build has no Firebase, so notifications arrive over
      * UnifiedPush through a distributor app the user installs themselves (ntfy
      * and NextPush are the common ones). That is a deliberate design: the
-     * distributor is the user's choice and we never see their notifications.
-     * But with no distributor there is NO inbound path at all, SOS and place
-     * alerts included, and sharing stops too: the server keeps nothing of a
-     * device but its push route and refuses every location from one without it.
-     * Saying so only on a settings screen most people never open is not good
-     * enough for a safety feature.
+     * distributor is the user's choice and we never see their notifications. But
+     * with no distributor nothing is pushed: SOS and place alerts wait for the
+     * 15-minute check, and sharing stops: the server registers a device only with
+     * a push route and refuses every location from one without it. Saying so only
+     * on a settings screen most people never open is not good enough for a safety
+     * feature.
      *
      * Deliberately keyed on the resolved provider rather than on the build
      * flavour: a normal build on a device without Play services lands in
@@ -1591,6 +1596,8 @@ class MainActivity : AppCompatActivity() {
                 if (storeAgeCheck.runDue(this@MainActivity) != null) com.pingolin.track.ui.start.StoreAgeActivity.show(this@MainActivity)
             }
         }
+        // A phone still without a push token asks for it again. Not before a start's checks are through: it asks after them.
+        if (storeChecksReady) pushTokenRetry.askNow()
         // Changes waiting to sync look again when the app comes back.
         if (sessionManager.isLoggedIn()) com.pingolin.track.worker.PendingChangesWorker.kick(this)
         // Check-in rules about yourself that follow the phone's time zone: moved to it, should it

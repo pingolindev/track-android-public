@@ -49,13 +49,13 @@ import uniffi.pingolin_mobile.EncryptedData
  *   sends it (BoundaryRepository.reportCrossing), and the consumer reads it
  *   (EncryptedOccurredAt, wired into NotificationTickleFetcher).
  *
- * Why it is not a cosmetic few seconds
- *   Without it, the only time a subscriber sees is the notification's creation
- *   time on the server, the moment the server was told. And the auto arrival
- *   path retries: LocationTrackingService un-flags a destination whose report
- *   failed so a later tick re-sends it. So an arrival detected while the phone
- *   was offline would be announced to the circle with the reconnect time, which
- *   is exactly the case a sealed occurred-at exists for.
+ * Without it, the only time a subscriber sees is the notification's
+ * creation time on the server, the moment the server was told. And the auto
+ * arrival path retries: LocationTrackingService un-flags a destination
+ * whose report failed so a later tick re-sends it. So an arrival detected
+ * while the phone was offline would be announced to the circle with the
+ * reconnect time, which is exactly the case a sealed occurred-at exists
+ * for.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArrivalOccurredAtEmitTest {

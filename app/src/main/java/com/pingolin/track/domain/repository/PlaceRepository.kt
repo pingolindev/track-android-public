@@ -28,12 +28,16 @@ import com.pingolin.track.domain.pending.PendingChanges
 import com.pingolin.track.domain.pending.PendingInputs
 import com.pingolin.track.domain.pending.PendingRun
 import com.pingolin.track.domain.placealerts.PlaceAlertRules
+import com.pingolin.track.domain.placealerts.PlaceMoveRule
+import com.pingolin.track.domain.placealerts.PlaceMoves
 import com.pingolin.track.util.ServerTime
 import com.pingolin.track.util.SessionManager
 import com.pingolin.track.util.hasKeyInUse
 import com.pingolin.track.util.orWhenUnopenable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import uniffi.pingolin_mobile.CryptoManager
 import javax.inject.Inject
@@ -74,6 +78,8 @@ class PlaceRepository @Inject constructor(
     private val pendingChanges: PendingChanges,
     /** The refusals' words, in the phone's language. */
     private val words: com.pingolin.track.util.Words,
+    /** What this phone forgets, and says, when a place turns out to have moved. */
+    private val placeMoves: PlaceMoves,
 ) {
     companion object {
         // Use same IDs as LocationRepository for personal data
@@ -149,8 +155,32 @@ class PlaceRepository @Inject constructor(
         return lastWholePlaceIds
     }
 
+    /** When the last whole read of the places began, on [elapsedNow]'s clock. */
+    @Volatile private var lastWholeReadAt: Long? = null
+
+    /** Time since boot. Tests set it. */
+    internal var elapsedNow: () -> Long = android.os.SystemClock::elapsedRealtime
+
+    /** Whether the places were read, whole, recently enough to report a crossing by ([PlaceMoveRule.LIST_FRESH_MS]). */
+    fun placesReadLately(): Boolean = lastWholeReadAt?.let { elapsedNow() - it in 0..PlaceMoveRule.LIST_FRESH_MS } == true
+
+    /** Whether a crossing of [place] at [occurredAt] was one of a ring it has moved away from. */
+    fun crossingOfOldRing(place: PlaceEntity, occurredAt: Long): Boolean = placeMoves.wasOfOldRing(place, occurredAt)
+
+    /**
+     * Reads and saves overlap (the tracking service's reload, a screen's refresh, a push, the person's own save), and a read
+     * that began first can end last, with the centre from before. So each place remembers which read or save wrote it
+     * last ([placeWrites], counted by [placeTurns]), and a read that began before that leaves it alone: taken, it
+     * would look like a move back, and the next read like another move. [placesGate] makes compare-and-write one step.
+     */
+    private val placeTurns = java.util.concurrent.atomic.AtomicLong()
+    private val placeWrites = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val placesGate = Mutex()
+
     suspend fun refreshPlaces(circleId: String? = null): Result<List<PlaceEntity>> {
         return try {
+            val turn = placeTurns.incrementAndGet()
+            val beganAt = elapsedNow()
             // If fetching personal places, ensure we have the personal key first
             if (circleId == null || circleId == PERSONAL_CIRCLE_UUID) {
                 // A key in use: a slot holding only the retired pre-reset key
@@ -160,6 +190,9 @@ class PlaceRepository @Inject constructor(
                     locationRepository.ensurePersonalKeyExists()
                 }
             }
+            // The list holds the personal places whichever circle was asked about, and one of them can
+            // still be sealed under a personal key this account has replaced.
+            locationRepository.keepReplacedPersonalKeys()
 
             // Fetch the full visible place set by following the server's offset
             // pagination to exhaustion. GET /places caps a page at 50 (max 100) and
@@ -207,17 +240,12 @@ class PlaceRepository @Inject constructor(
             }
             val rows = rawPlaces.filterNot { com.pingolin.track.util.AccountIds.storeKey(it.id) in repeated }
 
-                // Existing rows for every id in the response: read to (a)
-                // preserve the local-only sortOrder for every place regardless of
-                // circle (a scoped refresh must never zero another circle's
-                // ordering), and (b) skip the Room REPLACE for rows whose
-                // decrypted content is unchanged, so the 2-min boundary reload
-                // doesn't re-emit every places observer every cycle.
-                val existingById = placeDao.getByIdsChunked(rows.map { it.id }).associateBy { it.id }
+                // When each version read was sealed, for a place that turns out to have moved.
+                val sealedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
                 // Decrypt loop is pure compute (per-place key unwrap + field decrypt +
                 // entity construction; no Room/network inside; those run after). Move it
                 // off the Main thread so a large place set can't jank the UI.
-                val places = withContext(Dispatchers.Default) {
+                val read = withContext(Dispatchers.Default) {
                     rows.mapNotNull { dto ->
                     try {
                         // A wrapped_key in the response means the place uses per-place
@@ -291,18 +319,20 @@ class PlaceRepository @Inject constructor(
                             )
                             if (placeKey != null) {
                                 val locationJson = cryptoManager.decryptWithPlaceKeyV2(placeKey, ed, "location")
-                                parseLocationFromJson(locationJson)
+                                com.pingolin.track.util.PositionJson.parse(locationJson)
                             } else {
                                 try {
                                     cryptoManager.decryptLocation(keyId, ed)
                                 } catch (_: Exception) {
-                                    parseLocationFromJson(cryptoManager.decryptDataV2(keyId, ed, "location"))
+                                    com.pingolin.track.util.PositionJson.parse(cryptoManager.decryptDataV2(keyId, ed, "location"))
                                 }
                             }
                         } catch (e: Exception) {
                             android.util.Log.w("PlaceRepository", "Failed to decrypt location for place ${dto.id}: ${e.message}")
                             return@mapNotNull null
                         }
+
+                        sealedAt[dto.id] = decryptedLocation.timestamp
 
                         // Store personal places with PERSONAL_CIRCLE_ID locally
                         // null or nil UUID both map to personal
@@ -330,11 +360,6 @@ class PlaceRepository @Inject constructor(
                             // so this is the sync time; nothing orders by it.
                             createdAt = ServerTime.epochMs(dto.createdAt) ?: System.currentTimeMillis(),
                             updatedAt = System.currentTimeMillis(),
-                            // Preserve the local-only sortOrder for this place from its
-                            // own cached row. The response carries every circle, so a
-                            // lookup scoped to the requested circle would zero the
-                            // ordering of every out-of-circle place on REPLACE.
-                            sortOrder = existingById[dto.id]?.sortOrder ?: 0,
                             sharedCircles = dto.sharedCircles?.joinToString(","),
                             // Cache the unwrapped place_key for the owner AND for share
                             // recipients. A recipient already unwrapped it (above) via a
@@ -372,22 +397,9 @@ class PlaceRepository @Inject constructor(
                     }
                     }
                 }
-                android.util.Log.d("PlaceRepository", "Decrypted ${places.size} places")
-                // Only REPLACE rows that are new or whose decrypted content actually
-                // changed. updatedAt is volatile (set to now above), so normalize it to
-                // the cached value before comparing; otherwise every refresh would look
-                // "changed" and rewrite the whole table, and each REPLACE (DELETE+INSERT)
-                // makes Room re-emit every places observer. sortOrder is already carried
-                // over, so equality here reflects real content changes only. Unchanged
-                // rows are skipped entirely (their stored updatedAt is left untouched).
-                val toWrite = places.filter { p ->
-                    val existing = existingById[p.id]
-                    existing == null || existing.copy(updatedAt = p.updatedAt) != p
-                }
-                if (toWrite.isNotEmpty()) {
-                    placeDao.upsertAll(toWrite)
-                    android.util.Log.d("PlaceRepository", "Wrote ${toWrite.size} changed/new places")
-                }
+                android.util.Log.d("PlaceRepository", "Decrypted ${read.size} places")
+                val places = placesGate.withLock { keep(read, sealedAt, turn) }
+                if (circleId == null && completeFetch) lastWholeReadAt = beganAt
                 // When refreshPlaces(null) returns the full visible set, drop any local
                 // rows the server no longer reports, e.g. a share revoked because the
                 // owner was deleted, or a place removed by another circle peer. Scoped
@@ -396,14 +408,14 @@ class PlaceRepository @Inject constructor(
                 // when pagination stopped early on a later-page failure: rows on the
                 // unfetched pages must not be deleted.
                 if (circleId == null && completeFetch) {
-                    // Prune against server truth (rawPlaces), not the successfully-decrypted
+                    // Prune against what the server lists (rawPlaces), not the successfully-decrypted
                     // subset (places). A place the server did return but we couldn't decrypt
-                    // this tick (e.g. a transiently missing circle key during the 2-min
-                    // background boundary reload) stays in rawPlaces, so it's retained as-is
-                    // instead of being deleted. Deleting it would CASCADE-delete its
-                    // place_alerts (Entities.kt place_alerts FK on DELETE CASCADE), silently
-                    // wiping the user's alerts over a transient key gap. Only rows the
-                    // server no longer returns at all are dropped; when the server returns
+                    // this time (e.g. a transiently missing circle key during the
+                    // background boundary reload) stays in rawPlaces, so it's retained
+                    // as-is instead of being deleted. Deleting it would cascade-delete its
+                    // place_alerts (Entities.kt place_alerts FK ON DELETE CASCADE), silently
+                    // wiping the user's alerts over a transient key gap. Only rows the server
+                    // no longer returns at all are dropped; when the server genuinely returns
                     // zero places, keepIds is empty and every local row is pruned.
                     val keepIds = rawPlaces.mapTo(HashSet()) { it.id }
                     // Compute the delete set explicitly and delete it in ≤999-variable chunks
@@ -411,7 +423,7 @@ class PlaceRepository @Inject constructor(
                     // overflows SQLite's host-variable cap above ~999 places (API 26-30) and
                     // emits an invalid not in () when keepIds is empty.
                     val toDelete = placeDao.getAllIds().filterNot { it in keepIds }
-                    val pruned = if (toDelete.isEmpty()) 0 else placeDao.deleteByIdsChunked(toDelete)
+                    val pruned = if (toDelete.isEmpty()) 0 else placeMoves.drop(toDelete) { placeDao.deleteByIdsChunked(toDelete) }
                     if (pruned > 0) {
                         android.util.Log.i("PlaceRepository", "Pruned $pruned stale local places not returned by server")
                     }
@@ -420,6 +432,46 @@ class PlaceRepository @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * Store what a read ([turn]) brought, and answer the places as this phone now holds them. A place written since
+     * the read began keeps its row. One whose centre moved from the one held here is stored through [PlaceMoves].
+     */
+    private suspend fun keep(read: List<PlaceEntity>, sealedAt: Map<String, Long>, turn: Long): List<PlaceEntity> {
+        // Existing rows for every place read here, looked up to (a) preserve
+        // the local-only sortOrder and movedAt for every place regardless of
+        // circle (a scoped refresh must never zero another circle's ordering),
+        // and (b) skip the Room write for rows whose decrypted content is
+        // unchanged, so the boundary reload doesn't re-emit every places
+        // observer every cycle.
+        val existingById = placeDao.getByIdsChunked(read.map { it.id }).associateBy { it.id }
+        val now = System.currentTimeMillis()
+        val moved = mutableListOf<PlaceEntity>()
+        val places = read.mapNotNull { listed ->
+            val existing = existingById[listed.id]
+            if ((placeWrites[listed.id] ?: 0L) > turn) return@mapNotNull existing
+            placeWrites[listed.id] = turn
+            if (existing == null) return@mapNotNull listed
+            val kept = listed.copy(sortOrder = existing.sortOrder, movedAt = existing.movedAt)
+            if (!PlaceMoveRule.moved(existing, kept)) return@mapNotNull kept
+            kept.copy(movedAt = PlaceMoveRule.movedAt(sealedAt[listed.id], now)).also { moved += it }
+        }
+        // Only write rows that are new or whose decrypted content actually
+        // changed. updatedAt is volatile (set to now by the read), so normalize it to
+        // the cached value before comparing. Otherwise every refresh would look
+        // "changed" and rewrite the whole table, and make Room re-emit every places
+        // observer. Unchanged rows are skipped entirely (their stored updatedAt is
+        // left untouched).
+        val toWrite = places.filter { p ->
+            val existing = existingById[p.id]
+            existing == null || existing.copy(updatedAt = p.updatedAt) != p
+        }
+        if (toWrite.isNotEmpty()) {
+            placeMoves.store(moved, now) { placeDao.upsertAll(toWrite) }
+            android.util.Log.d("PlaceRepository", "Wrote ${toWrite.size} changed/new places, ${moved.size} of them moved")
+        }
+        return places
     }
 
     suspend fun createPlace(
@@ -726,6 +778,11 @@ class PlaceRepository @Inject constructor(
      * [keepIfBehind] (the person's tap), an edit this phone can't make because it is behind on that
      * circle is kept, with only the fields the person changed, and saved by itself once it catches
      * up: the failure is then [com.pingolin.track.domain.pending.QueuedForSync].
+     *
+     * [latitude] and [longitude] are a spot the person chose, or null to leave the place where it is: as the server
+     * lists it right before the save, never where a screen opened with it. [address] is that spot's line, "" or null when it has none: it goes
+     * out when the spot counts as a move ([PlaceMoveRule]), and then always, since the server keeps the old
+     * address when none is sent. A nudge keeps the address, unless the person picked this one ([addressPicked]).
      */
     suspend fun updatePlace(
         placeId: String,
@@ -737,12 +794,23 @@ class PlaceRepository @Inject constructor(
         icon: String? = null,
         color: String? = null,
         boundaryRadius: Int? = null,
+        address: String? = null,
+        addressPicked: Boolean = false,
         keepIfBehind: Boolean = false,
         pendingRun: PendingRun? = null,
     ): Result<PlaceEntity> {
         return try {
-            val existingPlace = placeDao.getById(placeId)
+            var existingPlace = placeDao.getById(placeId)
                 ?: return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
+
+            // The address this save sends: the new spot's when it moves [from], else one the person picked, else none.
+            fun addressToSend(from: PlaceEntity): String? {
+                val moves = PlaceMoveRule.countsAsMove(
+                    from.latitude, from.longitude, latitude ?: from.latitude, longitude ?: from.longitude,
+                    boundaryRadius ?: from.boundaryRadius ?: radius ?: from.radius,
+                )
+                return if (moves) address.orEmpty() else address?.takeIf { addressPicked }
+            }
 
             // A place with a per-place key encrypts its fields under that key, and an
             // edit must keep using it: re-encrypting with the circle key desyncs the
@@ -763,7 +831,7 @@ class PlaceRepository @Inject constructor(
                         existingPlace.circleId,
                         PendingInputs.EditPlace(
                             circleName, placeId, existingPlace.name,
-                            name, notes, latitude, longitude, radius, icon, color, boundaryRadius,
+                            name, notes, latitude, longitude, radius, icon, color, boundaryRadius, addressToSend(existingPlace),
                         ),
                         // The place as the person saw it: changed elsewhere meanwhile, it isn't saved.
                         seen = PendingInputs.toJson(PendingInputs.EditPlace(
@@ -774,9 +842,24 @@ class PlaceRepository @Inject constructor(
                     )
                 }
             }
+            // Every save carries the centre, so read where the place is right before: moved on another device since
+            // this phone last read it, a rename would move it back. Never sent with a centre that may be old. A
+            // waiting edit has just read them (PendingExecutors.editPlace).
+            if (pendingRun == null) {
+                refreshPlacesWhole() ?: return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_update_failed)))
+                existingPlace = placeDao.getById(placeId)
+                    ?: return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
+            }
+            val placeNow = existingPlace
+            val sentLatitude = latitude ?: placeNow.latitude
+            val sentLongitude = longitude ?: placeNow.longitude
+            val sentAddress = addressToSend(placeNow)
+
+            // Its key as just read too: an older circle place may have been given its own meanwhile.
+            val sealKey = placeNow.placeKey
             fun encryptField(plaintext: String, fieldTag: String) =
-                if (placeKey != null) cryptoManager.encryptWithPlaceKeyV2(placeKey, plaintext, fieldTag)
-                else cryptoManager.encryptDataV2(existingPlace.circleId, plaintext, fieldTag)
+                if (sealKey != null) cryptoManager.encryptWithPlaceKeyV2(sealKey, plaintext, fieldTag)
+                else cryptoManager.encryptDataV2(placeNow.circleId, plaintext, fieldTag)
 
             var encryptedNotes: EncryptedPayload? = null
 
@@ -789,7 +872,7 @@ class PlaceRepository @Inject constructor(
             // ("Failed to update place"). Re-encryption goes through the same
             // place key (encryptField), keeping the row in sync with the key its
             // alerts/shares are encrypted under.
-            val encryptedName = encryptField(name ?: existingPlace.name, "name").let {
+            val encryptedName = encryptField(name ?: placeNow.name, "name").let {
                 EncryptedPayload(nonce = it.nonce, ciphertext = it.ciphertext)
             }
 
@@ -808,8 +891,8 @@ class PlaceRepository @Inject constructor(
             // Keep the current point when the caller doesn't move the place.
             // Encrypt as JSON for cross-platform compatibility with web.
             val locationJson = org.json.JSONObject().apply {
-                put("latitude", latitude ?: existingPlace.latitude)
-                put("longitude", longitude ?: existingPlace.longitude)
+                put("latitude", sentLatitude)
+                put("longitude", sentLongitude)
                 put("altitude", org.json.JSONObject.NULL)
                 put("speed", org.json.JSONObject.NULL)
                 put("heading", org.json.JSONObject.NULL)
@@ -826,34 +909,48 @@ class PlaceRepository @Inject constructor(
                 placeId,
                 UpdatePlaceRequest(
                     encryptedName = encryptedName,
+                    encryptedAddress = sentAddress?.let { line ->
+                        encryptField(line, "address").let { EncryptedPayload(nonce = it.nonce, ciphertext = it.ciphertext) }
+                    },
                     encryptedLocation = encryptedLocation,
                     encryptedNotes = encryptedNotes,
-                    radiusMeters = radius ?: existingPlace.radius,
+                    radiusMeters = radius ?: placeNow.radius,
                     // The server rewrites the whole row from this request, so any field
                     // sent null is cleared server-side (resets icon→default pin, color→
                     // default) and clobbers the local value on the next sync. Partial
                     // updates (e.g. the radius-only "alert area" tune from the bell)
                     // pass no icon/color, so fall back to the existing row like
                     // name/location/radius above.
-                    icon = icon ?: existingPlace.icon,
-                    color = color ?: existingPlace.color,
-                    boundaryRadius = boundaryRadius ?: existingPlace.boundaryRadius
+                    icon = icon ?: placeNow.icon,
+                    color = color ?: placeNow.color,
+                    boundaryRadius = boundaryRadius ?: placeNow.boundaryRadius
                 )
             )
 
             if (response.isSuccessful) {
-                val updatedPlace = existingPlace.copy(
-                    name = name ?: existingPlace.name,
-                    notes = notes ?: existingPlace.notes,
-                    latitude = latitude ?: existingPlace.latitude,
-                    longitude = longitude ?: existingPlace.longitude,
-                    radius = radius ?: existingPlace.radius,
-                    icon = icon ?: existingPlace.icon,
-                    color = color ?: existingPlace.color,
-                    boundaryRadius = boundaryRadius ?: existingPlace.boundaryRadius,
-                    updatedAt = System.currentTimeMillis()
-                )
-                placeDao.update(updatedPlace)
+                val updatedPlace = placesGate.withLock {
+                    val now = System.currentTimeMillis()
+                    val held = placeDao.getById(placeId) ?: placeNow
+                    // Any read that began before now may still carry the place as it was.
+                    placeWrites[placeId] = placeTurns.incrementAndGet()
+                    val saved = held.copy(
+                        name = name ?: placeNow.name,
+                        notes = notes ?: placeNow.notes,
+                        // An empty one is none, as a read of it gives.
+                        address = if (sentAddress != null) sentAddress.ifEmpty { null } else held.address,
+                        latitude = sentLatitude,
+                        longitude = sentLongitude,
+                        radius = radius ?: placeNow.radius,
+                        icon = icon ?: placeNow.icon,
+                        color = color ?: placeNow.color,
+                        boundaryRadius = boundaryRadius ?: placeNow.boundaryRadius,
+                        updatedAt = now
+                    )
+                    val moved = PlaceMoveRule.moved(held, saved)
+                    val stored = if (moved) saved.copy(movedAt = now) else saved
+                    placeMoves.store(if (moved) listOf(stored) else emptyList(), now) { placeDao.update(stored) }
+                    stored
+                }
                 Result.success(updatedPlace)
             } else {
                 Result.failure(RefusedException(words.get(com.pingolin.track.R.string.place_update_failed), response.code(), ApiErrors.codeOf(response)))
@@ -1458,7 +1555,7 @@ class PlaceRepository @Inject constructor(
             if (!circleRepository.get().ensureCircleKey(place.circleId)) {
                 android.util.Log.e(
                     "PlaceRepository",
-                    "copyPlaceToCircle: missing SOURCE circle key for place '${place.name}' (place.circleId=${place.circleId})",
+                    "copyPlaceToCircle: missing SOURCE circle key for place ${place.id} (place.circleId=${place.circleId})",
                 )
                 return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_place_circle_not_open)))
             }
@@ -1480,7 +1577,7 @@ class PlaceRepository @Inject constructor(
 
             android.util.Log.d(
                 "PlaceRepository",
-                "copyPlaceToCircle: place='${place.name}' from=${place.circleId} to=$targetCircleId",
+                "copyPlaceToCircle: place=${place.id} from=${place.circleId} to=$targetCircleId",
             )
 
             // Create the place in the target circle (re-encrypted with target key)
@@ -1546,6 +1643,9 @@ class PlaceRepository @Inject constructor(
                     seen = com.google.gson.Gson().toJson(ids),
                 )
             }
+
+            // The copies are made from the rows here: read where the places are now first. A waiting copy just did.
+            if (pendingRun == null) refreshPlacesWhole() ?: return Result.failure(PlacesNotReadException())
 
             // Get all places from the source circle
             val places = placeDao.getByCircle(sourceCircleId)
@@ -1728,14 +1828,27 @@ class PlaceRepository @Inject constructor(
                 return null
             }
 
-            val migrated = place.copy(placeKey = placeKey)
-            placeDao.update(migrated)
+            val migrated = placesGate.withLock {
+                // A read that began before now still carries the place without its key.
+                placeWrites[place.id] = placeTurns.incrementAndGet()
+                (placeDao.getById(place.id) ?: place).copy(placeKey = placeKey).also { placeDao.update(it) }
+            }
             android.util.Log.i("PlaceRepository", "migrate: place ${place.id} converted to envelope")
             migrated
         } catch (e: Exception) {
             android.util.Log.e("PlaceRepository", "migrate: unexpected exception", e)
             null
         }
+    }
+
+    /**
+     * Record which circles a place is shared with, on the row as it is now: the one read before the request may be
+     * older than what a refresh has stored since, a move included.
+     */
+    private suspend fun keepSharedCircles(placeId: String, change: (Set<String>) -> Set<String>) = placesGate.withLock {
+        val held = placeDao.getById(placeId) ?: return@withLock
+        val shared = held.sharedCircles?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+        placeDao.update(held.copy(sharedCircles = change(shared).joinToString(",").ifEmpty { null }))
     }
 
     /**
@@ -1791,21 +1904,24 @@ class PlaceRepository @Inject constructor(
                     android.util.Log.w("PlaceRepository", "share refused: ${response.code()} ${response.body()?.error}")
                     return Result.failure(ApiErrors.refused(response, words.get(com.pingolin.track.R.string.place_repo_share_failed)))
                 }
-                // Update local entity sharedCircles tracking.
-                val currentShared = place.sharedCircles
-                    ?.split(",")
-                    ?.filter { it.isNotBlank() }
-                    ?.toMutableList()
-                    ?: mutableListOf()
-                if (!currentShared.contains(circleId)) currentShared.add(circleId)
-                placeDao.update(place.copy(sharedCircles = currentShared.joinToString(",")))
+                keepSharedCircles(placeId) { it + circleId }
                 return Result.success(Unit)
             }
 
             // Legacy place hitting the share path: migrate it to envelope encryption
             // first so the result is a single canonical place row with per-recipient
             // wraps, rather than a duplicate row in the target circle.
-            val migratedPlace = migrateLegacyPlaceToEnvelope(place)
+            //
+            // Both that and the copy below send the whole place, so read where it is first: from an old row they
+            // would move it back. Behind on the circle, the share waits instead (below) and reads when it runs,
+            // as a waiting one just did.
+            if (pendingRun == null) {
+                if (circleRepository.get().ensureCircleKey(circleId)) circleRepository.get().requireCurrentKey(circleId)
+                refreshPlacesWhole() ?: return Result.failure(Exception(words.get(com.pingolin.track.R.string.place_repo_share_failed)))
+            }
+            val placeNow = placeDao.getById(placeId)
+                ?: return Result.failure(Exception(com.pingolin.track.data.remote.dto.ApiErrors.GONE))
+            val migratedPlace = migrateLegacyPlaceToEnvelope(placeNow)
             if (migratedPlace != null && migratedPlace.placeKey != null) {
                 // The recursion takes the envelope branch above.
                 return sharePlaceWithCircle(placeId, circleId, keepIfBehind, pendingRun)
@@ -1814,16 +1930,11 @@ class PlaceRepository @Inject constructor(
             // Migration didn't take: fall back to copying so the user-visible
             // "share" doesn't fail outright.
             android.util.Log.w("PlaceRepository", "Legacy share fallback for place $placeId — migration failed")
-            val result = copyPlaceToCircle(place, circleId, pendingRun = pendingRun)
+            val result = copyPlaceToCircle(placeNow, circleId, pendingRun = pendingRun)
             // Behind on the circle: kept as the share the person asked for, below.
             (result.exceptionOrNull() as? KeyNotCurrentException)?.let { throw it }
             if (result.isSuccess) {
-                val currentShared = place.sharedCircles?.split(",")?.filter { it.isNotBlank() }?.toMutableList() ?: mutableListOf()
-                if (!currentShared.contains(circleId)) {
-                    currentShared.add(circleId)
-                }
-                val updatedPlace = place.copy(sharedCircles = currentShared.joinToString(","))
-                placeDao.update(updatedPlace)
+                keepSharedCircles(placeId) { it + circleId }
                 Result.success(Unit)
             } else {
                 Result.failure(result.exceptionOrNull() ?: IllegalStateException("Failed to share place"))
@@ -1858,12 +1969,7 @@ class PlaceRepository @Inject constructor(
             // 404 == already not shared; fall through to reconcile local state.
             if (response.isSuccessful || response.code() == 404) {
                 // Update local entity to remove the circle from shared list
-                val place = placeDao.getById(placeId)
-                if (place != null) {
-                    val currentShared = place.sharedCircles?.split(",")?.filter { it.isNotBlank() && it != circleId }
-                    val updatedPlace = place.copy(sharedCircles = currentShared?.joinToString(",")?.ifBlank { null })
-                    placeDao.update(updatedPlace)
-                }
+                keepSharedCircles(placeId) { it - circleId }
                 Result.success(Unit)
             } else {
                 Result.failure(Exception(ApiErrors.plainLine(response, words.get(com.pingolin.track.R.string.place_repo_unshare_failed))))
@@ -1916,40 +2022,5 @@ class PlaceRepository @Inject constructor(
         val c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 
         return r * c
-    }
-
-    /**
-     * Parse location from JSON format (web-created places).
-     * Supports both field naming conventions:
-     * - Web format: { lat, lng }
-     * - SDK format: { latitude, longitude, altitude, speed, heading, accuracy, timestamp, ... }
-     */
-    private fun parseLocationFromJson(json: String): uniffi.pingolin_mobile.Location {
-        val jsonObj = org.json.JSONObject(json)
-
-        // Try latitude/longitude first (SDK format), then lat/lng (web format)
-        val latitude = if (jsonObj.has("latitude")) {
-            jsonObj.getDouble("latitude")
-        } else {
-            jsonObj.getDouble("lat")
-        }
-
-        val longitude = if (jsonObj.has("longitude")) {
-            jsonObj.getDouble("longitude")
-        } else {
-            jsonObj.getDouble("lng")
-        }
-
-        return uniffi.pingolin_mobile.Location(
-            latitude = latitude,
-            longitude = longitude,
-            altitude = jsonObj.optDouble("altitude").takeIf { !it.isNaN() },
-            speed = jsonObj.optDouble("speed").takeIf { !it.isNaN() },
-            heading = jsonObj.optDouble("heading").takeIf { !it.isNaN() },
-            accuracy = jsonObj.optDouble("accuracy").takeIf { !it.isNaN() },
-            timestamp = jsonObj.optLong("timestamp", System.currentTimeMillis()),
-            batteryLevel = null,
-            isCharging = false
-        )
     }
 }
